@@ -1,3 +1,4 @@
+import { getReadableLyrics } from "../../utils/readableLyrics";
 import React, { useState, useRef, useEffect } from "react";
 import type { PopulatedSong } from "../../types";
 import { Music, FileText, ArrowRight, FileCheck, MoreHorizontal } from "lucide-react";
@@ -48,7 +49,7 @@ const ChordCard: React.FC<ChordCardProps> = ({ song, onClick, showFormatBadge = 
 
   const cardClasses = `relative bg-white/70 dark:bg-[#151515]/80 backdrop-blur-3xl rounded-[28px] border border-black/[0.04] dark:border-white/[0.08] shadow-[0_2px_12px_rgba(0,0,0,0.03)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.2)] transition-all duration-300 hover:border-black/[0.08] dark:hover:border-white/[0.12] hover:shadow-[0_20px_40px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_20px_40px_rgba(0,0,0,0.3)] hover:-translate-y-1 flex flex-col p-5 sm:p-6 cursor-pointer overflow-visible group min-h-[44px]`;
 
-  const hasContent = showFormatBadge === "cifra" ? !!song.chords?.trim() : !!song.lyrics?.trim();
+  const hasContent = showFormatBadge === "cifra" ? !!song.chords?.trim() : !!getReadableLyrics(song);
   const contentName = showFormatBadge === "cifra" ? "Cifra" : "Letra";
   
   let contentStatus = { label: "INDISPONÍVEL", color: "text-slate-500 bg-slate-100 dark:bg-white/5 dark:text-slate-400 border border-slate-200 dark:border-white/5", icon: showFormatBadge === "cifra" ? <Music className="w-3 h-3" /> : <FileText className="w-3 h-3" /> };

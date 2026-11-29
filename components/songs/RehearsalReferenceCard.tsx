@@ -1,90 +1,29 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { VideoIcon } from '../icons/VideoIcon';
-import { PlayIcon } from '../icons/PlayIcon';
+import { ExternalLink, Film } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { getRehearsalVideo } from '../../utils/rehearsalVideo';
 
-interface RehearsalReferenceCardProps {
-  videoUrl: string;
-}
-
-export const RehearsalReferenceCard: React.FC<RehearsalReferenceCardProps> = ({ videoUrl }) => {
-  const [isEmbedded, setIsEmbedded] = useState(false);
-
-  if (!videoUrl) return null;
-
-  // Attempt to extract YouTube ID
-  function getYoutubeId(url: string) {
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
-    const match = url.match(regExp);
-    return (match && match[2].length === 11) ? match[2] : null;
-  }
-
-  const youtubeId = getYoutubeId(videoUrl);
-
+export const RehearsalReferenceCard: React.FC<{ videoUrl: string }> = ({ videoUrl }) => {
+  const { t } = useTranslation();
+  const [openUrl, setOpenUrl] = useState<string | null>(null);
+  const video = getRehearsalVideo(videoUrl);
+  if (!video) return null;
+  const open = openUrl === video.href;
   return (
-    <div className="flex flex-col mb-4 overflow-hidden rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/50 dark:border-white/5">
-      <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-white/10 transition-colors" onClick={() => setIsEmbedded(!isEmbedded)}>
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center shrink-0">
-            <VideoIcon className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-          </div>
-          <div className="flex flex-col min-w-0">
-            <h4 className="text-[13px] font-bold text-slate-800 dark:text-white truncate">
-              Referência de Ensaio
-            </h4>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              {youtubeId ? 'YouTube' : 'Link Externo'}
-            </span>
-          </div>
-        </div>
-        
-        <div className="flex items-center gap-2">
-            {!youtubeId && (
-                <a 
-                    href={videoUrl} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="h-8 px-3 rounded-full bg-slate-200 dark:bg-white/10 text-[11px] font-bold uppercase tracking-widest flex items-center justify-center text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white transition-colors"
-                >
-                    Abrir
-                </a>
-            )}
-            {youtubeId && (
-                <button
-                    className={`h-8 px-3 rounded-full flex items-center gap-1.5 transition-colors text-[11px] font-bold uppercase tracking-widest ${isEmbedded ? 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-white/70' : 'bg-blue-600 text-white hover:bg-blue-700'}`}
-                >
-                    {isEmbedded ? 'Fechar' : 'Ouvir'}
-                    {!isEmbedded && <PlayIcon className="w-3.5 h-3.5" />}
-                </button>
-            )}
-        </div>
-      </div>
-
-      <AnimatePresence>
-        {isEmbedded && youtubeId && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="overflow-hidden"
-          >
-            <div className="aspect-video w-full bg-black">
-              <iframe
-                width="100%"
-                height="100%"
-                src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&modestbranding=1&rel=0`}
-                title="YouTube video player"
-                frameBorder="0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="w-full h-full"
-              ></iframe>
-            </div>
-          </motion.div>
+    <div className="mb-4 rounded-xl border border-slate-400/30 p-2" onClick={event => event.stopPropagation()}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {(video.embed || video.nativeVideo) && (
+          <button type="button" aria-expanded={open} onClick={() => setOpenUrl(open ? null : video.href)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 font-semibold text-blue-500">
+            <Film size={18} aria-hidden />{t(open ? 'rehearsalClip.close' : 'rehearsalClip.play')}
+          </button>
         )}
-      </AnimatePresence>
+        <a href={video.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 px-3 text-sm text-blue-500">
+          {t('rehearsalClip.external')}<ExternalLink size={15} aria-hidden />
+        </a>
+      </div>
+      {open && video.embed && <iframe src={video.embed} title={t('rehearsalClip.play')} allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="aspect-video w-full rounded-lg bg-black" />}
+      {open && video.nativeVideo && <video src={video.href} controls playsInline autoPlay className="aspect-video w-full rounded-lg bg-black" />}
     </div>
   );
-};
+}

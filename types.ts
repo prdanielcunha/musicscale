@@ -299,6 +299,7 @@ export interface PopulatedSong extends Song {
 }
 
 export interface ScaleSongNavigationContext {
+  personalPreparation?: boolean;
   scaleId?: string;
   songs: PopulatedSong[];
   currentIndex: number;

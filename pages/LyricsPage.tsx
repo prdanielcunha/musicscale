@@ -10,6 +10,8 @@ import { RepertoireMetricsView } from "../components/songs/RepertoireMetricsView
 import MusicWorkspaceSkeleton from "../components/common/MusicWorkspaceSkeleton";
 import { buildSearchIndex, searchSongs } from "../utils/searchEngine";
 
+import { getReadableLyrics } from "../utils/readableLyrics";
+
 const formSelectClass = "input-base";
 
 const LyricsPage: React.FC = () => {
@@ -21,6 +23,8 @@ const LyricsPage: React.FC = () => {
   const [tagFilterIds, setTagFilterIds] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState("title");
   const deferredSearchTerm = useDeferredValue(searchTerm);
+  const readableSongs = useMemo(() => songs.filter(song => getReadableLyrics(song)), [songs]);
+  const readableIds = useMemo(() => new Set(readableSongs.map(song => song.id)), [readableSongs]);
   const songSearchIndex = useMemo(() => buildSearchIndex(songs), [songs]);
 
   useEffect(() => {
@@ -38,10 +42,10 @@ const LyricsPage: React.FC = () => {
 
   const uniqueKeys = useMemo(() => {
     const keys = new Set(
-      songs.filter((s) => !!s.lyrics).map((s) => s.key),
+      readableSongs.map((s) => s.key),
     );
     return Array.from(keys).sort();
-  }, [songs]);
+  }, [readableSongs]);
 
   const selectedFilterTags = useMemo(() => {
     return tagFilterIds
@@ -58,10 +62,9 @@ const LyricsPage: React.FC = () => {
   const filteredAndSortedSongs = useMemo(() => {
     const isSearching = deferredSearchTerm.trim().length > 0;
     let processedSongs = (isSearching
-      ? searchSongs<PopulatedSong>(songSearchIndex, deferredSearchTerm).map((match) => match.document.song)
-      : songs
+      ? searchSongs<PopulatedSong>(songSearchIndex, deferredSearchTerm).map((match) => match.document.song).filter(song => readableIds.has(song.id))
+      : readableSongs
     )
-      .filter((song) => !!song.lyrics)
       .filter((song) => keyFilter === "all" || song.key === keyFilter)
       .filter((song) => {
         if (tagFilterIds.length === 0) return true;
@@ -87,7 +90,7 @@ const LyricsPage: React.FC = () => {
     }
 
     return processedSongs;
-  }, [songs, songSearchIndex, deferredSearchTerm, keyFilter, tagFilterIds, sortBy]);
+  }, [readableSongs, readableIds, songSearchIndex, deferredSearchTerm, keyFilter, tagFilterIds, sortBy]);
 
   if (loading) return <MusicWorkspaceSkeleton />;
   if (error) {

@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
-import type { PopulatedSong } from "../../types";
+import { useTranslation } from "react-i18next";
+import { RehearsalReferenceCard } from "./RehearsalReferenceCard";
+import { getReadableLyrics } from "../../utils/readableLyrics";
+import type { PopulatedSong, ScaleSongNavigationContext } from "../../types";
 import {
   parseLyricsAndSections,
   buildSongSectionNavigatorItems,
@@ -15,6 +18,9 @@ interface LyricsViewerModalProps {
   isOpen: boolean;
   onClose: () => void;
   song: PopulatedSong | null;
+  scaleContext?: ScaleSongNavigationContext | null;
+  onNavigate?: (direction: "next" | "previous" | number) => void;
+  onShowChords?: () => void;
 }
 
 interface LyricsSettings {
@@ -58,8 +64,10 @@ const useFullscreen = () => {
 const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
   isOpen,
   onClose,
-  song,
+  song, scaleContext, onNavigate, onShowChords,
 }) => {
+  const { t } = useTranslation();
+  const lyrics = useMemo(() => getReadableLyrics(song), [song]);
   const [settings, setSettings] = useState<LyricsSettings>(() => {
     const saved = localStorage.getItem("lyrics-viewer-settings");
     if (saved) {
@@ -79,8 +87,8 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
   const sectionRefs = useRef<Map<number, HTMLDivElement | null>>(new Map());
   const [activeSectionIndex, setActiveSectionIndex] = useState<number | null>(null);
   const parsedLyrics = useMemo(
-    () => parseLyricsAndSections(song?.lyrics || ""),
-    [song?.lyrics],
+    () => parseLyricsAndSections(lyrics),
+    [lyrics],
   );
   const sectionNavigatorItems = useMemo(
     () => buildSongSectionNavigatorItems(parsedLyrics),
@@ -107,6 +115,12 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
   useEffect(() => {
     localStorage.setItem("lyrics-viewer-settings", JSON.stringify(settings));
   }, [settings]);
+
+  useEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+    setIsAutoScrolling(false);
+    setActiveSectionIndex(null);
+  }, [song?.id]);
 
   const updateSetting = <K extends keyof LyricsSettings>(
     key: K,
@@ -147,8 +161,8 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
   }, []);
 
   const handleCopy = () => {
-    if (song?.lyrics) {
-      navigator.clipboard.writeText(song.title + "\n\n" + song.lyrics);
+    if (song && lyrics) {
+      navigator.clipboard.writeText(song.title + "\n\n" + lyrics);
     }
   };
 
@@ -414,6 +428,15 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
             onClick={() => showSettings && setShowSettings(false)}
           >
             <div className={`max-w-4xl mx-auto transition-all duration-300`}>
+              {scaleContext && onNavigate && (
+                <nav className="mb-3 flex items-center justify-between text-sm text-white">
+                  <button type="button" className="min-h-11 px-2 disabled:opacity-30" disabled={scaleContext.currentIndex <= 0} onClick={() => onNavigate("previous")}>{t("rehearsalClip.previous")}</button>
+                  <span>{scaleContext.currentIndex + 1} / {scaleContext.songs.length}</span>
+                  <button type="button" className="min-h-11 px-2 disabled:opacity-30" disabled={scaleContext.currentIndex >= scaleContext.songs.length - 1} onClick={() => onNavigate("next")}>{t("rehearsalClip.next")}</button>
+                </nav>
+              )}
+              {onShowChords && <button type="button" className="mb-2 min-h-11 px-3 text-sm text-indigo-300" onClick={onShowChords}>{t("rehearsalClip.chords")}</button>}
+              {song.videoUrl && <RehearsalReferenceCard key={song.id} videoUrl={song.videoUrl} />}
               <div 
                 className={`whitespace-pre-wrap font-sans text-white/95 font-semibold tracking-tight ${fontSizes[settings.lineSpacing]}`}
                 style={{ fontSize: `${settings.fontSize}px`, textShadow: "0 1px 2px rgba(0,0,0,0.1)" }}

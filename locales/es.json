@@ -1,4 +1,13 @@
 {
+  "rehearsalClip": {
+    "play": "Ver o escuchar el video",
+    "close": "Cerrar video",
+    "external": "Abrir video original",
+    "chords": "Ver acordes",
+    "lyrics": "Ver letra",
+    "previous": "Anterior",
+    "next": "Siguiente"
+  },
   "aiConnection": {
     "title": "Verificar conexión de IA",
     "description": "Esta prueba verifica la conexión segura de este navegador. No requiere iniciar sesión, no procesa canciones ni confirma el guardado.",
