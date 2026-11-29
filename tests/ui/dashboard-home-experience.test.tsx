@@ -528,6 +528,7 @@ describe('Dashboard Home Experience UI', () => {
           scaleId: 's1',
           songs: [{ id: 'song1' }],
           currentIndex: 0,
+          personalPreparation: true,
           assignmentNames: []
         },
         mode: 'chords'

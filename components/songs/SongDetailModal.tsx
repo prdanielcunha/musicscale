@@ -46,6 +46,7 @@ import { LinkIcon } from "../icons/LinkIcon";
 import { toPng, toBlob } from "html-to-image";
 import SongShareImage from "./SongShareImage";
 import { clearPerformanceState } from "../../services/offline/database";
+import { getReadableLyrics } from "../../utils/readableLyrics";
 import { RehearsalReferenceCard } from "./RehearsalReferenceCard";
 import Spinner from "../common/Spinner";
 
@@ -336,6 +337,8 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
     [songParts, scaleContext?.assignmentNames],
   );
 
+  const readableLyrics = useMemo(() => getReadableLyrics(song), [song]);
+
   // Sharing
   const shareRef = useRef<HTMLDivElement>(null);
   const [isSharing, setIsSharing] = useState(false);
@@ -344,6 +347,28 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   const sharePopoverRef = useRef<HTMLDivElement>(null);
   const [sharingImageSrc, setSharingImageSrc] = useState<string | null>(null);
   const [isIosShareModalOpen, setIsIosShareModalOpen] = useState(false);
+
+  const preferenceKey = userProfile?.uid && initialSong?.organizationId && scaleContext?.scaleId
+    ? JSON.stringify(["musicScale.reader", userProfile.uid, initialSong.organizationId, scaleContext.scaleId])
+    : null;
+  const preferredReader = useRef<"lyrics" | "chords" | null>(null);
+  useEffect(() => {
+    preferredReader.current = null;
+    if (!preferenceKey) return;
+    try {
+      const value = localStorage.getItem(preferenceKey);
+      if (value === "lyrics" || value === "chords") preferredReader.current = value;
+    } catch { /* Reading still works when storage is unavailable. */ }
+  }, [preferenceKey, !!initialSong]);
+
+  function switchReader(mode: "lyrics" | "chords") {
+    preferredReader.current = mode;
+    if (preferenceKey) {
+      try { localStorage.setItem(preferenceKey, mode); } catch { /* Session-only preference. */ }
+    }
+    setIsLyricsViewerOpen(mode === "lyrics");
+    setIsChordsViewerOpen(mode === "chords");
+  }
 
   useEffect(() => {
     if (initialSong) {
@@ -356,7 +381,15 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         : canonicalSong;
       setSong(resolvedSong);
 
-      const effectiveMode = openMode || (startInPerformanceMode ? "performance" : "detail");
+      const requestedMode = openMode || (startInPerformanceMode ? "performance" : "detail");
+      const preferred = scaleContext?.personalPreparation ? preferredReader.current : null;
+      const canUsePreference = preferred === "lyrics" ? !!getReadableLyrics(resolvedSong) : preferred === "chords" && !!resolvedSong.chords;
+      const effectiveMode = (requestedMode === "chords" || requestedMode === "lyrics") && canUsePreference ? preferred : requestedMode;
+      if (effectiveMode !== "detail") {
+        setIsChordsViewerOpen(false);
+        setIsLyricsViewerOpen(false);
+        setIsWebViewerOpen(false);
+      }
 
       if (effectiveMode === "performance") {
         if (!performanceStartTime) setPerformanceStartTime(Date.now());
@@ -384,7 +417,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
       setIsLyricsViewerOpen(false);
       setIsTechnicalPartsOpen(false);
     }
-  }, [initialSong, songs, startInPerformanceMode, openMode, scaleContext]);
+  }, [initialSong, songs, startInPerformanceMode, openMode, scaleContext, preferenceKey]);
 
   const handleClosePerformance = () => {
     setIsChordsViewerOpen(false);
@@ -655,7 +688,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
                          {t('lyricsGeneration.generate')}
                        </button>
                     )}
-                    {song.lyrics && (
+                    {readableLyrics && (
                        <button onClick={() => setIsLyricsViewerOpen(true)} className="h-12 rounded-[14px] bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] text-white font-semibold text-[14px] flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
                           <LyricsIcon className="w-4 h-4 text-emerald-400" /> Letra
                        </button>
@@ -718,7 +751,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
               {/* Referência de Ensaio (Vídeo) */}
               {song.videoUrl && (
                  <div className="mt-2">
-                    <RehearsalReferenceCard videoUrl={song.videoUrl} />
+                    {!isChordsViewerOpen && !isLyricsViewerOpen && <RehearsalReferenceCard key={song.id} videoUrl={song.videoUrl} />}
                  </div>
               )}
 
@@ -834,6 +867,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         isOpen={isChordsViewerOpen}
         onClose={handleClosePerformance}
         song={song}
+        onShowLyrics={readableLyrics ? () => switchReader("lyrics") : undefined}
         onSave={saveChord}
         onSongUpdate={(updatedSong) => setSong(updatedSong)}
         isSubmitting={isSubmitting}
@@ -852,6 +886,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         />
       )}
       <LyricsViewerModal
+        onShowChords={song.chords ? () => switchReader("chords") : undefined}
         isOpen={isLyricsViewerOpen}
         onClose={handleClosePerformance}
         song={song}

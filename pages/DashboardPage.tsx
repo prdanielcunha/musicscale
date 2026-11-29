@@ -356,6 +356,7 @@ export const DashboardPage: React.FC = () => {
         scaleId: scale.id,
         songs: scale.songs,
         currentIndex,
+        personalPreparation: true,
         assignmentNames: eventSummary.userFunctionNames,
       },
       mode: preparationMode,

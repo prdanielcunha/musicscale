@@ -1,3 +1,4 @@
+import { getReadableLyrics } from "../../utils/readableLyrics";
 import { logger } from "../../lib/logger";
 
 import React, { useState, useRef, useMemo, useLayoutEffect, useEffect } from "react";
@@ -776,7 +777,7 @@ const ScaleDetailModal: React.FC<ScaleDetailModalProps> = ({
                                 const anchoredMedley = scale.medleys?.find(medley => medley.anchorSongId === song.id);
                                 if (anchoredMedley) return <MedleyStage key={anchoredMedley.id} medley={anchoredMedley} scaleId={scale.id} publishRevision={scale.publishRevision} />;
                                 if (medleySongIds.has(song.id)) return null;
-                                const hasLyrics = !!song.lyrics?.trim();
+                                const hasLyrics = !!getReadableLyrics(song);
                                 const hasChords = !!song.chords?.trim();
                                 const focusedPartCount = countFocusedSongParts(
                                   song,

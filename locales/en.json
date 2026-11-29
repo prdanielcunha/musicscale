@@ -1,4 +1,13 @@
 {
+  "rehearsalClip": {
+    "play": "Watch or listen",
+    "close": "Close video",
+    "external": "Open original video",
+    "chords": "Show chords",
+    "lyrics": "Show lyrics",
+    "previous": "Previous",
+    "next": "Next"
+  },
   "aiConnection": {
     "title": "Check AI connection",
     "description": "This test checks this browser’s secure connection. It requires no sign-in, processes no songs and does not confirm saving.",

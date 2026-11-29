@@ -224,7 +224,10 @@ const ColorPicker: React.FC<{
   );
 };
 
+import { RehearsalReferenceCard } from "./RehearsalReferenceCard";
+
 interface ChordsViewerModalProps {
+  onShowLyrics?: () => void;
   isOpen: boolean;
   onClose: () => void;
   song: PopulatedSong | null;
@@ -240,7 +243,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   onClose,
   song,
   onSave,
-  onSongUpdate,
+  onSongUpdate, onShowLyrics,
   isSubmitting,
   scaleContext,
   onNavigate,
@@ -1669,7 +1672,9 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   )?.name,
                 }}
               >
-                {liveSession?.mode === 'rehearsal' && (song.bandNotes || song.videoUrl) && (
+                {onShowLyrics && <button type="button" className="mb-2 min-h-11 px-3 text-sm text-indigo-300" onClick={event => { event.stopPropagation(); onShowLyrics(); }}>{t("rehearsalClip.lyrics")}</button>}
+                {song.videoUrl && <RehearsalReferenceCard key={song.id} videoUrl={song.videoUrl} />}
+                {liveSession?.mode === 'rehearsal' && song.bandNotes && (
                   <div className="mb-10 p-5 rounded-2xl bg-blue-500/10 border border-blue-500/20 backdrop-blur-sm" onClick={(e) => e.stopPropagation()}>
                     <h3 className="text-blue-400 text-[10px] font-bold uppercase tracking-[0.2em] mb-2 flex items-center gap-2">
                       <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -1678,12 +1683,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                     {song.bandNotes && (
                       <p className="text-blue-100 text-sm leading-relaxed whitespace-pre-wrap mb-4">{song.bandNotes}</p>
                     )}
-                    {song.videoUrl && (
-                      <a href={song.videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 transition-colors text-xs font-bold uppercase tracking-widest">
-                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                        {t("premiumV2.performance.listenReference")}
-                      </a>
-                    )}
+
                   </div>
                 )}
 
