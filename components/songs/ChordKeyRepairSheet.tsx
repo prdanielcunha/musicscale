@@ -12,6 +12,7 @@ import {
   getSignedSemitones,
   analyzeChordDocumentKeyCandidates,
   validateTransposedPreview,
+  validateChordContentKeyConsistency,
   areKeysEnharmonicallyEquivalent,
   resolveChordContentSourceKey,
   buildChordKeyCorrectionMetadata,
@@ -281,7 +282,8 @@ export const ChordKeyRepairSheet: React.FC<ChordKeyRepairSheetProps> = (props) =
   const isAlreadyInTargetKey = !!(
     song.metadata?.chordContentKey &&
     targetChordKey &&
-    areKeysEnharmonicallyEquivalent(song.metadata.chordContentKey, targetChordKey)
+    areKeysEnharmonicallyEquivalent(song.metadata.chordContentKey, targetChordKey) &&
+    validateChordContentKeyConsistency(song.chords || '', targetChordKey).status !== 'MISMATCH'
   );
 
   // Compute preview in real-time

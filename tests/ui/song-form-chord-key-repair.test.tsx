@@ -59,7 +59,7 @@ describe('SongForm + ChordKeyRepair Integration', () => {
     } as ReturnType<typeof useToast>);
   });
 
-  it('deve abrir a ferramenta de ajuste de tom a partir do SongForm, atualizar a cifra e metadata em modo draft e manter o tom declarativo (campo key) intacto', async () => {
+  it('deve abrir a ferramenta de ajuste de tom a partir do SongForm, atualizar a cifra e metadata em modo draft e sincronizar o tom declarativo (campo key) com a cifra corrigida', async () => {
     const existingSong: PopulatedSong = {
       id: 'song123',
       title: 'Quão Grande É o Meu Deus',
@@ -126,8 +126,8 @@ describe('SongForm + ChordKeyRepair Integration', () => {
 
     expect(mockOpenDraftChordKeyRepair).toHaveBeenCalled();
 
-    // Check that declarative key input is STILL "C"
-    expect(keyInput.value).toBe('C');
+    // The declared key must match the corrected chord document.
+    expect(keyInput.value).toBe('D');
 
     // Check that chords textarea now contains "D" transposed chords
     const chordsTextarea = container.querySelector('#chords') as HTMLTextAreaElement;
@@ -140,7 +140,7 @@ describe('SongForm + ChordKeyRepair Integration', () => {
     await waitFor(() => {
       expect(mockOnSave).toHaveBeenCalled();
       const savedSong = mockOnSave.mock.calls[0][0];
-      expect(savedSong.key).toBe('C'); // Declarative key preserved as C!
+      expect(savedSong.key).toBe('D'); // Corrected key and chart agree.
       expect(savedSong.chords).toBe('D   A   Bm   G'); // Chords updated
       expect(savedSong.metadata.chordContentKey).toBe('D'); // Metadata updated
     });
@@ -203,8 +203,8 @@ describe('SongForm + ChordKeyRepair Integration', () => {
 
     expect(mockOpenDraftChordKeyRepair).toHaveBeenCalled();
 
-    // Check key input remains G
-    expect((screen.getByLabelText(/Tom/i) as HTMLInputElement).value).toBe('G');
+    // The selected key follows the confirmed corrected chart.
+    expect((screen.getByLabelText(/Tom/i) as HTMLInputElement).value).toBe('A');
     // Check chords updated to A
     expect(chordsTextarea.value).toBe('A E F#m D');
 
@@ -216,7 +216,7 @@ describe('SongForm + ChordKeyRepair Integration', () => {
       expect(mockOnSave).toHaveBeenCalled();
       const savedSong = mockOnSave.mock.calls[0][0];
       expect(savedSong.title).toBe('Nova Música em Rascunho');
-      expect(savedSong.key).toBe('G');
+      expect(savedSong.key).toBe('A');
       expect(savedSong.chords).toBe('A E F#m D');
       expect(savedSong.metadata.chordContentKey).toBe('A');
     });

@@ -96,8 +96,8 @@ describe('AI Import API Backend Normalization', () => {
     expect(res.body.song.metadata.shapeKey).toBe("E");
     expect(res.body.song.metadata.capo).toBe(2);
     expect(res.body.song.metadata.transpositionSemitones).toBe(2);
-    expect(res.body.song.metadata.normalizedToConcertKey).toBe(true);
-    expect(res.body.song.metadata.chordContentKey).toBe("F#");
+    expect(res.body.song.metadata.normalizedToConcertKey).toBe(false);
+    expect(res.body.song.metadata.chordContentKey).toBe("E");
     expect(res.body.song.metadata.chordContentKeyValidationStatus).toBe("MATCH");
 
     // Validate metadata in result
@@ -106,15 +106,15 @@ describe('AI Import API Backend Normalization', () => {
     expect(res.body.result.metadata.shapeKey).toBe("E");
     expect(res.body.result.metadata.capo).toBe(2);
     expect(res.body.result.metadata.transpositionSemitones).toBe(2);
-    expect(res.body.result.metadata.normalizedToConcertKey).toBe(true);
-    expect(res.body.result.metadata.chordContentKey).toBe("F#");
+    expect(res.body.result.metadata.normalizedToConcertKey).toBe(false);
+    expect(res.body.result.metadata.chordContentKey).toBe("E");
     expect(res.body.result.metadata.chordContentKeyValidationStatus).toBe("MATCH");
 
     // Validate keys and canonical body
-    expect(res.body.song.key).toBe("F#");
+    expect(res.body.song.key).toBe("E");
     expect(res.body.song.originalKey).toBe("F#");
-    expect(res.body.song.selectedKey).toBe("F#");
-    expect(res.body.song.chords).toContain('F#');
+    expect(res.body.song.selectedKey).toBe("E");
+    expect(res.body.song.chords).toContain('E  B/D#  C#m  A');
     expect(res.body.song.lyrics).toContain('Hello world');
   });
 
@@ -142,10 +142,10 @@ describe('AI Import API Backend Normalization', () => {
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe(true);
     expect(res.body.song.metadata.chordContentKeyValidationStatus).toBe("MATCH");
-    expect(res.body.song.metadata.chordContentKey).toBe("F#");
+    expect(res.body.song.metadata.chordContentKey).toBe("E");
     expect(res.body.song.chords).not.toContain("[Intro] G  D/F#  Em  C");
     expect(res.body.song.lyrics).not.toContain("Fabricated AI lyric");
-    expect(res.body.song.chords).toContain('F#');
+    expect(res.body.song.chords).toContain('E  B/D#  C#m  A');
     expect(res.body.song.lyrics).toContain('Hello world');
   });
 
@@ -181,7 +181,7 @@ describe('AI Import API Backend Normalization', () => {
     expect(res.body.song.metadata.shapeKey).toBe("G");
     expect(res.body.song.metadata.capo).toBe(5);
     expect(res.body.song.metadata.transpositionSemitones).toBe(5);
-    expect(res.body.song.metadata.normalizedToConcertKey).toBe(true);
+    expect(res.body.song.metadata.normalizedToConcertKey).toBe(false);
     expect(res.body.song.metadata.chordContentKeyValidationStatus).toBe("INDETERMINATE");
     expect(res.body.song.metadata.chordContentKey).toBeUndefined();
 
@@ -190,7 +190,7 @@ describe('AI Import API Backend Normalization', () => {
     expect(res.body.result.metadata.shapeKey).toBe("G");
     expect(res.body.result.metadata.capo).toBe(5);
     expect(res.body.result.metadata.transpositionSemitones).toBe(5);
-    expect(res.body.result.metadata.normalizedToConcertKey).toBe(true);
+    expect(res.body.result.metadata.normalizedToConcertKey).toBe(false);
     expect(res.body.result.metadata.chordContentKeyValidationStatus).toBe("INDETERMINATE");
     expect(res.body.result.metadata.chordContentKey).toBeUndefined();
 
@@ -199,7 +199,49 @@ describe('AI Import API Backend Normalization', () => {
 
     // Check warnings
     expect(Array.isArray(res.body.result.warnings)).toBe(true);
-    expect(res.body.result.warnings.includes("Não foi possível confirmar automaticamente o tom físico dos acordes.")).toBe(true);
+    expect(res.body.result.warnings.includes("Confira o tom da cifra com capotraste antes de salvar.")).toBe(true);
+  });
+
+  it('preserves Em-shaped chords when the source declares Fm at capo 1', async () => {
+    const rawText = `500 Graus
+Cassiane
+Tom: Fm (com forma de Em)
+Capotraste: 1ª casa
+
+[Intro] C#m  F#m/C#  C#m  F#m/C#  C#m
+Em  G#  Em  G#  Em
+
+[Primeira Parte]
+Em
+Uma chuva diferente
+D
+Agora está se formando no céu
+Em
+Temporal de bênção e poder
+B7
+Quinhentos graus de puro fogo santo e poder`;
+    const res = await request(app)
+      .post('/api/ai-import')
+      .set('Authorization', 'Bearer fake-token')
+      .send({ rawText, orgId: 'test-org', userId: 'test-uid' });
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.song.originalKey).toBe('Fm');
+    expect(res.body.song.selectedKey).toBe('Em');
+    expect(res.body.song.key).toBe('Em');
+    expect(res.body.song.metadata.capo).toBe(1);
+    expect(res.body.song.metadata.shapeKey).toBe('Em');
+    expect(res.body.song.metadata.normalizedToConcertKey).toBe(false);
+    expect(res.body.song.chords).toContain('C#m');
+    expect(res.body.song.chords).toContain('Em');
+    expect(res.body.song.chords).toContain('B7');
+    expect(res.body.song.chords).not.toContain('Ebm');
+    const { transposeChordDocument } = await import('../../utils/chordEngine');
+    const shifted = transposeChordDocument(res.body.song.chords, 'Em', 'Gm');
+    expect(shifted.chords).toContain('Gm');
+    expect(shifted.chords).toContain('F');
+    expect(shifted.chords).toContain('D7');
+    expect(shifted.chords).toContain('Uma chuva diferente');
   });
 
   it('should split concatenated title and artist when evident, and use explicit values when provided', async () => {

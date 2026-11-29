@@ -2031,6 +2031,7 @@
       "reviewCheckbox": "He revisado los acordes y confirmo que coinciden con el tono para tocar.",
       "keyConfirmed": "Tono de acordes verificado.",
       "keyIndeterminate": "Revisa los acordes antes de guardar.",
+      "capoShapeInfo": "La fuente usa cejilla en el traste {{fret}}. Se conservaron los acordes en la forma {{shape}}, sin transposición automática.",
       "lyricsOnly": "Esta importación no tiene acordes.",
       "saveSong": "Guardar canción",
       "transposeSuccess": "Los acordes se actualizaron de {{from}} a {{to}}. {{count}} acordes fueron ajustados.",
