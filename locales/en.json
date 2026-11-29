@@ -2031,6 +2031,7 @@
       "reviewCheckbox": "I have reviewed the chords and confirmed they match the key to play.",
       "keyConfirmed": "Chord key verified.",
       "keyIndeterminate": "Check the chords before saving.",
+      "capoShapeInfo": "Source uses a capo at fret {{fret}}. Chords remain in the {{shape}} shape; no automatic transposition was applied.",
       "lyricsOnly": "This import has no chords.",
       "saveSong": "Save song",
       "transposeSuccess": "The chords were updated from {{from}} to {{to}}. {{count}} chords were adjusted.",

@@ -2031,6 +2031,7 @@
       "reviewCheckbox": "Revisei a cifra e confirmei que os acordes correspondem ao tom para tocar.",
       "keyConfirmed": "Tom da cifra conferido.",
       "keyIndeterminate": "Confira os acordes antes de salvar.",
+      "capoShapeInfo": "Fonte com capotraste na casa {{fret}}. Cifra preservada na forma {{shape}}, sem transportar acordes automaticamente.",
       "lyricsOnly": "Esta importação não possui cifra.",
       "saveSong": "Salvar música",
       "transposeSuccess": "A cifra foi atualizada de {{from}} para {{to}}. {{count}} acordes foram ajustados.",
