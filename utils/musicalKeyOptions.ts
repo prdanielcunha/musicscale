@@ -6,8 +6,9 @@ const KEY_ROOTS = [
 ];
 
 /** One option per pitch and mode; retain the selected spelling without rewriting music. */
-export function getMusicalKeyOptions(selectedKey = '') {
-  return ['', 'm'].flatMap(mode => KEY_ROOTS.map(roots => {
+export function getMusicalKeyOptions(selectedKey = '', keyMode?: 'major' | 'minor') {
+  const modes = keyMode === 'major' ? [''] : keyMode === 'minor' ? ['m'] : ['', 'm'];
+  return modes.flatMap(mode => KEY_ROOTS.map(roots => {
     const aliases = roots.map(root => `${root}${mode}`);
     const value = aliases.some(key => areKeysEnharmonicallyEquivalent(key, selectedKey))
       ? selectedKey
