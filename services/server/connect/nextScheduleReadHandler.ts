@@ -4,6 +4,8 @@ import { buildEffectiveAccessContext, hasMusicScaleCapability } from '../../../u
 import {
   ConnectBandScaleRecord,
   ConnectScaleRecord,
+  assignedSchedules,
+  isConnectScheduleScope,
   selectNextAssignedSchedule,
 } from './nextScheduleSelector.js';
 
@@ -157,6 +159,7 @@ export function createConnectNextScheduleReadHandler(
     const bearerResolution = resolveBearerHeader(req);
     const organizationId = getHeader(req, 'x-organization-id');
     const locale = normalizeLocale(getHeader(req, 'accept-language'));
+    const scope = getHeader(req, 'x-connect-schedule-scope');
 
     if (bearerResolution.ok === false) {
       return res.status(401).json({
@@ -176,6 +179,10 @@ export function createConnectNextScheduleReadHandler(
         auditId,
         humanSummary: 'Organization context is required.',
       });
+    }
+
+    if (scope && !isConnectScheduleScope(scope)) {
+      return res.status(400).json({ success: false, code: 'INVALID_SCHEDULE_SCOPE', auditId });
     }
 
     try {
@@ -235,13 +242,32 @@ export function createConnectNextScheduleReadHandler(
       }
 
       const snapshot = await loadTenantSnapshot(organizationId, deps.db);
-      const selection = selectNextAssignedSchedule({
+      const selectionInput = {
         organizationId,
         actorUid: authContext.uid,
         scales: snapshot.scales,
         bandScales: snapshot.bandScales,
         nowMs: now(),
-      });
+        scope,
+      };
+      if (scope) {
+        const schedules = Array.from(assignedSchedules(selectionInput), ({ scale, functionNames }) => ({
+          id: scale.id, organizationId, date: scale.date || null, time: scale.time || null,
+          functionNames, deepLink: `/scales/${encodeURIComponent(scale.id)}`,
+        }));
+        const summaries = {
+          'pt-BR': ['Estas são suas escalas para o dia solicitado.', 'Não encontrei escalas atribuídas a você para o dia solicitado.'],
+          en: ['These are your schedules for the requested day.', 'I found no schedules assigned to you for the requested day.'],
+          es: ['Estos son tus turnos para el día solicitado.', 'No encontré turnos asignados a ti para el día solicitado.'],
+        };
+        return res.status(200).json({
+          success: true, protocolVersion: '1.0.0', auditId, organizationId, scope,
+          schedules: schedules.slice(0, 10), moreSchedules: schedules.length > 10,
+          humanSummary: summaries[locale][schedules.length ? 0 : 1],
+        });
+      }
+
+      const selection = selectNextAssignedSchedule(selectionInput);
 
       if (!selection) {
         logger.info?.('[ConnectNextSchedule] no assigned schedule', {
