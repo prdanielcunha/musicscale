@@ -224,6 +224,7 @@ const ColorPicker: React.FC<{
   );
 };
 
+import { ReaderFormatSwitch } from "./ReaderFormatSwitch";
 import { RehearsalReferenceCard } from "./RehearsalReferenceCard";
 
 interface ChordsViewerModalProps {
@@ -1672,7 +1673,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   )?.name,
                 }}
               >
-                {onShowLyrics && <button type="button" className="mb-2 min-h-11 px-3 text-sm text-indigo-300" onClick={event => { event.stopPropagation(); onShowLyrics(); }}>{t("rehearsalClip.lyrics")}</button>}
+                {onShowLyrics && <div className="mb-3"><ReaderFormatSwitch format="chords" onSwitch={onShowLyrics} /></div>}
                 {song.videoUrl && <RehearsalReferenceCard key={song.id} videoUrl={song.videoUrl} />}
                 {liveSession?.mode === 'rehearsal' && song.bandNotes && (
                   <div className="mb-10 p-5 rounded-2xl bg-blue-500/10 border border-blue-500/20 backdrop-blur-sm" onClick={(e) => e.stopPropagation()}>
