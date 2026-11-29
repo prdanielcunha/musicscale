@@ -51,8 +51,9 @@ describe('save a changed performance key', () => {
     mount();
     fireEvent.click(screen.getByLabelText('technicalParts.transpose_up'));
     const actions = screen.getByTestId('performance-key-actions');
-    expect(actions).toHaveClass('fixed', 'right-3', 'justify-end');
-    expect(actions).not.toHaveClass('left-3', 'justify-center');
+    expect(actions).toHaveClass('ml-auto', 'justify-end');
+    expect(screen.getByTestId('chord-reader-top-controls')).toContainElement(actions);
+    expect(screen.getByTestId('chord-reader-top-controls')).toHaveClass('shrink-0');
     fireEvent.click(screen.getByLabelText('premiumV2.performance.dismissKeySave'));
     expect(screen.queryByText('premiumV2.performance.saveKey')).not.toBeInTheDocument();
     expect(screen.getByTestId('chords-viewer-transposed-key')).toHaveTextContent('G#');

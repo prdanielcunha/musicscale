@@ -203,8 +203,8 @@ describe('SongForm + ChordKeyRepair Integration', () => {
 
     expect(mockOpenDraftChordKeyRepair).toHaveBeenCalled();
 
-    // Check key input remains G
-    expect((screen.getByLabelText(/Tom/i) as HTMLInputElement).value).toBe('G');
+    // The selected key follows the confirmed corrected chart.
+    expect((screen.getByLabelText(/Tom/i) as HTMLInputElement).value).toBe('A');
     // Check chords updated to A
     expect(chordsTextarea.value).toBe('A E F#m D');
 

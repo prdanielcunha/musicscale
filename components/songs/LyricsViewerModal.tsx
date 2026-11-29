@@ -156,10 +156,10 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
     if (!container || !target) return;
 
     setIsAutoScrolling(false);
-    const top = Math.max(0, target.offsetTop - 132);
+    const top = Math.max(0, target.offsetTop - (onShowChords || (scaleContext && onNavigate) ? 16 : 132));
     container.scrollTo({ top, behavior: "smooth" });
     setActiveSectionIndex(sectionIndex);
-  }, []);
+  }, [onShowChords, scaleContext, onNavigate]);
 
   const handleCopy = () => {
     if (song && lyrics) {
@@ -315,7 +315,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
             </div>
           </motion.div>
 
-          {sectionNavigatorItems.length > 1 && (
+          {isNavVisible && sectionNavigatorItems.length > 1 && (
             <div className="absolute top-20 md:top-24 inset-x-0 z-[19] pointer-events-none px-4 sm:px-8">
               <div className="mx-auto max-w-4xl pt-2">
                 <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto hide-scrollbar rounded-xl border border-white/10 bg-[#15141c]/95 p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.28)]">
@@ -422,16 +422,10 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
             )}
           </AnimatePresence>
 
-          {/* Body/Content */}
-          <div 
-            ref={contentRef}
-            className={`flex-1 overflow-y-auto overscroll-y-contain px-4 sm:px-8 ${sectionNavigatorItems.length > 1 ? "pt-[9.5rem] sm:pt-[10.5rem]" : "pt-24 sm:pt-32"} pb-[50vh] z-0 ${settings.align === 'center' ? 'text-center' : 'text-left'}`}
-            onScroll={updateActiveSection}
-            onClick={() => showSettings && setShowSettings(false)}
-          >
-            <div className={`max-w-4xl mx-auto transition-all duration-300`}>
+          {(onShowChords || (scaleContext && onNavigate)) && (
+            <div className={`relative z-[21] shrink-0 ${isNavVisible ? (sectionNavigatorItems.length > 1 ? 'mt-36 md:mt-40' : 'mt-20 md:mt-24') : 'mt-0'}`}>
               {(onShowChords || (scaleContext && onNavigate)) && (
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div data-testid="lyrics-reader-top-controls" className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-8 py-2 bg-[#0A0A0C] border-b border-white/[0.06]">
                   {onShowChords && <ReaderFormatSwitch format="lyrics" onSwitch={onShowChords} />}
                   {scaleContext && onNavigate && (
                     <nav aria-label={t("rehearsalClip.setlist")}
@@ -453,6 +447,17 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
                   )}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Body/Content */}
+          <div 
+            ref={contentRef}
+            className={`flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-4 sm:px-8 ${onShowChords || (scaleContext && onNavigate) ? "pt-4" : sectionNavigatorItems.length > 1 ? "pt-[9.5rem] sm:pt-[10.5rem]" : "pt-24 sm:pt-32"} pb-[50vh] z-0 ${settings.align === 'center' ? 'text-center' : 'text-left'}`}
+            onScroll={updateActiveSection}
+            onClick={() => showSettings && setShowSettings(false)}
+          >
+            <div className={`max-w-4xl mx-auto transition-all duration-300`}>
               {song.videoUrl && <RehearsalReferenceCard key={song.id} videoUrl={song.videoUrl} />}
               <div 
                 className={`whitespace-pre-wrap font-sans text-white/95 font-semibold tracking-tight ${fontSizes[settings.lineSpacing]}`}
