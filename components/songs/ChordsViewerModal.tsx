@@ -991,7 +991,10 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     () => transposeChord(basePerformanceKey, transpose),
     [basePerformanceKey, transpose],
   );
-  const performanceChart = useMemo(() => song ? applyScaleSongSettings(song) : null, [song]);
+  const canonicalPerformanceSong = useMemo(() => librarySongs.find(item => item.id === song?.id) || song, [librarySongs, song]);
+  const performanceChart = useMemo(() => canonicalPerformanceSong
+    ? applyScaleSongSettings(canonicalPerformanceSong, { key: effectivePerformanceKey })
+    : null, [canonicalPerformanceSong, effectivePerformanceKey]);
   const editorSourceKey = useMemo(() => {
     const original = librarySongs.find(item => item.id === song?.id) || song;
     return original ? resolveChordContentSourceKey(original.metadata)?.key || getEffectiveKey(original) : '';
@@ -1002,14 +1005,18 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     if (!isValidKey(basePerformanceKey) || !isValidKey(effectivePerformanceKey)) {
       return parseChordsAndLyrics(performanceChart.chords, performanceChart.tabs);
     }
-    const chords = transposeChordDocument(performanceChart.chords, basePerformanceKey, effectivePerformanceKey).chords;
-    return parseChordsAndLyrics(chords, performanceChart.tabs);
+    return parseChordsAndLyrics(performanceChart.chords, performanceChart.tabs);
   }, [performanceChart, basePerformanceKey, effectivePerformanceKey]);
+  const sourceCheck = useMemo(() => validateChordContentKeyConsistency(
+    canonicalPerformanceSong?.chords || '',
+    canonicalPerformanceSong ? resolveChordContentSourceKey(canonicalPerformanceSong.metadata)?.key || getEffectiveKey(canonicalPerformanceSong) : '',
+  ), [canonicalPerformanceSong]);
   const keyCheck = useMemo(() => validateChordContentKeyConsistency(
-    performanceChart?.chords || '', basePerformanceKey,
-  ), [performanceChart?.chords, basePerformanceKey]);
+    performanceChart?.chords || '', effectivePerformanceKey,
+  ), [performanceChart?.chords, effectivePerformanceKey]);
+  const needsKeyReview = sourceCheck.status === 'MISMATCH' || keyCheck.status === 'MISMATCH';
   const hasUnsavedKey = !areKeysEnharmonicallyEquivalent(savedKey || basePerformanceKey, effectivePerformanceKey);
-  const showKeySavePrompt = hasUnsavedKey && !isKeySaveDismissed &&
+  const showKeySavePrompt = hasUnsavedKey && keyCheck.status !== 'MISMATCH' && !isKeySaveDismissed &&
     (canManageChords || (scaleContext?.scaleId && canSaveScaleKey));
   // Dismiss only the current suggestion; another key/song gets a fresh prompt.
   useEffect(() => { setKeySaveDismissed(false); }, [effectivePerformanceKey, operationScope, isOpen]);
@@ -1027,6 +1034,12 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   const saveKey = async (scope: 'scale' | 'repertoire') => {
     if (keySaveLock.current || !api || !song) return;
     if (scope === 'scale' ? !canSaveScaleKey : !canManageChords) return;
+    if (keyCheck.status === 'MISMATCH' || (scope === 'repertoire' && sourceCheck.status === 'MISMATCH')) {
+      setKeySaveOpen(false);
+      toast({ type: 'info', message: t('premiumV2.performance.keyReviewRequired') });
+      if (canRepairChordKey) openKeyReview();
+      return;
+    }
     const canonical = librarySongs.find(item => item.id === song.id);
     if (!canonical || canonical.organizationId !== effectiveOrganizationId) {
       toast({ type: 'error', message: t('premiumV2.performance.keySaveError') });
@@ -1839,12 +1852,15 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         )}
       </AnimatePresence>
 
-      {!isEditing && !isStagePadOpen && !isStageMetronomeOpen && (showKeySavePrompt || (keyCheck.status === 'MISMATCH' && canRepairChordKey)) && (
+      {!isEditing && !isStagePadOpen && !isStageMetronomeOpen && (showKeySavePrompt || needsKeyReview) && (
         <div data-testid="performance-key-actions" className={`fixed right-3 md:right-6 ${scaleContext ? 'bottom-[14.5rem]' : 'bottom-28'} md:bottom-32 z-[146] max-w-[calc(100vw-1.5rem)] flex justify-end pointer-events-none`}>
           <div className="pointer-events-auto flex flex-col items-end gap-2" onClick={event => event.stopPropagation()}>
-            {keyCheck.status === 'MISMATCH' && canRepairChordKey && (
-              <button className="rounded-xl border border-white/10 bg-[#15151a]/95 px-3 py-2 text-sm text-amber-200 shadow-xl" onClick={openKeyReview}>
+            {needsKeyReview && (
+              <button className="rounded-xl border border-white/10 bg-[#15151a]/95 px-3 py-2 text-sm text-amber-200 shadow-xl" onClick={canRepairChordKey ? openKeyReview : undefined} disabled={!canRepairChordKey}>
                 {t('premiumV2.performance.keyMismatch')}
+                {sourceCheck.detectedKey && sourceCheck.status === 'MISMATCH' && (
+                  <span className="block text-xs opacity-90">{sourceCheck.expectedKey} → {sourceCheck.detectedKey}</span>
+                )}
               </button>
             )}
             {showKeySavePrompt && (

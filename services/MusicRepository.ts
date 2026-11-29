@@ -495,7 +495,8 @@ export class MusicRepository {
             }
 
             // Prevent double correction
-            if (song.metadata?.chordContentKey && areKeysEnharmonicallyEquivalent(song.metadata.chordContentKey, normTarget)) {
+            if (song.metadata?.chordContentKey && areKeysEnharmonicallyEquivalent(song.metadata.chordContentKey, normTarget) &&
+                areKeysEnharmonicallyEquivalent(normSource, normTarget)) {
                 throw new Error("A cifra já está neste tom.");
             }
 

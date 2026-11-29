@@ -281,7 +281,8 @@ export const ChordKeyRepairSheet: React.FC<ChordKeyRepairSheetProps> = (props) =
   const isAlreadyInTargetKey = !!(
     song.metadata?.chordContentKey &&
     targetChordKey &&
-    areKeysEnharmonicallyEquivalent(song.metadata.chordContentKey, targetChordKey)
+    areKeysEnharmonicallyEquivalent(song.metadata.chordContentKey, targetChordKey) &&
+    (!sourceChordKey || areKeysEnharmonicallyEquivalent(sourceChordKey, targetChordKey))
   );
 
   // Compute preview in real-time
