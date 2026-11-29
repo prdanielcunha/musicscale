@@ -279,6 +279,12 @@ describe('validateChordContentKeyConsistency', () => {
     expect(areKeysEnharmonicallyEquivalent(res.detectedKey!, "G")).toBe(true);
   });
 
+  it('identifies a mislabeled IV-V-I chart with extended chords', () => {
+    const result = validateChordContentKeyConsistency('G9 A6(11) G9 A6(11) D/F# G9 A6(11) D D A Bm G D A D', 'C');
+    expect(result.status).toBe('MISMATCH');
+    expect(result.detectedKey).toBe('D');
+  });
+
   it('identifies an INDETERMINATE relative', () => {
     const res = validateChordContentKeyConsistency("C G Am F", "Am");
     expect(res.status).toBe('INDETERMINATE');

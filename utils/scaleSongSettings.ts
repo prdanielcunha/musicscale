@@ -1,5 +1,5 @@
 import { Song, ScaleSongSettings } from '../types';
-import { isValidKey, resolveChordContentSourceKey, transposeChordDocument } from './chordEngine';
+import { isValidKey, resolveChordContentSourceKey, transposeChordDocument, resolveVerifiedChordOrigin, validateChordContentKeyConsistency } from './chordEngine';
 
 export const getEffectiveKey = (song: Song, settings?: ScaleSongSettings): string => {
   if (settings && settings.key) return settings.key;
@@ -71,14 +71,20 @@ export const applyScaleSongSettings = <T extends Song>(song: T, settings?: Scale
   const newSong = { ...song };
   delete (newSong as any)._untransposedKey;
   delete (newSong as any)._untransposedChords;
-  const sourceKey = resolveChordContentSourceKey(song.metadata)?.key || getEffectiveKey(song);
+  const statedSourceKey = resolveChordContentSourceKey(song.metadata)?.key || getEffectiveKey(song);
+  const origin = resolveVerifiedChordOrigin(song.chords || '', statedSourceKey);
+  const sourceKey = origin.key;
   const targetKey = getEffectiveKey(song, settings);
 
   if (isValidKey(sourceKey) && isValidKey(targetKey) && song.chords?.trim()) {
-    newSong.chords = transposeChordDocument(song.chords, sourceKey, targetKey).chords;
-    // This is a display copy only. Keeping its content key aligned makes repeated
-    // application idempotent (populated scales can pass through this twice).
-    newSong.metadata = { ...song.metadata, chordContentKey: targetKey, normalizedToConcertKey: true };
+    // Playback correction never writes the original repertoire chart.
+    if (origin.check.status !== 'MISMATCH' || origin.corrected) {
+      const shifted = transposeChordDocument(song.chords, sourceKey, targetKey).chords;
+      if (validateChordContentKeyConsistency(shifted, targetKey).status !== 'MISMATCH') {
+        newSong.chords = shifted;
+        newSong.metadata = { ...song.metadata, chordContentKey: targetKey, normalizedToConcertKey: true };
+      }
+    }
   }
   if (targetKey) {
     newSong.key = targetKey;

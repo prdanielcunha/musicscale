@@ -1338,7 +1338,7 @@ export function analyzeChordDocumentKeyCandidates(chords: string): ChordDocument
       }
     }
 
-    let score = tonicHits * 3.5 + dominantHits * 2.5 + Math.max(0, diatonicHits - tonicHits - dominantHits) * 1.0;
+    let score = tonicHits * 3.5 + dominantHits * 2.5 + Math.max(0, diatonicHits - tonicHits - dominantHits) * 1.0 - (chordTokens.length - diatonicHits) * 1.5;
 
     if (firstTokenRoot && getNoteIndex(firstTokenRoot) === rootIdx) {
       score += 1.5;
@@ -1535,7 +1535,12 @@ export function validateChordContentKeyConsistency(
       (topCandidate.confidence === 'high' || topCandidate.confidence === 'medium') &&
       scoreGap >= 3 &&
       (!expectedCandidate || expectedCandidate.evidence.tonicHits === 0) &&
-      expectedDiatonicRatio2 <= 0.25) {
+      (expectedDiatonicRatio2 <= 0.25 ||
+        (topCandidate.confidence === 'high' && topCandidate.evidence.tonicHits > 0 &&
+          topCandidate.evidence.dominantHits > 0 &&
+          topCandidate.evidence.diatonicHits / topCandidate.evidence.totalChordTokens >= 0.8 &&
+          expectedDiatonicRatio2 <= 0.65 &&
+          topCandidate.evidence.diatonicHits / topCandidate.evidence.totalChordTokens - expectedDiatonicRatio2 >= 0.30))) {
     return {
       status: 'MISMATCH',
       expectedKey,
@@ -1558,4 +1563,15 @@ export function validateChordContentKeyConsistency(
     scoreGap,
     totalChordTokens: topCandidate.evidence.totalChordTokens
   };
+}
+
+
+/** Correct only strong same-mode conflicts for playback, without writing stored data. */
+export function resolveVerifiedChordOrigin(chords: string, statedKey: string) {
+  const check = validateChordContentKeyConsistency(chords, statedKey);
+  const detected = check.detectedKey;
+  const corrected = check.status === 'MISMATCH' && check.confidence === 'high' &&
+    !!detected && isValidKey(detected) &&
+    normalizeKey(detected).endsWith('m') === normalizeKey(statedKey).endsWith('m');
+  return { key: corrected ? detected! : statedKey, check, corrected };
 }
