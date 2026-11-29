@@ -222,7 +222,12 @@ describe('AiSongImportModal Fixes', () => {
     });
 
     it('offers only minor keys for Em capo notation and does not transpose Em to itself', async () => {
-      const source = '[Intro] Em C G D\\n[Primeira Parte]\\nEm\\nUma chuva diferente\\nD\\nAgora está se formando no céu';
+      const source = `[Intro] Em C G D
+[Primeira Parte]
+Em
+Uma chuva diferente
+D
+Agora está se formando no céu`;
       (global.fetch as any).mockResolvedValue({
         ok: true,
         headers: { get: () => "application/json" },
