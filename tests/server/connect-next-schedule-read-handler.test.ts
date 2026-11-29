@@ -274,3 +274,34 @@ describe('createConnectNextScheduleReadHandler', () => {
     expect(deps.loadTenantSnapshot).not.toHaveBeenCalled();
   });
 });
+
+describe('Connect calendar scope', () => {
+  it('uses the local calendar day and returns only the caller’s assigned, visible scales', async () => {
+    const handler = createConnectNextScheduleReadHandler(dependencies({
+      now: () => Date.parse('2026-09-12T01:00:00Z'),
+      loadTenantSnapshot: async () => ({ bandScales: [], scales: [
+        assignedScale({ id: 'morning', time: '09:00', status: 'completed', timeZone: null }),
+        assignedScale({ id: 'evening' }),
+        assignedScale({ id: 'tomorrow', date: '2026-09-12' }),
+        assignedScale({ id: 'foreign', organizationId: 'other-org' }),
+        assignedScale({ id: 'someone-else', eventAssignments: [{ userId: 'other-user' }] }),
+        assignedScale({ id: 'draft', status: 'draft' }),
+      ] }),
+    }));
+    const { captured, res } = responseRecorder();
+    await handler(request({ ...authorizedHeaders, 'x-connect-schedule-scope': 'today' }), res);
+    expect(captured.statusCode).toBe(200);
+    expect(captured.payload.scope).toBe('today');
+    expect(captured.payload.schedules.map((row: { id: string }) => row.id)).toEqual(['morning', 'evening']);
+  });
+
+  it('rejects invalid dates before accessing the tenant snapshot', async () => {
+    const deps = dependencies();
+    const { captured, res } = responseRecorder();
+    await createConnectNextScheduleReadHandler(deps)(
+      request({ ...authorizedHeaders, 'x-connect-schedule-scope': '2026-02-30' }), res,
+    );
+    expect(captured.statusCode).toBe(400);
+    expect(deps.loadTenantSnapshot).not.toHaveBeenCalled();
+  });
+});

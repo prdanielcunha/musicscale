@@ -4,6 +4,8 @@ import { buildEffectiveAccessContext, hasMusicScaleCapability } from '../../../u
 import {
   ConnectBandScaleRecord,
   ConnectScaleRecord,
+  assignedSchedules,
+  isConnectScheduleScope,
   selectNextAssignedSchedule,
 } from './nextScheduleSelector.js';
 
@@ -242,6 +244,7 @@ export function createConnectNextSchedulePresenceReadHandler(
     const bearerResolution = resolveBearerHeader(req);
     const organizationId = getHeader(req, 'x-organization-id');
     const locale = normalizeLocale(getHeader(req, 'accept-language'));
+    const scope = getHeader(req, 'x-connect-schedule-scope');
 
     if (bearerResolution.ok === false) {
       return res.status(401).json({
@@ -258,6 +261,10 @@ export function createConnectNextSchedulePresenceReadHandler(
         auditId,
         humanSummary: 'Organization context is required.',
       });
+    }
+
+    if (scope && !isConnectScheduleScope(scope)) {
+      return res.status(400).json({ success: false, code: 'INVALID_SCHEDULE_SCOPE', auditId });
     }
 
     try {
@@ -310,13 +317,26 @@ export function createConnectNextSchedulePresenceReadHandler(
       }
 
       const snapshot = await loadTenantSnapshot(organizationId, deps.db);
-      const selection = selectNextAssignedSchedule({
+      const selectionInput = {
         organizationId,
         actorUid: authContext.uid,
         scales: snapshot.scales,
         bandScales: snapshot.bandScales,
         nowMs: now(),
-      });
+        scope,
+      };
+      const scopedSelections = scope ? assignedSchedules(selectionInput) : null;
+      const selection = scopedSelections
+        ? scopedSelections.next().value
+        : selectNextAssignedSchedule(selectionInput);
+      if (scopedSelections && !scopedSelections.next().done) {
+        return res.status(409).json({
+          success: false, code: 'MULTIPLE_ASSIGNED_SCHEDULES', auditId,
+          humanSummary: locale === 'en' ? 'You have more than one schedule that day. Open the specific schedule in MusicScale.'
+            : locale === 'es' ? 'Tienes más de un turno ese día. Abre el turno que buscas en MusicScale.'
+            : 'Você tem mais de uma escala nesse dia. Abra a escala que você quer no MusicScale.',
+        });
+      }
 
       if (!selection) {
         return res.status(200).json({
@@ -324,9 +344,12 @@ export function createConnectNextSchedulePresenceReadHandler(
           protocolVersion: '1.0.0',
           auditId,
           organizationId,
+          ...(scope ? { scope } : {}),
           schedule: null,
           presence: null,
-          humanSummary: noScheduleSummary(locale),
+          humanSummary: scope ? (locale === 'en' ? 'I found no schedules assigned to you for that day.'
+            : locale === 'es' ? 'No encontré turnos asignados a ti para ese día.'
+            : 'Não encontrei escalas atribuídas a você para esse dia.') : noScheduleSummary(locale),
         });
       }
 
@@ -352,6 +375,7 @@ export function createConnectNextSchedulePresenceReadHandler(
         protocolVersion: '1.0.0',
         auditId,
         organizationId,
+        ...(scope ? { scope } : {}),
         schedule: {
           id: selection.scale.id,
           organizationId,

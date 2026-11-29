@@ -48,6 +48,7 @@ export interface SelectNextAssignedScheduleInput {
   scales: ConnectScaleRecord[];
   bandScales: ConnectBandScaleRecord[];
   nowMs?: number;
+  scope?: string;
 }
 
 const DEFAULT_DURATION_MINUTES = 120;
@@ -126,6 +127,24 @@ function isVisibleUpcomingScale(scale: ConnectScaleRecord, nowMs: number): boole
   return clock.minuteOfDay < startMinute + duration;
 }
 
+export function isConnectScheduleScope(value: string): boolean {
+  if (/^(?:today|tomorrow|weekday:[0-6])$/.test(value)) return true;
+  if (!isDateKey(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function matchesScheduleDay(scale: ConnectScaleRecord, nowMs: number, scope: string): boolean {
+  if (!isDateKey(scale.date) || ['draft', 'cancelled'].includes(String(scale.status || '').trim().toLowerCase())) return false;
+  if (/^\d{4}-/.test(scope)) return scale.date === scope;
+  const clock = zonedClock(nowMs, safeTimeZone(scale.timeZone || 'America/Sao_Paulo'));
+  const day = new Date(clock.dateKey + 'T00:00:00Z');
+  const offset = scope === 'tomorrow' ? 1
+    : scope.startsWith('weekday:') ? (Number(scope.slice(-1)) - day.getUTCDay() + 7) % 7 : 0;
+  day.setUTCDate(day.getUTCDate() + offset);
+  return scale.date === day.toISOString().slice(0, 10);
+}
+
 function uniqueStrings(values: Array<string | null | undefined>): string[] {
   return Array.from(
     new Set(
@@ -159,10 +178,15 @@ function compareScales(a: ConnectScaleRecord, b: ConnectScaleRecord): number {
 export function selectNextAssignedSchedule(
   input: SelectNextAssignedScheduleInput,
 ): NextAssignedScheduleSelection | null {
+  for (const selection of assignedSchedules(input)) return selection;
+  return null;
+}
+
+export function* assignedSchedules(input: SelectNextAssignedScheduleInput): Generator<NextAssignedScheduleSelection> {
   const nowMs = input.nowMs ?? Date.now();
   const organizationId = input.organizationId.trim();
   const actorUid = input.actorUid.trim();
-  if (!organizationId || !actorUid) return null;
+  if (!organizationId || !actorUid) return;
 
   const bandScalesById = new Map(
     input.bandScales
@@ -177,7 +201,7 @@ export function selectNextAssignedSchedule(
     .filter(
       (scale) =>
         scale.organizationId === organizationId &&
-        isVisibleUpcomingScale(scale, nowMs),
+        (input.scope ? matchesScheduleDay(scale, nowMs, input.scope) : isVisibleUpcomingScale(scale, nowMs)),
     )
     .sort(compareScales);
 
@@ -195,7 +219,7 @@ export function selectNextAssignedSchedule(
       );
 
       if (actorAssignments.length > 0) {
-        return {
+        yield {
           scale,
           assignmentSource: 'band_scale',
           functionNames: uniqueStrings(
@@ -215,7 +239,7 @@ export function selectNextAssignedSchedule(
     );
 
     if (actorAssignments.length > 0) {
-      return {
+      yield {
         scale,
         assignmentSource: 'event_assignment',
         functionNames: uniqueStrings(
@@ -225,5 +249,4 @@ export function selectNextAssignedSchedule(
     }
   }
 
-  return null;
 }
