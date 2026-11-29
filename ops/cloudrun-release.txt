@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.0 — 2026-11-29
+Hotfix autorizado: origem física dos acordes e capotraste na importação, validação harmônica durante transposição e salvamento, revisão de divergências e controles de letra/cifra/salvar tom persistentes no topo. Publicar somente após QA integral, Cloud Run antes do Hosting e smoke da versão. Sem migração de cifras, alterações em IAM, permissões, cobrança ou regras do Firestore.
+
 MusicScale 0.11.2-beta.11 — 2026-11-29
 Consultas do Connect por data, dia da semana e fuso da escala para membros autorizados. O Cloud Run é publicado primeiro e o Hosting valida a mesma versão.
 
