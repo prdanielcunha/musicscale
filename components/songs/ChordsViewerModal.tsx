@@ -1621,27 +1621,27 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
           className={`relative z-[41] shrink-0 bg-[#0A0A0C] border-b border-white/[0.06] ${isUIVisible ? (sectionNavigatorItems.length > 1 ? 'mt-32 md:mt-36' : 'mt-20 md:mt-24') : 'mt-0'}`}>
           <div className="flex w-full flex-wrap items-center justify-between gap-2 px-3 md:px-6 py-2">
             {onShowLyrics && <ReaderFormatSwitch format="chords" onSwitch={onShowLyrics} />}
-      {showKeySavePrompt || needsKeyReview && (
-        <div data-testid="performance-key-actions" className="ml-auto min-w-0 flex flex-wrap justify-end gap-2">
-          <div className="flex flex-wrap items-center justify-end gap-2" onClick={event => event.stopPropagation()}>
-            {needsKeyReview && (
-              <button className="rounded-xl border border-white/10 bg-[#15151a]/95 px-3 py-2 text-sm text-amber-200 shadow-xl" onClick={canRepairChordKey ? openKeyReview : undefined} disabled={!canRepairChordKey}>
-                {t('premiumV2.performance.keyMismatch')}
-                {sourceCheck.detectedKey && sourceCheck.status === 'MISMATCH' && (
-                  <span className="block text-xs opacity-90">{sourceCheck.expectedKey} → {sourceCheck.detectedKey}</span>
-                )}
-              </button>
-            )}
-            {showKeySavePrompt && (
-              <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-[#15151a]/95 p-1.5 shadow-xl">
-                <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white text-black px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap" onClick={() => { markControlsActivity(); setKeySaveOpen(true); }}>
-                  <Save size={16} className="hidden sm:block" />{t('premiumV2.performance.saveKey', { key: effectivePerformanceKey })}
-                </button>
-                <button type="button" className="inline-flex h-11 w-8 sm:w-11 shrink-0 items-center justify-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white" aria-label={t('premiumV2.performance.dismissKeySave')} title={t('premiumV2.performance.dismissKeySave')} onClick={() => { markControlsActivity(); setKeySaveDismissed(true); }}>
-                  <X size={18} aria-hidden="true" />
-                </button>
-              </div>
-            )}
+            {(showKeySavePrompt || needsKeyReview) && (
+              <div data-testid="performance-key-actions" className="ml-auto min-w-0 flex flex-wrap justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2" onClick={event => event.stopPropagation()}>
+                  {needsKeyReview && (
+                    <button className="rounded-xl border border-white/10 bg-[#15151a]/95 px-3 py-2 text-sm text-amber-200 shadow-xl" onClick={canRepairChordKey ? openKeyReview : undefined} disabled={!canRepairChordKey}>
+                      {t('premiumV2.performance.keyMismatch')}
+                      {sourceCheck.detectedKey && sourceCheck.status === 'MISMATCH' && (
+                        <span className="block text-xs opacity-90">{sourceCheck.expectedKey} → {sourceCheck.detectedKey}</span>
+                      )}
+                    </button>
+                  )}
+                  {showKeySavePrompt && (
+                    <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-[#15151a]/95 p-1.5 shadow-xl">
+                      <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white text-black px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap" onClick={() => { markControlsActivity(); setKeySaveOpen(true); }}>
+                        <Save size={16} className="hidden sm:block" />{t('premiumV2.performance.saveKey', { key: effectivePerformanceKey })}
+                      </button>
+                      <button type="button" className="inline-flex h-11 w-8 sm:w-11 shrink-0 items-center justify-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white" aria-label={t('premiumV2.performance.dismissKeySave')} title={t('premiumV2.performance.dismissKeySave')} onClick={() => { markControlsActivity(); setKeySaveDismissed(true); }}>
+                        <X size={18} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
           </div>
         </div>
       )}
