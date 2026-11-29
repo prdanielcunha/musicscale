@@ -9,6 +9,7 @@ import { detectLanguageFromText } from "../../utils/languageDetector";
 import { getSongFreshnessStatus } from "../../utils/songHelpers";
 import { ShieldCheck } from "lucide-react";
 import { generateLyricsFromChords } from "../../utils/generateLyricsFromChords";
+import { validateChordContentKeyConsistency } from "../../utils/chordEngine";
 
 const formInputClass = "mt-1 input-base";
 const formLabelClass =
@@ -90,8 +91,28 @@ const SongForm: React.FC<SongFormProps> = ({
     }));
   };
 
+  const reviewChart = () => {
+    const draftSong: ChordKeyRepairDraftSong = {
+      title: formData.title, artist: formData.artist, key: formData.key,
+      originalKey: formData.key, selectedKey: formData.key,
+      chords: formData.chords, metadata: formMetadata,
+    };
+    openDraftChordKeyRepair(draftSong, updatedSong => {
+      setFormData(prev => ({ ...prev, chords: updatedSong.chords || prev.chords,
+        key: updatedSong.metadata?.chordContentKey || prev.key }));
+      if (updatedSong.metadata) setFormMetadata(prev => ({ ...prev, ...updatedSong.metadata }));
+    });
+  };
+  const chartCheck = React.useMemo(() => validateChordContentKeyConsistency(formData.chords, formData.key),
+    [formData.chords, formData.key]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (canManageChords && chartCheck.status === 'MISMATCH' &&
+      (!songToEdit || formData.chords !== songToEdit.chords || formData.key !== songToEdit.key)) {
+      reviewChart();
+      return;
+    }
     
     // Detect language
     const textForDetection = formData.lyrics || formData.title + ' ' + formData.artist;
@@ -381,32 +402,7 @@ const SongForm: React.FC<SongFormProps> = ({
             {formData.chords && canManageChords && (
               <button
                 type="button"
-                onClick={() => {
-                  const draftSong: ChordKeyRepairDraftSong = {
-                    title: formData.title,
-                    artist: formData.artist,
-                    key: formData.key,
-                    originalKey: songToEdit?.originalKey || songToEdit?.key || formData.key,
-                    selectedKey: formData.key,
-                    chords: formData.chords,
-                    metadata: { ...(songToEdit?.metadata || {}), ...formMetadata },
-                  };
-                  openDraftChordKeyRepair(
-                    draftSong,
-                    (updatedSong) => {
-                      setFormData((prev) => ({
-                        ...prev,
-                        chords: updatedSong.chords || prev.chords,
-                      }));
-                      if (updatedSong.metadata) {
-                        setFormMetadata((prev) => ({
-                          ...prev,
-                          ...updatedSong.metadata,
-                        }));
-                      }
-                    }
-                  );
-                }}
+                onClick={reviewChart}
                 className="text-xs text-indigo-500 hover:text-indigo-600 font-bold flex items-center gap-1 focus:outline-none"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5">
@@ -416,6 +412,11 @@ const SongForm: React.FC<SongFormProps> = ({
               </button>
             )}
           </div>
+          {chartCheck.status === 'MISMATCH' && (
+            <p role="alert" className="mb-2 text-xs font-semibold text-amber-600 dark:text-amber-300">
+              {t('chordKeyRepair.conflictTitle', 'O tom informado não corresponde aos acordes encontrados')} · {formData.key} → {chartCheck.detectedKey}
+            </p>
+          )}
           <textarea
             name="chords"
             id="chords"

@@ -4,7 +4,7 @@ import {
 } from '../types';
 import { doc, writeBatch, serverTimestamp, addDoc, collection, runTransaction, FieldPath } from 'firebase/firestore';
 import { db } from './firebase';
-import { transposeChordDocument, normalizeKey, isValidKey, getSignedSemitones, areKeysEnharmonicallyEquivalent, analyzeChordDocumentKeyCandidates, validateTransposedPreview, toEpochMillis, resolveChordContentSourceKey, buildChordKeyCorrectionMetadata } from '../utils/chordEngine';
+import { transposeChordDocument, normalizeKey, isValidKey, getSignedSemitones, areKeysEnharmonicallyEquivalent, analyzeChordDocumentKeyCandidates, validateTransposedPreview, validateChordContentKeyConsistency, toEpochMillis, resolveChordContentSourceKey, buildChordKeyCorrectionMetadata } from '../utils/chordEngine';
 import { buildSongContentReplacementPatch } from '../utils/songReplacement';
 import { buildPerformanceSongKeyPatch } from '../utils/performanceSongKey';
 import { getEffectiveKey } from '../utils/scaleSongSettings';
@@ -496,7 +496,7 @@ export class MusicRepository {
 
             // Prevent double correction
             if (song.metadata?.chordContentKey && areKeysEnharmonicallyEquivalent(song.metadata.chordContentKey, normTarget) &&
-                areKeysEnharmonicallyEquivalent(normSource, normTarget)) {
+                validateChordContentKeyConsistency(song.chords, normTarget).status !== 'MISMATCH') {
                 throw new Error("A cifra já está neste tom.");
             }
 

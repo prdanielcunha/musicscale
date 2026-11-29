@@ -545,6 +545,14 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
       return;
     }
 
+    const saveChartKey = previewData.selectedKey || previewData.originalKey || "";
+    const finalKeyCheck = validateChordContentKeyConsistency(previewData.chords || "", saveChartKey);
+    if (finalKeyCheck.status === "MISMATCH") {
+      setRequiresChordReview(true);
+      setChordReviewConfirmed(false);
+      toastError(t("aiImport.preview.keyMismatch", "Os acordes exibidos não correspondem ao tom atual. Revise a cifra antes de aplicar outro tom."));
+      return;
+    }
     if (requiresChordReview && !chordReviewConfirmed) {
       toastError(t("aiImport.preview.reviewRequired", "Revise a cifra e confirme o tom antes de salvar."));
       return;
