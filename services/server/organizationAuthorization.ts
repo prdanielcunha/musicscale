@@ -1,4 +1,5 @@
 import { logger } from '../../lib/logger.js';
+import { normalizeOrganizationRole } from '../../utils/rbac.js';
 import { resolveMusicScaleMemberProfile } from './musicScaleMemberProjection.js';
 
 export interface AuthenticatedOrganizationContext {
@@ -9,6 +10,7 @@ export interface AuthenticatedOrganizationContext {
   isActive: boolean;
   isOwner: boolean;
   capabilities: string[];
+  musicScaleLeadership?: boolean;
 }
 
 export interface OrganizationAuthorizationOptions {
@@ -181,12 +183,15 @@ export async function resolveOrganizationAuthorization(
       ? await resolveMusicScaleMemberProfile(dbInstance, organizationId, uid, canonicalMembershipData)
       : { roleId: null, source: 'none' as const };
 
+    let musicScaleLeadership = false;
     if (isActive && musicScaleProfile.roleId) {
       try {
         const roleDoc = await dbInstance.collection('roles').doc(musicScaleProfile.roleId).get();
         if (roleDoc.exists) {
           const roleData = roleDoc.data();
           if (roleData?.organizationId === organizationId) {
+            musicScaleLeadership = normalizeOrganizationRole(roleData.name) === 'leader'
+              && roleData.permissions?.canManageScales === true;
             if (roleData?.permissions?.canManageUsers === true) {
               capabilitiesSet.add('organization.members.manage');
             }
@@ -221,7 +226,8 @@ export async function resolveOrganizationAuthorization(
         organizationRole,
         isActive,
         isOwner,
-        capabilities: Array.from(capabilitiesSet)
+        capabilities: Array.from(capabilitiesSet),
+        ...(musicScaleLeadership ? { musicScaleLeadership } : {})
       }
     };
   } catch (err: any) {
