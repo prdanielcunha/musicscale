@@ -248,9 +248,16 @@ Agora está se formando no céu`;
       expect(options).toHaveLength(12);
       expect(options.every(option => option.value.endsWith('m'))).toBe(true);
       expect(selectTarget.value).toBe('Em');
+      // Compare the actual preview body before/after the no-op, because the
+      // import normalizer may split [Intro] from chord tokens on its own line.
+      const displayedChordBody = () => Array.from(document.querySelectorAll('textarea'))
+        .map(field => field.value)
+        .find(value => value.includes('[Intro]') && value.includes('Em'));
+      const beforeNoOp = displayedChordBody();
+      expect(beforeNoOp).toContain('Uma chuva diferente');
       fireEvent.click(screen.getByText('Aplicar tom'));
       expect(await screen.findByText('A cifra já está neste tom.')).toBeDefined();
-      expect((screen.getByDisplayValue(source) as HTMLTextAreaElement).value).toBe(source);
+      expect(displayedChordBody()).toBe(beforeNoOp);
     });
 
     it('does not transpose if no chords are present and does not change state', async () => {
