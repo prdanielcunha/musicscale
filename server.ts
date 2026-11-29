@@ -56,6 +56,7 @@ import { resolveOrganizationAuthorization } from "./services/server/organization
 import { medleyTemplateRoutes } from "./services/server/medleyTemplateRoutes.js";
 import { collectTenantMemberDirectoryCandidates, isVerifiedTenantMemberForMusicScaleWrite } from "./services/server/memberDirectoryCandidates.js";
 import { createMusicDataBootstrapHandler } from "./services/server/musicDataBootstrap.js";
+import { createConnectScaleHistoryHandlers } from "./services/server/connect/scaleHistoryHandler.js";
 import { createConnectNextScheduleReadHandler } from "./services/server/connect/nextScheduleReadHandler.js";
 import { createConnectSupportDraftProxy } from './services/server/connect/supportDraftProxy.js';
 import { createConnectNextScheduleRepertoireReadHandler } from "./services/server/connect/nextScheduleRepertoireReadHandler.js";
@@ -229,6 +230,9 @@ const connectNextScheduleReadHandler = createConnectNextScheduleReadHandler({
   logger,
 });
 app.get("/api/v1/connect/next-schedule", connectNextScheduleReadHandler);
+const connectScaleHistory = createConnectScaleHistoryHandlers({ db, auth });
+app.get("/api/v1/connect/next-schedule/history", connectScaleHistory.history);
+app.post("/api/v1/connect/next-schedule/clone-draft", connectScaleHistory.clone);
 app.post('/api/v1/connect/support-draft', createConnectSupportDraftProxy());
 
 const connectNextScheduleRepertoireReadHandler = createConnectNextScheduleRepertoireReadHandler({

@@ -21,6 +21,7 @@ function legacyBound(data: any, uid: string, orgId: string): boolean {
 
 export async function validateBandScaleAssignedUsers(
   db: any, userIds: readonly string[], organizationId: string,
+  read: (ref: any) => Promise<any> = ref => ref.get(),
 ): Promise<void> {
   if (!db) throw new Error('Banco de dados não disponível.');
   if (!VALID_ID.test(organizationId)) throw new Error('Organização inválida.');
@@ -31,9 +32,9 @@ export async function validateBandScaleAssignedUsers(
 
   await Promise.all(unique.map(async uid => {
     const [user, canonical] = await Promise.all([
-      db.collection('users').doc(uid).get(),
-      db.collection('organizations').doc(organizationId)
-        .collection('members').doc(uid).get(),
+      read(db.collection('users').doc(uid)),
+      read(db.collection('organizations').doc(organizationId)
+        .collection('members').doc(uid)),
     ]);
     if (!user.exists || user.data()?.disabled === true) {
       throw new Error('Integrante não encontrado ou desativado.');
@@ -52,8 +53,8 @@ export async function validateBandScaleAssignedUsers(
     // Temporary compatibility for memberships that predate the Hub migration.
     // Only explicitly tenant-bound, active legacy records are sufficient.
     const [legacyA, legacyB] = await Promise.all([
-      db.collection('organization_members').doc(uid + '_' + organizationId).get(),
-      db.collection('organization_members').doc(organizationId + '_' + uid).get(),
+      read(db.collection('organization_members').doc(uid + '_' + organizationId)),
+      read(db.collection('organization_members').doc(organizationId + '_' + uid)),
     ]);
     for (const legacy of [legacyA, legacyB]) {
       if (!legacy.exists) continue;
@@ -76,7 +77,7 @@ export async function validateBandScaleAssignedUsers(
     // proven by the *requested tenant document*, not by a user profile or
     // a caller-supplied role. Explicitly inactive canonical/legacy records
     // above still fail closed before reaching this fallback.
-    const orgSnap = await db.collection('organizations').doc(organizationId).get();
+    const orgSnap = await read(db.collection('organizations').doc(organizationId));
     if (orgSnap.exists) {
       const org = orgSnap.data() || {};
       const orgState = String(org.status || '').trim().toLowerCase();
