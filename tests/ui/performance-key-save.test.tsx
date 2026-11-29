@@ -21,8 +21,9 @@ vi.mock('../../components/common/Metronome', () => ({ default: () => null }));
 vi.mock('../../components/songs/StagePadPlayer', () => ({ default: () => null }));
 vi.mock('../../services/chordRepairClient', () => ({ requestChordRepair: vi.fn() }));
 import ChordsViewerModal from '../../components/songs/ChordsViewerModal';
-function mount() {
-  return render(<ChordsViewerModal isOpen onClose={vi.fn()} song={fixture.song as any} onSave={vi.fn()} isSubmitting={false} scaleContext={{ scaleId: 'scale1', currentIndex: 0, songs: [fixture.song as any] }} onNavigate={vi.fn()} />);
+import LyricsViewerModal from '../../components/songs/LyricsViewerModal';
+function mount(onShowLyrics?: () => void) {
+  return render(<ChordsViewerModal onShowLyrics={onShowLyrics} isOpen onClose={vi.fn()} song={fixture.song as any} onSave={vi.fn()} isSubmitting={false} scaleContext={{ scaleId: 'scale1', currentIndex: 0, songs: [fixture.song as any] }} onNavigate={vi.fn()} />);
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -33,6 +34,36 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('save a changed performance key', () => {
+  it('keeps format switching and pending save outside the scrolling chart', () => {
+    const switchToLyrics = vi.fn();
+    mount(switchToLyrics);
+    const controls = screen.getByTestId('chord-reader-top-controls');
+    const scroll = screen.getByTestId('chord-reader-scroll');
+    expect(scroll).not.toContainElement(controls);
+    expect(controls).toContainElement(screen.getByRole('button', { name: 'rehearsalClip.lyrics' }));
+    fireEvent.click(screen.getByLabelText('technicalParts.transpose_up'));
+    scroll.scrollTop = 500;
+    fireEvent.scroll(scroll);
+    expect(controls).toContainElement(screen.getByTestId('performance-key-actions'));
+    expect(screen.getByText('premiumV2.performance.saveKey')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('premiumV2.performance.dismissKeySave'));
+    expect(screen.queryByText('premiumV2.performance.saveKey')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'rehearsalClip.lyrics' }));
+    expect(switchToLyrics).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the format switch outside the scrolling lyrics too', () => {
+    const switchToChords = vi.fn();
+    render(<LyricsViewerModal isOpen onClose={vi.fn()} song={fixture.song as any} onShowChords={switchToChords} />);
+    const controls = screen.getByTestId('lyrics-reader-top-controls');
+    const scroll = screen.getByTestId('lyrics-reader-scroll');
+    expect(scroll).not.toContainElement(controls);
+    scroll.scrollTop = 500;
+    fireEvent.scroll(scroll);
+    fireEvent.click(screen.getByRole('button', { name: 'rehearsalClip.chords' }));
+    expect(switchToChords).toHaveBeenCalledOnce();
+  });
+
   it('appears only after transposing; offers both scopes and persists only the chosen scope', async () => {
     mount();
     expect(screen.queryByText('premiumV2.performance.saveKey')).not.toBeInTheDocument();

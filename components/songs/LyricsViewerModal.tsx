@@ -453,6 +453,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
           {/* Body/Content */}
           <div 
             ref={contentRef}
+            data-testid="lyrics-reader-scroll"
             className={`flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-4 sm:px-8 ${onShowChords || (scaleContext && onNavigate) ? "pt-4" : sectionNavigatorItems.length > 1 ? "pt-[9.5rem] sm:pt-[10.5rem]" : "pt-24 sm:pt-32"} pb-[50vh] z-0 ${settings.align === 'center' ? 'text-center' : 'text-left'}`}
             onScroll={updateActiveSection}
             onClick={() => showSettings && setShowSettings(false)}

@@ -1618,7 +1618,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
 
       {!isEditing && (onShowLyrics || showKeySavePrompt || needsKeyReview) && (
         <div data-testid="chord-reader-top-controls"
-          className={`relative z-[41] shrink-0 bg-[#0A0A0C] border-b border-white/[0.06] ${isUIVisible ? (sectionNavigatorItems.length > 1 ? 'mt-32 md:mt-36' : 'mt-20 md:mt-24') : 'mt-0'}`}>
+          className={`relative z-[37] shrink-0 bg-[#0A0A0C] border-b border-white/[0.06] ${isUIVisible ? (sectionNavigatorItems.length > 1 ? 'mt-32 md:mt-36' : 'mt-20 md:mt-24') : 'mt-0'}`}>
           <div className="flex w-full flex-wrap items-center justify-between gap-2 px-3 md:px-6 py-2">
             {onShowLyrics && <ReaderFormatSwitch format="chords" onSwitch={onShowLyrics} />}
             {(showKeySavePrompt || needsKeyReview) && (
@@ -1651,6 +1651,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
 
       <div
         ref={scrollContainerRef}
+        data-testid="chord-reader-scroll"
         className={`flex-1 min-h-0 w-full overflow-y-auto cursor-pointer hide-scrollbar touch-pan-y ${isWorshipFlow ? "bg-black" : ""}`}
         onClick={handleScreenClick}
         onTouchStart={handleTouchStart}
