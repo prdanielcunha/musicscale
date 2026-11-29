@@ -1,3 +1,7 @@
+MusicScale 0.11.2-beta.10 — 2026-11-29
+Leitores de Letra e Cifra com reprodução de clipes, alternância de leitura, letras aproveitadas de cifras e navegação pelo repertório da escala.
+Publicação autorizada pelo proprietário. Validar a versão no Firebase Hosting.
+
 MusicScale 0.11.2-beta.9 — 2026-11-01
 Cifras: transposição cromática legível, com fundamentais e baixos corretos e sem acidentes duplos na saída. Solos e tablaturas opcionais recolhidos; botão Salvar tom no canto inferior direito com opção de fechar sem salvar. PT/EN/ES.
 Publicação autorizada pelo proprietário nesta conversa; promover somente após QA integral do SHA exato. Inclui rebuild do Cloud Run pelo uso compartilhado do motor de cifras; Hosting oficial somente após prontidão da API. Preserva dados, funções, escalas, assinaturas, acesso e todas as correções anteriores. Sem migração, Rules, IAM ou mudança de cobrança.
