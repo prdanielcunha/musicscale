@@ -14,6 +14,9 @@ export function buildPerformanceSongKeyPatch(song: Song, targetKey: string): Par
       throw new Error('CHORD_KEY_REVIEW_REQUIRED');
     }
     const result = transposeChordDocument(song.chords, sourceKey, key);
+    if (validateChordContentKeyConsistency(result.chords, key).status === 'MISMATCH') {
+      throw new Error('CHORD_KEY_REVIEW_REQUIRED');
+    }
     if (!validateTransposedPreview(song.chords, result.chords, sourceKey, key).valid) {
       throw new Error('INVALID_CHORD_TRANSPOSITION');
     }

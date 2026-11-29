@@ -991,7 +991,10 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     () => transposeChord(basePerformanceKey, transpose),
     [basePerformanceKey, transpose],
   );
-  const performanceChart = useMemo(() => song ? applyScaleSongSettings(song) : null, [song]);
+  const canonicalPerformanceSong = useMemo(() => librarySongs.find(item => item.id === song?.id) || song, [librarySongs, song]);
+  const performanceChart = useMemo(() => canonicalPerformanceSong
+    ? applyScaleSongSettings(canonicalPerformanceSong, { key: effectivePerformanceKey })
+    : null, [canonicalPerformanceSong, effectivePerformanceKey]);
   const editorSourceKey = useMemo(() => {
     const original = librarySongs.find(item => item.id === song?.id) || song;
     return original ? resolveChordContentSourceKey(original.metadata)?.key || getEffectiveKey(original) : '';
@@ -1002,14 +1005,18 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     if (!isValidKey(basePerformanceKey) || !isValidKey(effectivePerformanceKey)) {
       return parseChordsAndLyrics(performanceChart.chords, performanceChart.tabs);
     }
-    const chords = transposeChordDocument(performanceChart.chords, basePerformanceKey, effectivePerformanceKey).chords;
-    return parseChordsAndLyrics(chords, performanceChart.tabs);
+    return parseChordsAndLyrics(performanceChart.chords, performanceChart.tabs);
   }, [performanceChart, basePerformanceKey, effectivePerformanceKey]);
+  const sourceCheck = useMemo(() => validateChordContentKeyConsistency(
+    canonicalPerformanceSong?.chords || '',
+    canonicalPerformanceSong ? resolveChordContentSourceKey(canonicalPerformanceSong.metadata)?.key || getEffectiveKey(canonicalPerformanceSong) : '',
+  ), [canonicalPerformanceSong]);
   const keyCheck = useMemo(() => validateChordContentKeyConsistency(
-    performanceChart?.chords || '', basePerformanceKey,
-  ), [performanceChart?.chords, basePerformanceKey]);
+    performanceChart?.chords || '', effectivePerformanceKey,
+  ), [performanceChart?.chords, effectivePerformanceKey]);
+  const needsKeyReview = sourceCheck.status === 'MISMATCH' || keyCheck.status === 'MISMATCH';
   const hasUnsavedKey = !areKeysEnharmonicallyEquivalent(savedKey || basePerformanceKey, effectivePerformanceKey);
-  const showKeySavePrompt = hasUnsavedKey && !isKeySaveDismissed &&
+  const showKeySavePrompt = hasUnsavedKey && keyCheck.status !== 'MISMATCH' && !isKeySaveDismissed &&
     (canManageChords || (scaleContext?.scaleId && canSaveScaleKey));
   // Dismiss only the current suggestion; another key/song gets a fresh prompt.
   useEffect(() => { setKeySaveDismissed(false); }, [effectivePerformanceKey, operationScope, isOpen]);
@@ -1027,6 +1034,12 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   const saveKey = async (scope: 'scale' | 'repertoire') => {
     if (keySaveLock.current || !api || !song) return;
     if (scope === 'scale' ? !canSaveScaleKey : !canManageChords) return;
+    if (keyCheck.status === 'MISMATCH' || (scope === 'repertoire' && sourceCheck.status === 'MISMATCH')) {
+      setKeySaveOpen(false);
+      toast({ type: 'info', message: t('premiumV2.performance.keyReviewRequired') });
+      if (canRepairChordKey) openKeyReview();
+      return;
+    }
     const canonical = librarySongs.find(item => item.id === song.id);
     if (!canonical || canonical.organizationId !== effectiveOrganizationId) {
       toast({ type: 'error', message: t('premiumV2.performance.keySaveError') });
@@ -1144,7 +1157,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     const target = sectionRefs.current.get(sectionIndex);
     if (!container || !target) return false;
 
-    const targetTop = Math.max(0, target.offsetTop - 126);
+    const targetTop = Math.max(0, target.offsetTop - (onShowLyrics || showKeySavePrompt || needsKeyReview ? 16 : 126));
     if (preserveAutoScroll || isAutoScrolling) {
       // Both live and manual jumps preserve Play; avoid fighting smooth scrolling.
       container.scrollTop = targetTop;
@@ -1154,7 +1167,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       container.scrollTo({ top: targetTop, behavior: "smooth" });
     }
     return true;
-  }, [isAutoScrolling]);
+  }, [isAutoScrolling, onShowLyrics, showKeySavePrompt, needsKeyReview]);
 
   const lastHandledLiveSectionCommandRef = useRef<string | null>(null);
 
@@ -1603,9 +1616,43 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         </div>
       )}
 
+      {!isEditing && (onShowLyrics || showKeySavePrompt || needsKeyReview) && (
+        <div data-testid="chord-reader-top-controls"
+          className={`relative z-[37] shrink-0 bg-[#0A0A0C] border-b border-white/[0.06] ${isUIVisible ? (sectionNavigatorItems.length > 1 ? 'mt-32 md:mt-36' : 'mt-20 md:mt-24') : 'mt-0'}`}>
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 px-3 md:px-6 py-2">
+            {onShowLyrics && <ReaderFormatSwitch format="chords" onSwitch={onShowLyrics} />}
+            {(showKeySavePrompt || needsKeyReview) && (
+              <div data-testid="performance-key-actions" className="ml-auto min-w-0 flex flex-wrap justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2" onClick={event => event.stopPropagation()}>
+                  {needsKeyReview && (
+                    <button className="rounded-xl border border-white/10 bg-[#15151a]/95 px-3 py-2 text-sm text-amber-200 shadow-xl" onClick={canRepairChordKey ? openKeyReview : undefined} disabled={!canRepairChordKey}>
+                      {t('premiumV2.performance.keyMismatch')}
+                      {sourceCheck.detectedKey && sourceCheck.status === 'MISMATCH' && (
+                        <span className="block text-xs opacity-90">{sourceCheck.expectedKey} → {sourceCheck.detectedKey}</span>
+                      )}
+                    </button>
+                  )}
+                  {showKeySavePrompt && (
+                    <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-[#15151a]/95 p-1.5 shadow-xl">
+                      <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white text-black px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap" onClick={() => { markControlsActivity(); setKeySaveOpen(true); }}>
+                        <Save size={16} className="hidden sm:block" />{t('premiumV2.performance.saveKey', { key: effectivePerformanceKey })}
+                      </button>
+                      <button type="button" className="inline-flex h-11 w-8 sm:w-11 shrink-0 items-center justify-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white" aria-label={t('premiumV2.performance.dismissKeySave')} title={t('premiumV2.performance.dismissKeySave')} onClick={() => { markControlsActivity(); setKeySaveDismissed(true); }}>
+                        <X size={18} aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
+          </div>
+        </div>
+      )}
+          </div>
+        </div>
+      )}
+
       <div
         ref={scrollContainerRef}
-        className={`flex-1 w-full h-full overflow-y-auto cursor-pointer hide-scrollbar touch-pan-y ${isWorshipFlow ? "bg-black" : ""}`}
+        data-testid="chord-reader-scroll"
+        className={`flex-1 min-h-0 w-full overflow-y-auto cursor-pointer hide-scrollbar touch-pan-y ${isWorshipFlow ? "bg-black" : ""}`}
         onClick={handleScreenClick}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -1666,14 +1713,13 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               </div>
             ) : (
               <div
-                className="w-full max-w-4xl mx-auto pt-32 pb-[50vh] px-5 md:px-12 select-none"
+                className={`w-full max-w-4xl mx-auto ${onShowLyrics || showKeySavePrompt || needsKeyReview ? 'pt-4' : 'pt-32'} pb-[50vh] px-5 md:px-12 select-none`}
                 style={{
                   fontFamily: fontFamilies.find(
                     (f) => f.class === settings.fontFamily,
                   )?.name,
                 }}
               >
-                {onShowLyrics && <div className="mb-3"><ReaderFormatSwitch format="chords" onSwitch={onShowLyrics} /></div>}
                 {song.videoUrl && <RehearsalReferenceCard key={song.id} videoUrl={song.videoUrl} />}
                 {liveSession?.mode === 'rehearsal' && song.bandNotes && (
                   <div className="mb-10 p-5 rounded-2xl bg-blue-500/10 border border-blue-500/20 backdrop-blur-sm" onClick={(e) => e.stopPropagation()}>
@@ -1839,27 +1885,6 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         )}
       </AnimatePresence>
 
-      {!isEditing && !isStagePadOpen && !isStageMetronomeOpen && (showKeySavePrompt || (keyCheck.status === 'MISMATCH' && canRepairChordKey)) && (
-        <div data-testid="performance-key-actions" className={`fixed right-3 md:right-6 ${scaleContext ? 'bottom-[14.5rem]' : 'bottom-28'} md:bottom-32 z-[146] max-w-[calc(100vw-1.5rem)] flex justify-end pointer-events-none`}>
-          <div className="pointer-events-auto flex flex-col items-end gap-2" onClick={event => event.stopPropagation()}>
-            {keyCheck.status === 'MISMATCH' && canRepairChordKey && (
-              <button className="rounded-xl border border-white/10 bg-[#15151a]/95 px-3 py-2 text-sm text-amber-200 shadow-xl" onClick={openKeyReview}>
-                {t('premiumV2.performance.keyMismatch')}
-              </button>
-            )}
-            {showKeySavePrompt && (
-              <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-[#15151a]/95 p-1.5 shadow-xl">
-                <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white text-black px-3 py-2 text-sm font-semibold" onClick={() => { markControlsActivity(); setKeySaveOpen(true); }}>
-                  <Save size={16} />{t('premiumV2.performance.saveKey', { key: effectivePerformanceKey })}
-                </button>
-                <button type="button" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white" aria-label={t('premiumV2.performance.dismissKeySave')} title={t('premiumV2.performance.dismissKeySave')} onClick={() => { markControlsActivity(); setKeySaveDismissed(true); }}>
-                  <X size={18} aria-hidden="true" />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
       <Modal isOpen={isKeySaveOpen} onClose={() => { if (!isSavingKey) setKeySaveOpen(false); }} title={t('premiumV2.performance.saveKeyTitle', { key: effectivePerformanceKey })} maxWidth="max-w-md" zIndexClass="z-[180]">
         <div className="space-y-3">
           {scaleContext?.scaleId && canSaveScaleKey && (

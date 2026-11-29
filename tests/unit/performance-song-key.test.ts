@@ -55,6 +55,21 @@ describe('written key vs selected performance key', () => {
     expect(buildPerformanceSongKeyPatch(minor, 'F#m').chords).toBe('F#m Bm C#7 F#m');
     expect(() => buildPerformanceSongKeyPatch(song, 'unknown')).toThrow('INVALID_CHORD_KEY');
   });
+  it('corrects a mislabeled D chart to C in playback without changing saved data', () => {
+    const corrupt = { ...song, key: 'C', selectedKey: 'C', originalKey: 'C',
+      metadata: { chordContentKey: 'C' },
+      chords: '[Intro] G9 A6(11) G9 A6(11)\nG9 A6(11) D/F#\nPalavras preservadas\nG9 A6(11) D D\nD A Bm G D A D' };
+    const before = JSON.stringify(corrupt);
+    const display = applyScaleSongSettings(corrupt, { key: 'C' });
+    expect(display.chords).toContain('F9 G6(11)');
+    expect(display.chords).toContain('C/E');
+    expect(display.chords).toContain('Palavras preservadas');
+    expect(display.key).toBe('C');
+    expect(applyScaleSongSettings(display, { key: 'C' }).chords).toBe(display.chords);
+    expect(JSON.stringify(corrupt)).toBe(before);
+    expect(() => buildPerformanceSongKeyPatch(corrupt, 'C')).toThrow('CHORD_KEY_REVIEW_REQUIRED');
+  });
+
   it('flags a strong legacy mismatch without claiming chromatic harmony is invalid', () => {
     expect(validateChordContentKeyConsistency('C G Am F C G Am F', 'F#').status).toBe('MISMATCH');
     expect(validateChordContentKeyConsistency('C F D7 G C', 'C').status).not.toBe('MISMATCH');
