@@ -26,7 +26,7 @@ import { normalizePastedSongText, normalizeSongClipboardPaste } from "../../util
 import { useMusicScaleFeature } from "../../hooks/useMusicScaleEntitlements";
 import { nestAiProtectedHeaders } from "../../services/nestAiBrowser";
 import { FeatureLockedCard } from "../premium/EntitlementGates";
-import { transposeChordDocument, validateChordContentKeyConsistency, isValidKey, normalizeKey, areKeysEnharmonicallyEquivalent } from "../../utils/chordEngine";
+import { transposeChordDocument, validateChordContentKeyConsistency, isValidKey, normalizeKey, areKeysEnharmonicallyEquivalent, resolveChordContentSourceKey } from "../../utils/chordEngine";
 import { buildSongParts } from "./songParts";
 import { getMusicalKeyOptions } from "../../utils/musicalKeyOptions";
 
@@ -171,14 +171,15 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
     return () => clearInterval(interval);
   }, [step]);
 
-  const keyOptions = getMusicalKeyOptions(targetKey);
+  const keyForMode = currentChordKey || previewData?.selectedKey || previewData?.originalKey || targetKey;
+  const keyMode = isValidKey(keyForMode) ? (normalizeKey(keyForMode).endsWith('m') ? 'minor' : 'major') : undefined;
+  const keyOptions = getMusicalKeyOptions(targetKey, keyMode);
 
   const resolveInitialPhysicalChordKey = (data: any) => {
     if (!data) return null;
     
-    if (data.metadata?.chordContentKey && isValidKey(data.metadata.chordContentKey)) {
-      return data.metadata.chordContentKey;
-    }
+    const sourceKey = resolveChordContentSourceKey(data.metadata);
+    if (sourceKey) return sourceKey.key;
     if (data.selectedKey && isValidKey(data.selectedKey)) {
       return data.selectedKey;
     }
@@ -237,9 +238,19 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
 
     const consistency = validateChordContentKeyConsistency(normalizedChords, currentChordKey);
     
+    const sourceShapeConfirmed = previewData.metadata?.capo > 0
+      && !previewData.metadata?.normalizedToConcertKey
+      && previewData.metadata?.shapeKey
+      && areKeysEnharmonicallyEquivalent(currentChordKey, previewData.metadata.shapeKey);
     if (consistency.status === "MISMATCH") {
-       setTranspositionError(t("aiImport.preview.keyMismatch", "Os acordes exibidos não correspondem ao tom atual. Revise a cifra antes de aplicar outro tom."));
-       return;
+       // Do not discard an explicit capo shape based solely on a harmonic guess.
+       // Keep the manual review mandatory if the evidence is ambiguous.
+       if (!sourceShapeConfirmed) {
+         setTranspositionError(t("aiImport.preview.keyMismatch", "Os acordes exibidos não correspondem ao tom atual. Revise a cifra antes de aplicar outro tom."));
+         return;
+       }
+       setRequiresChordReview(true);
+       setChordReviewConfirmed(false);
     }
     
     // We already did a basic chord check, so if NO_CHORDS appears here, we ignore it 
@@ -249,7 +260,7 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
     const normalizedTargetKey = normalizeKey(targetKey);
     
     if (areKeysEnharmonicallyEquivalent(currentChordKey, normalizedTargetKey)) {
-       setPreviewData((prev: any) => ({ ...prev, selectedKey: normalizedTargetKey }));
+       setPreviewData((prev: any) => ({ ...prev, selectedKey: normalizedTargetKey, key: normalizedTargetKey }));
        setTranspositionMessage(t("aiImport.preview.alreadyInKey", "A cifra já está neste tom."));
        return;
     }
@@ -266,7 +277,7 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
        if (consistency.status === "MATCH") {
           newMetadata.chordContentKey = normalizedTargetKey;
           newMetadata.chordContentKeyValidationStatus = "MATCH";
-       } else if (consistency.status === "INDETERMINATE" || consistency.status === "NO_CHORDS") {
+       } else if (consistency.status === "INDETERMINATE" || consistency.status === "NO_CHORDS" || consistency.status === "MISMATCH") {
           delete newMetadata.chordContentKey;
           newMetadata.chordContentKeyValidationStatus = "INDETERMINATE";
           setRequiresChordReview(true);
@@ -431,9 +442,12 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
 
       const mergedPreview = mergeAiImportResponse(data) as any;
       setPreviewData(mergedPreview);
-      setCurrentChordKey(resolveInitialPhysicalChordKey(mergedPreview));
+      const physicalKey = resolveInitialPhysicalChordKey(mergedPreview);
+      setCurrentChordKey(physicalKey);
+      setRequiresChordReview(mergedPreview?.metadata?.chordContentKeyValidationStatus === "INDETERMINATE");
+      setChordReviewConfirmed(false);
       
-      const newTargetKey = formData.desiredKey || mergedPreview?.selectedKey || mergedPreview?.originalKey || "";
+      const newTargetKey = formData.desiredKey || physicalKey || mergedPreview?.selectedKey || mergedPreview?.originalKey || "";
       setTargetKey(newTargetKey);
       
       setStep("preview");
@@ -933,6 +947,14 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
                      <span className="text-[10px] font-bold text-slate-400 uppercase">{t("aiImport.preview.currentChordKey", "Tom atual da cifra")}</span>
                      <span className="font-bold text-slate-500">{currentChordKey || "-"}</span>
                    </div>
+                   {previewData.metadata?.capo > 0 && previewData.metadata?.shapeKey && !previewData.metadata?.normalizedToConcertKey && (
+                     <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                       {t("aiImport.preview.capoShapeInfo", "Fonte com capotraste na casa {{fret}}. Cifra preservada na forma {{shape}}, sem transportar acordes automaticamente.", {
+                         fret: previewData.metadata.capo,
+                         shape: previewData.metadata.shapeKey
+                       })}
+                     </p>
+                   )}
                    <div className="flex flex-col gap-1.5 mt-2">
                      <label className="text-[10px] font-bold text-indigo-500 dark:text-indigo-400 uppercase">{t("aiImport.preview.targetKey", "Tom para tocar")}</label>
                      <select

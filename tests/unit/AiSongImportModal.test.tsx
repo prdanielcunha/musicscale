@@ -221,6 +221,45 @@ describe('AiSongImportModal Fixes', () => {
       expect(gSpans.length).toBeGreaterThan(0);
     });
 
+    it('offers only minor keys for Em capo notation and does not transpose Em to itself', async () => {
+      const source = `[Intro] Em C G D
+[Primeira Parte]
+Em
+Uma chuva diferente
+D
+Agora está se formando no céu`;
+      (global.fetch as any).mockResolvedValue({
+        ok: true,
+        headers: { get: () => "application/json" },
+        json: async () => ({
+          ok: true,
+          song: {
+            title: "500 Graus", artist: "Cassiane", originalKey: "Fm", selectedKey: "Em", chords: source,
+            metadata: { declaredKey: "Fm", shapeKey: "Em", capo: 1, normalizedToConcertKey: false,
+              chordContentKey: "Em", chordContentKeyValidationStatus: "MATCH" }
+          }
+        })
+      });
+      render(<AiSongImportModal isOpen={true} onClose={() => {}} />);
+      fireEvent.change(screen.getByPlaceholderText('Cole aqui a letra, a cifra ou o conteúdo completo da música...'), { target: { value: 'chords ' + source } });
+      fireEvent.click(screen.getByText('Processar com IA'));
+      const selectTarget = await screen.findByRole('combobox', { name: "Tom para tocar" }) as HTMLSelectElement;
+      const options = Array.from(selectTarget.options).filter(option => option.value);
+      expect(options).toHaveLength(12);
+      expect(options.every(option => option.value.endsWith('m'))).toBe(true);
+      expect(selectTarget.value).toBe('Em');
+      // Compare the actual preview body before/after the no-op, because the
+      // import normalizer may split [Intro] from chord tokens on its own line.
+      const displayedChordBody = () => Array.from(document.querySelectorAll('textarea'))
+        .map(field => field.value)
+        .find(value => value.includes('[Intro]') && value.includes('Em'));
+      const beforeNoOp = displayedChordBody();
+      expect(beforeNoOp).toContain('Uma chuva diferente');
+      fireEvent.click(screen.getByText('Aplicar tom'));
+      expect(await screen.findByText('A cifra já está neste tom.')).toBeDefined();
+      expect(displayedChordBody()).toBe(beforeNoOp);
+    });
+
     it('does not transpose if no chords are present and does not change state', async () => {
        const mockResponse = {
         ok: true,

@@ -24,4 +24,15 @@ describe('AI import musical key options', () => {
       expect(matches[0].label).toContain(' / ');
     },
   );
+  it('shows only keys in the detected mode when importing a song', () => {
+    const minor = getMusicalKeyOptions('Em', 'minor');
+    expect(minor).toHaveLength(12);
+    expect(minor.every(option => option.value.endsWith('m'))).toBe(true);
+    expect(minor.some(option => option.value === 'Em')).toBe(true);
+    expect(minor.some(option => option.value === 'E')).toBe(false);
+    const major = getMusicalKeyOptions('F', 'major');
+    expect(major).toHaveLength(12);
+    expect(major.every(option => !option.value.endsWith('m'))).toBe(true);
+    expect(major.some(option => option.value === 'Fm')).toBe(false);
+  });
 });

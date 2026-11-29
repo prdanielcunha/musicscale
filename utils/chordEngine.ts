@@ -1102,9 +1102,12 @@ export function preProcessSongText(rawText: string) {
         seg.context = context;
     }
 
-    // Transpose
+    // Capo sources already contain playable shapes (Fm with capo 1 can be
+    // written as Em). Keep the original chords intact: segment-by-segment
+    // automatic normalization risks mixing concert and shape notation.
+    const preserveCapoChart = metadata.capo > 0 && !!metadata.shapeKey;
     let hasTransposed = false;
-    if (metadata.transpositionSemitones > 0) {
+    if (metadata.transpositionSemitones > 0 && !preserveCapoChart) {
         for (const seg of segments) {
             for (let i = seg.startIndex; i < seg.endIndex; i++) {
                 let cl = filteredLines[i];

@@ -3051,7 +3051,7 @@ app.post(
 
       // Check for double transposition patterns if original was F#
       const allTokens = finalChords.split(/[\s()|]+/);
-      if (result.metadata?.declaredKey === "F#" && result.metadata?.shapeKey === "E") {
+      if (result.metadata?.normalizedToConcertKey === true && result.metadata?.declaredKey === "F#" && result.metadata?.shapeKey === "E") {
           // Check for blatant signs of G# major transposition (Fm7, D#2, Cm7)
           if (allTokens.includes("Fm7") || allTokens.includes("G#/D#") || allTokens.includes("Cm7") || (allTokens.includes("G#") && allTokens.includes("D#2"))) {
               throw new Error("DOUBLE_TRANSPOSITION_DETECTED: Found G# patterns in F# key.");
@@ -3059,7 +3059,7 @@ app.post(
       }
 
       // Ensure no untransposed E shape chords when original declaredKey is F# (ex. A2 -> B2)
-      if (result.metadata?.shapeKey === "E" && result.metadata?.declaredKey === "F#") {
+      if (result.metadata?.normalizedToConcertKey === true && result.metadata?.shapeKey === "E" && result.metadata?.declaredKey === "F#") {
           if (allTokens.includes("A2") || allTokens.includes("C#m7") || allTokens.includes("E/G#")) {
               throw new Error("UNTRANSPOSED_SHAPE_CHORDS_DETECTED: Found A2/C#m7 in F# key.");
           }
@@ -3086,7 +3086,31 @@ app.post(
         delete result.metadata.chordContentKeyValidationStatus;
       }
 
-      if (result.metadata && result.metadata.normalizedToConcertKey === true && result.metadata.declaredKey && isValidKey(result.metadata.declaredKey)) {
+      if (
+        result.metadata?.capo > 0 &&
+        result.metadata?.normalizedToConcertKey !== true &&
+        isValidKey(result.metadata?.shapeKey || '') &&
+        isValidKey(result.metadata?.declaredKey || '')
+      ) {
+        // The declared key is concert pitch; the source chord symbols can
+        // instead represent capo shapes. Never transpose the chart twice.
+        const shapeKey = normalizeKey(result.metadata.shapeKey);
+        const concertKey = normalizeKey(result.metadata.declaredKey);
+        const shapeCheck = validateChordContentKeyConsistency(result.chords, shapeKey);
+        const concertCheck = validateChordContentKeyConsistency(result.chords, concertKey);
+        const shapeMatches = shapeCheck.status === 'MATCH';
+        const concertMatches = concertCheck.status === 'MATCH';
+        const physicalKey = shapeMatches ? shapeKey : concertMatches ? concertKey : shapeKey;
+        result.selectedKey = physicalKey;
+        if (shapeMatches || concertMatches) {
+          result.metadata.chordContentKey = physicalKey;
+          result.metadata.chordContentKeyValidationStatus = 'MATCH' as AiChordContentKeyValidationStatus;
+        } else {
+          result.metadata.chordContentKeyValidationStatus = 'INDETERMINATE' as AiChordContentKeyValidationStatus;
+          warnings.push("Confira o tom da cifra com capotraste antes de salvar.");
+          if (overallConfidence === 'high') overallConfidence = 'medium';
+        }
+      } else if (result.metadata && result.metadata.normalizedToConcertKey === true && result.metadata.declaredKey && isValidKey(result.metadata.declaredKey)) {
         const expectedContentKey = normalizeKey(result.metadata.declaredKey);
         const consistencyResult = validateChordContentKeyConsistency(result.chords, expectedContentKey);
         
