@@ -2,9 +2,13 @@
   "rehearsalClip": {
     "play": "Ver o escuchar el video",
     "close": "Cerrar video",
+    "closeReader": "Cerrar lector",
     "external": "Abrir video original",
-    "chords": "Ver acordes",
-    "lyrics": "Ver letra",
+    "chords": "Acordes",
+    "lyrics": "Letra",
+    "readerFormat": "Formato de lectura",
+    "setlist": "Canciones de la lista",
+    "video": "Video",
     "previous": "Anterior",
     "next": "Siguiente"
   },

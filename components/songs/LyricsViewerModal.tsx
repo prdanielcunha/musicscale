@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { useTranslation } from "react-i18next";
+import { ReaderFormatSwitch } from "./ReaderFormatSwitch";
 import { RehearsalReferenceCard } from "./RehearsalReferenceCard";
 import { getReadableLyrics } from "../../utils/readableLyrics";
 import type { PopulatedSong, ScaleSongNavigationContext } from "../../types";
@@ -10,7 +11,7 @@ import {
   buildSongSectionNavigatorItems,
 } from "./ChordsRenderer";
 import { 
-  CopyIcon, X, Settings2, Play, Pause, 
+  CopyIcon, X, Settings2, Play, Pause, ChevronLeft, ChevronRight,
   AlignLeft, AlignCenter, Type, Minus, Plus, Maximize, Minimize 
 } from "lucide-react";
 
@@ -306,6 +307,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
 
               <button
                 onClick={onClose}
+                aria-label={t("rehearsalClip.closeReader")}
                 className="w-10 h-10 md:w-11 md:h-11 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all shadow-sm"
               >
                 <X className="w-4 h-4 md:w-5 md:h-5" />
@@ -314,18 +316,18 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
           </motion.div>
 
           {sectionNavigatorItems.length > 1 && (
-            <div className="absolute top-20 md:top-24 inset-x-0 z-[19] pointer-events-none">
-              <div className="mx-auto max-w-4xl px-3 sm:px-6 pt-2">
-                <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto hide-scrollbar rounded-full border border-white/[0.07] bg-[#0A0A0C]/[0.94] p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.28)]">
+            <div className="absolute top-20 md:top-24 inset-x-0 z-[19] pointer-events-none px-4 sm:px-8">
+              <div className="mx-auto max-w-4xl pt-2">
+                <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto hide-scrollbar rounded-xl border border-white/10 bg-[#15141c]/95 p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.28)]">
                   {sectionNavigatorItems.map((section) => (
                     <button
                       key={`${section.index}-${section.displayLabel}`}
                       type="button"
                       onClick={() => scrollToSection(section.index)}
-                      className={`shrink-0 h-8 px-3.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.11em] transition-all active:scale-[0.97] ${
+                      className={`shrink-0 min-h-10 px-3 rounded-lg text-xs font-semibold transition-all active:scale-[0.97] ${
                         activeSectionIndex === section.index
-                          ? "bg-white text-black"
-                          : "text-white/45 hover:text-white/80 hover:bg-white/[0.055]"
+                          ? "bg-[#32304b] text-white"
+                          : "text-slate-300 hover:text-white hover:bg-white/[0.055]"
                       }`}
                     >
                       {section.displayLabel}
@@ -423,19 +425,34 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
           {/* Body/Content */}
           <div 
             ref={contentRef}
-            className={`flex-1 overflow-y-auto overscroll-y-contain px-4 sm:px-8 ${sectionNavigatorItems.length > 1 ? "pt-36 sm:pt-40" : "pt-24 sm:pt-32"} pb-[50vh] z-0 ${settings.align === 'center' ? 'text-center' : 'text-left'}`}
+            className={`flex-1 overflow-y-auto overscroll-y-contain px-4 sm:px-8 ${sectionNavigatorItems.length > 1 ? "pt-[9.5rem] sm:pt-[10.5rem]" : "pt-24 sm:pt-32"} pb-[50vh] z-0 ${settings.align === 'center' ? 'text-center' : 'text-left'}`}
             onScroll={updateActiveSection}
             onClick={() => showSettings && setShowSettings(false)}
           >
             <div className={`max-w-4xl mx-auto transition-all duration-300`}>
-              {scaleContext && onNavigate && (
-                <nav className="mb-3 flex items-center justify-between text-sm text-white">
-                  <button type="button" className="min-h-11 px-2 disabled:opacity-30" disabled={scaleContext.currentIndex <= 0} onClick={() => onNavigate("previous")}>{t("rehearsalClip.previous")}</button>
-                  <span>{scaleContext.currentIndex + 1} / {scaleContext.songs.length}</span>
-                  <button type="button" className="min-h-11 px-2 disabled:opacity-30" disabled={scaleContext.currentIndex >= scaleContext.songs.length - 1} onClick={() => onNavigate("next")}>{t("rehearsalClip.next")}</button>
-                </nav>
+              {(onShowChords || (scaleContext && onNavigate)) && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  {onShowChords && <ReaderFormatSwitch format="lyrics" onSwitch={onShowChords} />}
+                  {scaleContext && onNavigate && (
+                    <nav aria-label={t("rehearsalClip.setlist")}
+                      className="ml-auto flex items-center rounded-xl border border-white/10 bg-white/[0.04]">
+                      <button type="button" aria-label={t("rehearsalClip.previous")}
+                        className="grid h-11 w-11 place-items-center rounded-xl text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300 disabled:opacity-30"
+                        disabled={scaleContext.currentIndex <= 0} onClick={() => onNavigate("previous")}>
+                        <ChevronLeft size={18} aria-hidden />
+                      </button>
+                      <span aria-live="polite" className="px-1 text-xs font-semibold tabular-nums text-slate-300">
+                        {scaleContext.currentIndex + 1} / {scaleContext.songs.length}
+                      </span>
+                      <button type="button" aria-label={t("rehearsalClip.next")}
+                        className="grid h-11 w-11 place-items-center rounded-xl text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300 disabled:opacity-30"
+                        disabled={scaleContext.currentIndex >= scaleContext.songs.length - 1} onClick={() => onNavigate("next")}>
+                        <ChevronRight size={18} aria-hidden />
+                      </button>
+                    </nav>
+                  )}
+                </div>
               )}
-              {onShowChords && <button type="button" className="mb-2 min-h-11 px-3 text-sm text-indigo-300" onClick={onShowChords}>{t("rehearsalClip.chords")}</button>}
               {song.videoUrl && <RehearsalReferenceCard key={song.id} videoUrl={song.videoUrl} />}
               <div 
                 className={`whitespace-pre-wrap font-sans text-white/95 font-semibold tracking-tight ${fontSizes[settings.lineSpacing]}`}
@@ -450,7 +467,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
                           if (element) sectionRefs.current.set(index, element);
                           else sectionRefs.current.delete(index);
                         }}
-                        className="inline-flex items-center px-3 py-1.5 mt-8 mb-4 rounded-xl border border-white/[0.08] bg-white/[0.05] text-[0.72em] font-black uppercase tracking-[0.10em] text-indigo-200"
+                        className="mb-3 mt-7 border-l-2 border-violet-400 pl-3 text-xs font-bold uppercase leading-5 tracking-[0.12em] text-violet-200"
                       >
                         {line.content.replace(/^\[?|\]?:?$/g, "")}
                       </div>
