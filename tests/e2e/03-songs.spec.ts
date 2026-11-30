@@ -20,3 +20,24 @@ test.describe('Songs Management', () => {
     await captureFullPage(page, testInfo, 'song-detail');
   });
 });
+
+test('opens a two-page score in the song and restores its materials list', async ({page}) => {
+  await loginAsLeaderA(page);
+  await page.goto('/songs');
+  await page.getByTestId('song-card-song_a_1').click();
+  await page.getByRole('button', {name:'Materiais da música'}).click();
+  const pdfPath = 'tests/e2e/fixtures/material-score.pdf';
+  await page.route('**/api/song-materials/*/scores?*', route =>
+    route.fulfill({json:{id:'sample-score'}}));
+  await page.route('**/api/song-materials/*/scores/sample-score', route =>
+    route.fulfill({path:pdfPath, contentType:'application/pdf'}));
+  await page.getByLabel('Enviar partitura em PDF').setInputFiles(pdfPath);
+  await page.getByRole('button',{name:'material-score.pdf'}).click();
+  const reader = page.getByRole('dialog',{name:'material-score.pdf'});
+  await expect(reader.getByText('1 / 2')).toBeVisible();
+  await reader.getByRole('button',{name:'Próxima página'}).click();
+  await expect(reader.getByText('2 / 2')).toBeVisible();
+  await reader.getByRole('combobox').selectOption('2');
+  await reader.getByRole('button',{name:'Fechar'}).click();
+  await expect(page.getByRole('button',{name:'material-score.pdf'})).toBeVisible();
+});

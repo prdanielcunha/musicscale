@@ -246,6 +246,8 @@ export interface SongSubmission {
 }
 
 export interface Song {
+  scores?: { id: string; name: string }[];
+  pendingScores?: { id: string; name: string }[];
   onboardingStarterPack?: boolean;
   onboardingStarterVersion?: string;
   usageConsumed?: boolean;
