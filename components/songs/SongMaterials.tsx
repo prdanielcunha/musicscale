@@ -101,7 +101,7 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) 
         {canEdit && <>
           <label className="block">{t('materials.upload')}
             <input className="block w-full py-2" type="file" accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,.pdf,.png,.jpg,.jpeg,.webp,.txt" disabled={busy} onChange={e => {
-              const file = e.target.files?.[0]; e.target.value = ''; if (file) void run(() => upload(file));
+              const file = e.target.files?.[0]; e.target.value = ''; if (file) void run(async () => { await upload(file); });
             }}/>
           </label>
           <p className="text-sm opacity-75">{t('materials.formats')}</p>
