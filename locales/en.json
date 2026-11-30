@@ -1,4 +1,23 @@
 {
+  "materials": {
+    "title": "Song materials",
+    "previous": "Previous page",
+    "next": "Next page",
+    "zoom": "Zoom",
+    "fit": "Fit width",
+    "page": "Page {{page}}",
+    "invalidPdf": "Choose a readable PDF up to 10 MB.",
+    "empty": "This song has no scores yet.",
+    "upload": "Upload PDF score",
+    "addTab": "Add tablature",
+    "position": "Tab position",
+    "whole": "Whole song",
+    "paste": "Paste tablature",
+    "saveTab": "Save tablature",
+    "working": "Loading…",
+    "error": "Could not finish. Check your connection and try again.",
+    "saved": "Material saved."
+  },
   "rehearsalClip": {
     "play": "Watch or listen",
     "close": "Close video",

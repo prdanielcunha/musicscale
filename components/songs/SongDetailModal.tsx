@@ -1,3 +1,4 @@
+import SongMaterials from './SongMaterials';
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
 import { logger } from "../../lib/logger";
 
@@ -331,6 +332,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   const [isWebViewerOpen, setIsWebViewerOpen] = useState(false);
   const [isLyricsViewerOpen, setIsLyricsViewerOpen] = useState(false);
   const [isGenerateLyricsOpen, setIsGenerateLyricsOpen] = useState(false);
+  const [materialsOpen, setMaterialsOpen] = useState(false);
   const [isTechnicalPartsOpen, setIsTechnicalPartsOpen] = useState(false);
   const songParts = useMemo(() => buildSongParts(song), [song]);
   const focusedSongParts = useMemo(
@@ -412,6 +414,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         setIsLyricsViewerOpen(true);
       }
     } else {
+      setMaterialsOpen(false);
       setSong(null);
       setIsChordsViewerOpen(false);
       setIsWebViewerOpen(false);
@@ -696,6 +699,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
                           <LyricsIcon className="w-4 h-4 text-emerald-400" /> Letra
                        </button>
                     )}
+                    <Button variant="secondary" onClick={() => setMaterialsOpen(true)}>{t('materials.title')}</Button>
                     {songParts.length > 0 && (
                        <button
                          onClick={() => setIsTechnicalPartsOpen(true)}
@@ -864,6 +868,9 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   return (
     <>
       {createPortal(renderContent(), document.body)}
+      {song && materialsOpen && <SongMaterials key={song.id} song={song}
+        canEdit={canManageSongs || hasCapability('musicscale.chords.edit')} close={() => setMaterialsOpen(false)}
+        onTab={tab => setSong(prev => prev?.id === song.id ? {...prev, tabs: [...(prev.tabs || []).filter(x => x.section !== tab.section || x.content !== tab.content), tab]} : prev)} />}
 
 
       <ChordsViewerModal

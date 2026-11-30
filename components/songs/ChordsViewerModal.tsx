@@ -1,3 +1,4 @@
+import SongMaterials from './SongMaterials';
 import React, {
   useState,
   useEffect,
@@ -270,22 +271,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     ...defaultSettings,
     ...(userProfile?.chordViewerSettings || {}),
   }));
-  const [showTabsByDefault, setShowTabsByDefault] = useState(false);
-  const tablaturePreferenceKey = user?.uid ? `musicScale.tablatureExpanded.${user.uid}` : null;
-  useEffect(() => {
-    try {
-      setShowTabsByDefault(tablaturePreferenceKey ? localStorage.getItem(tablaturePreferenceKey) === 'true' : false);
-    } catch {
-      setShowTabsByDefault(false);
-    }
-  }, [tablaturePreferenceKey]);
-
-  const updateTablaturePreference = (expanded: boolean) => {
-    setShowTabsByDefault(expanded);
-    try {
-      if (tablaturePreferenceKey) localStorage.setItem(tablaturePreferenceKey, String(expanded));
-    } catch { /* This session can still use the preference. */ }
-  };
+  const [materialsOpen, setMaterialsOpen] = useState(false);
   const activeLyricsColor =
     lyricsPalette[settings.lyricsColorIndex ?? 0] || lyricsPalette[0];
   const activeChordsColor =
@@ -594,6 +580,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (materialsOpen) return;
       if (
         isEditing ||
         isKeySaveOpen ||
@@ -659,7 +646,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isEditing, isKeySaveOpen, scaleContext, onNavigate]);
+  }, [isOpen, isEditing, isKeySaveOpen, scaleContext, onNavigate, materialsOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1521,12 +1508,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                 />
               </div>
 
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-white">
-                <input type="checkbox" checked={showTabsByDefault}
-                  onChange={event => updateTablaturePreference(event.currentTarget.checked)}
-                  className="size-4 accent-violet-500" />
-                {t('technicalParts.expand_tabs_by_default')}
-              </label>
+              <Button onClick={() => { setIsAutoScrolling(false); setMaterialsOpen(true); }}>{t('materials.title')}</Button>
 
               <div className="pt-2 flex flex-col gap-2 border-t border-white/5">
                 {canRepairChordKey && (
@@ -1543,7 +1525,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   size="sm"
                   variant="secondary"
                   className="w-full bg-white/5 hover:bg-white/10 text-white/90 border-none transition-colors"
-                  onClick={() => { handleSettingsChange(defaultSettings); updateTablaturePreference(false); }}
+                  onClick={() => { handleSettingsChange(defaultSettings); }}
                 >
                   {t("premiumV2.performance.resetDefaults")}
                 </Button>
@@ -1773,8 +1755,8 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                         focusedSectionIndexes.has(index);
 
                       if (line.type === "technical") {
-                        return <TechnicalPassage key={`${song.id}:${index}:${showTabsByDefault}`}
-                          content={line.content} color={activeChordsColor} showByDefault={showTabsByDefault}
+                        return <TechnicalPassage key={`${song.id}:${index}`}
+                          content={line.content} color={activeChordsColor}
                           section={passageSectionLabels[index]} unplaced={line.unplaced} />;
                       }
                       if (line.type === "section") {
@@ -1905,6 +1887,8 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         )}
       </AnimatePresence>
 
+      {materialsOpen && <SongMaterials key={song.id} song={song} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
+        onTab={tab => onSongUpdate?.({...song, tabs: [...(song.tabs || []).filter(x => x.section !== tab.section || x.content !== tab.content), tab]})} />}
       <Modal isOpen={isKeySaveOpen} onClose={() => { if (!isSavingKey) setKeySaveOpen(false); }} title={t('premiumV2.performance.saveKeyTitle', { key: effectivePerformanceKey })} maxWidth="max-w-md" zIndexClass="z-[180]">
         <div className="space-y-3">
           {scaleContext?.scaleId && canSaveScaleKey && (

@@ -1,3 +1,4 @@
+import songScoresRouter from './services/server/songScores.js';
 import { applyEcosystemEntitlements } from './services/effectiveEntitlements.js';
 import { organizationHasEcosystemAccess } from './services/server/ecosystemEntitlements.js';
 import { resolveHubMusicScaleTrialFromDb } from './services/server/hubMusicScaleTrial.js';
@@ -167,6 +168,8 @@ if (isPreviewCanonicalApiEnabled && canonicalApiOrigin && isAllowedCanonicalOrig
 const AI_IMPORT_BODY_LIMIT_BYTES = 128 * 1024;
 const AI_IMPORT_RAW_TEXT_MAX_CHARS = 64000;
 const AI_IMPORT_GEMINI_INPUT_MAX_CHARS = 64000;
+
+app.use('/api/song-materials', songScoresRouter);
 
 const defaultJsonParser = express.json({ limit: '50mb' });
 const aiImportJsonParser = express.json({ limit: AI_IMPORT_BODY_LIMIT_BYTES });

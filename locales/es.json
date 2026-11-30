@@ -1,4 +1,23 @@
 {
+  "materials": {
+    "title": "Materiales de la canción",
+    "previous": "Página anterior",
+    "next": "Página siguiente",
+    "zoom": "Ampliación",
+    "fit": "Ajustar al ancho",
+    "page": "Página {{page}}",
+    "invalidPdf": "Elige un PDF legible de hasta 10 MB.",
+    "empty": "Esta canción aún no tiene partituras.",
+    "upload": "Subir partitura en PDF",
+    "addTab": "Añadir tablatura",
+    "position": "Posición de la tablatura",
+    "whole": "Canción completa",
+    "paste": "Pega la tablatura",
+    "saveTab": "Guardar tablatura",
+    "working": "Cargando…",
+    "error": "No se pudo completar. Comprueba la conexión y vuelve a intentarlo.",
+    "saved": "Material guardado."
+  },
   "rehearsalClip": {
     "play": "Ver o escuchar el video",
     "close": "Cerrar video",
