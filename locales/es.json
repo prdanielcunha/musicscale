@@ -2054,6 +2054,7 @@
     }
   },
   "aiImport": {
+    "protectedTabReview": "{{count}} bloque(s) de tablatura. Revisa la digitación y la sección antes de guardar; los bloques sin posición fiable siguen disponibles sin sección.",
     "decodedTitle": "Contenido normalizado",
     "decodedMessage": "El contenido pegado estaba codificado y se ha convertido a texto normal.",
     "clipboardEmpty": "El portapapeles está vacío.",

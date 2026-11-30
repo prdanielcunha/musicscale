@@ -2054,6 +2054,7 @@
     }
   },
   "aiImport": {
+    "protectedTabReview": "{{count}} tablature block(s). Review fingering and section before saving; blocks without a reliable position remain accessible without a section.",
     "decodedTitle": "Content normalized",
     "decodedMessage": "The pasted content was percent-encoded and has been converted to plain text.",
     "clipboardEmpty": "The clipboard is empty.",

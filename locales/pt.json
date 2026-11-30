@@ -2054,6 +2054,7 @@
     }
   },
   "aiImport": {
+    "protectedTabReview": "{{count}} bloco(s) de tablatura. Revise a digitação e a seção antes de salvar; sem posição segura, o trecho permanece acessível sem seção.",
     "decodedTitle": "Conteúdo normalizado",
     "decodedMessage": "O conteúdo colado estava codificado e foi convertido para texto normal.",
     "clipboardEmpty": "A área de transferência está vazia.",
