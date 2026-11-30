@@ -480,7 +480,8 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       if (!api) return;
       
       if ('id' in songData) {
-        const { tags, ...songToSave } = songData as PopulatedSong;
+        // Materials can change while this general editor is open. Firestore merges the editable fields.
+        const { tags, scores, pendingScores, tabs, ...songToSave } = songData as PopulatedSong;
         await api.songs.update(songToSave.id, songToSave as Song);
       } else {
         await api.songs.create(songData);

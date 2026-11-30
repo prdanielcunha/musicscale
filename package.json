@@ -1,7 +1,7 @@
 {
   "name": "music-scale-manager",
   "private": true,
-  "version": "0.11.3-beta.5",
+  "version": "0.11.3-beta.6",
   "type": "module",
   "scripts": {
     "assets:materialize": "tsx scripts/materialize-brand-assets.ts",
@@ -68,6 +68,7 @@
     "idb": "^8.0.3",
     "lucide-react": "^1.14.0",
     "motion": "^12.38.0",
+    "pdfjs-dist": "5.4.394",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-i18next": "^17.0.8",
