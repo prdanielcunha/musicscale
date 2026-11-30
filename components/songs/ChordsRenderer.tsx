@@ -194,6 +194,7 @@ export const isChordLine = (line: string): boolean => {
 export type ParsedSongLine = {
   type: "section" | "chord" | "lyric" | "technical";
   content: string;
+  unplaced?: boolean;
 };
 
 export const parseChordsAndLyrics = (
@@ -318,15 +319,21 @@ export const parseChordsAndLyrics = (
   });
   groupedTabs.forEach((contents, key) => {
     const content = contents.join('\n\n');
-    // Anchor at the matching song section; unmatched legacy tabs remain accessible.
-    const sectionIndex = parsed.findIndex(line => line.type === 'section' &&
-      foldSectionLabel(cleanSectionLabel(line.content)) === key);
+    // Prefer the complete label. An explicit occurrence can also match repeated
+    // headings such as "Refrão" when the saved tab is labeled "Refrão 2".
+    const findSections = (label: string) => parsed.flatMap((line, index) =>
+      line.type === 'section' && foldSectionLabel(cleanSectionLabel(line.content)) === label ? [index] : []
+    );
+    const exactMatches = findSections(key);
+    const occurrence = key.match(/^(.+) ([1-9]\d*)$/);
+    const sectionIndex = exactMatches.length === 1 ? exactMatches[0] :
+      exactMatches.length === 0 && occurrence ? (findSections(occurrence[1])[Number(occurrence[2]) - 1] ?? -1) : -1;
     let insertAt = sectionIndex < 0 ? parsed.length : sectionIndex + 1;
     if (sectionIndex >= 0) {
       while (insertAt < parsed.length && parsed[insertAt].type !== 'section') insertAt++;
     }
     if (!parsed.some(line => line.type === 'technical' && line.content.includes(content))) {
-      parsed.splice(insertAt, 0, { type: 'technical', content });
+      parsed.splice(insertAt, 0, { type: 'technical', content, ...(sectionIndex < 0 ? { unplaced: true } : {}) });
     }
   });
   // Blank separators inside multipart tabs must not create extra controls.
@@ -334,7 +341,7 @@ export const parseChordsAndLyrics = (
     if (parsed[i].type !== 'technical') continue;
     let next = i + 1;
     while (next < parsed.length && !parsed[next].content.trim()) next++;
-    if (parsed[next]?.type === 'technical') {
+    if (parsed[next]?.type === 'technical' && parsed[next].unplaced === parsed[i].unplaced) {
       parsed[i].content += '\n\n' + parsed[next].content;
       parsed.splice(i + 1, next - i);
     }
@@ -342,19 +349,32 @@ export const parseChordsAndLyrics = (
   return parsed;
 };
 
-export const TechnicalPassage: React.FC<{ content: string; color: string }> = ({ content, color }) => {
+export const TechnicalPassage: React.FC<{
+  content: string;
+  color: string;
+  showByDefault?: boolean;
+  section?: string;
+  unplaced?: boolean;
+}> = ({ content, color, showByDefault, section, unplaced }) => {
   const { t } = useTranslation();
+  const lines = content.split('\n');
+  const isTab = lines.some((line, index) => classifyLine(line, index, lines).type === LineType.TAB_LINE);
   return (
-    <details className="group my-3 rounded-xl border border-current/15 px-3 py-2 text-sm" style={{ color }} onClick={event => event.stopPropagation()}>
-      <summary className="cursor-pointer min-h-11 flex items-center font-semibold select-none">
-        <span className="group-open:hidden">{t('technicalParts.view_solo')}</span>
-        <span className="hidden group-open:inline">{t('technicalParts.hide_solo')}</span>
+    <details open={isTab && showByDefault} className="group my-2 min-w-0 max-w-full rounded-lg border border-current/15 px-3 text-sm" style={{ color }} onClick={event => event.stopPropagation()}>
+      <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
+        <span className="group-open:hidden">
+          {unplaced ? t('technicalParts.view_unplaced_tab') :
+            isTab && section ? t('technicalParts.view_tab_in_section', { section }) :
+              isTab ? t('technicalParts.view_tab') : t('technicalParts.view_solo')}
+        </span>
+        <span className="hidden group-open:inline">{isTab ? t('technicalParts.hide_tab') : t('technicalParts.hide_solo')}</span>
       </summary>
-      {content.split('\n').some((line, index, lines) => classifyLine(line, index, lines).type === LineType.TAB_LINE) && (
-        <p className="text-xs opacity-70 whitespace-normal py-2">{t('technicalParts.key_notice')}</p>
+      {isTab && (
+        <p className="whitespace-normal py-2 text-xs opacity-80">{t('technicalParts.key_notice')}</p>
       )}
-      <pre className="overflow-x-auto whitespace-pre font-mono py-3 text-[0.9em] leading-relaxed" tabIndex={0}>
-        {content.trim()}
+      <pre className="overflow-x-auto whitespace-pre py-2 font-mono text-[0.95em] leading-relaxed" tabIndex={0}>
+        {content.replace(/^\n+|\n+$/g, '')}
       </pre>
     </details>
   );
@@ -486,7 +506,7 @@ export const ChordsRenderer: React.FC<ChordsRendererProps> = ({
         const isNextLyric = index < parsedContent.length - 1 && parsedContent[index + 1]?.type === "lyric";
 
         if (line.type === "technical") {
-          return <TechnicalPassage key={index} content={line.content} color={activeChordsColor} />;
+          return <TechnicalPassage key={index} content={line.content} color={activeChordsColor} unplaced={line.unplaced} />;
         }
         if (line.type === "section") {
           return (
