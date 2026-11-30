@@ -615,6 +615,8 @@
     }
   },
   "songs": {
+    "neverPlayed": "Never played",
+    "lastPlayed": "Last played",
     "title": "Repertoire",
     "subtitle": "Manage all songs, keys, and chord sheets in one single place.",
     "search_placeholder": "Search by title, artist, or tag...",
@@ -1049,6 +1051,8 @@
     "add_another_song_btn": "Add another song"
   },
   "scaleModal": {
+    "lineupHeading": "Lineup",
+    "reuseScale": "Reuse schedule",
     "musicScaleTitleNew": "New Music Scale",
     "musicScaleTitleEdit": "Edit Music Scale",
     "bandScaleTitleNew": "New Band Scale",
@@ -1157,7 +1161,7 @@
     "quickRemoveError": "Error removing song from scale.",
     "quickAddError": "Error adding song to scale.",
     "addSongToScale": "Add song to scale",
-    "searchSongsPlaceholder": "Search song by title or artist...",
+    "searchSongsPlaceholder": "Search by title, artist, or lyrics...",
     "minimumOneSong": "It is not allowed to create or update a scale with no songs selected.",
     "unknownArtist": "Unknown artist",
     "key": "Key",

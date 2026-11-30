@@ -615,6 +615,8 @@
     }
   },
   "songs": {
+    "neverPlayed": "Nunca foi tocada",
+    "lastPlayed": "Última vez",
     "title": "Repertório",
     "subtitle": "Gerencie todas as músicas, tons e cifras da sua equipe em um único lugar.",
     "search_placeholder": "Pesquisar por título, artista ou tag...",
@@ -1049,6 +1051,8 @@
     "add_another_song_btn": "Adicionar outra música"
   },
   "scaleModal": {
+    "lineupHeading": "Formação",
+    "reuseScale": "Reutilizar escala",
     "musicScaleTitleNew": "Nova Escala de Músicas",
     "musicScaleTitleEdit": "Editar Escala de Músicas",
     "bandScaleTitleNew": "Nova Escala da Banda",
@@ -1157,7 +1161,7 @@
     "quickRemoveError": "Erro ao remover música da escala.",
     "quickAddError": "Erro ao adicionar música à escala.",
     "addSongToScale": "Adicionar música à escala",
-    "searchSongsPlaceholder": "Buscar música por título ou artista...",
+    "searchSongsPlaceholder": "Buscar por título, artista ou trecho...",
     "minimumOneSong": "Não é permitido criar ou atualizar uma escala de músicas sem nenhuma música selecionada.",
     "unknownArtist": "Artista desconhecido",
     "key": "Tom",

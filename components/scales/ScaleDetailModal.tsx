@@ -867,7 +867,7 @@ const ScaleDetailModal: React.FC<ScaleDetailModalProps> = ({
               )}
 
                {/* Resposta do Usuário */}
-               {isMusicScale(scale) && user && (scale as any).eventAssignments && (scale as any).eventAssignments.some((a: any) => a.userId === user.uid && a.active !== false) && (
+               {!isPast && isMusicScale(scale) && user && (scale as any).eventAssignments && (scale as any).eventAssignments.some((a: any) => a.userId === user.uid && a.active !== false) && (
                  <section className="mt-8 mb-4">
                    <AssignmentResponseActions
                      musicScaleId={scale.id}
@@ -884,7 +884,7 @@ const ScaleDetailModal: React.FC<ScaleDetailModalProps> = ({
                      <UsersIcon className="w-4 h-4 text-emerald-400" />
                    </div>
                    <h3 className="text-[20px] font-bold text-white tracking-tight flex items-center gap-2">
-                      {t('responses.teamStatus', 'Equipe')}
+                      {t('scaleModal.lineupHeading')}
                       <span className="w-5 h-5 flex items-center justify-center rounded-full bg-white/10 text-white/50 font-bold text-[11px] ml-1.5 font-mono shadow-inner">
                          {(scale as any).bandScale?.assignments?.length || (scale as any).assignments?.length || 0}
                       </span>
@@ -992,7 +992,7 @@ const ScaleDetailModal: React.FC<ScaleDetailModalProps> = ({
                 <button onClick={() => {
                    if (!isScaleCloningAllowed) alert("O recurso de Clonar Escalas requer o plano Pro.");
                    else onClone(scale as any);
-                }} className="w-11 h-11 flex items-center justify-center rounded-[16px] bg-white/[0.05] border border-white/[0.08] hover:bg-white/[0.08] text-white transition-all active:scale-95 relative shadow-sm" title="Clonar">
+                }} className="w-11 h-11 flex items-center justify-center rounded-[16px] bg-white/[0.05] border border-white/[0.08] hover:bg-white/[0.08] text-white transition-all active:scale-95 relative shadow-sm" title={t(isPast ? "scaleModal.reuseScale" : "scaleModal.cloneTitle")} aria-label={t(isPast ? "scaleModal.reuseScale" : "scaleModal.cloneTitle")}>
                   <CloneIcon className="w-4 h-4" />
                   {!isScaleCloningAllowed && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-indigo-500 rounded-full border border-[#0d0e12]"></span>}
                 </button>

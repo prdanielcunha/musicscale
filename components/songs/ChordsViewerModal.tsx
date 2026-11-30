@@ -1157,7 +1157,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     const target = sectionRefs.current.get(sectionIndex);
     if (!container || !target) return false;
 
-    const targetTop = Math.max(0, target.offsetTop - (onShowLyrics || showKeySavePrompt || needsKeyReview ? 16 : 126));
+    const targetTop = Math.max(0, target.offsetTop - (onShowLyrics || needsKeyReview ? 16 : 126));
     if (preserveAutoScroll || isAutoScrolling) {
       // Both live and manual jumps preserve Play; avoid fighting smooth scrolling.
       container.scrollTop = targetTop;
@@ -1167,7 +1167,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       container.scrollTo({ top: targetTop, behavior: "smooth" });
     }
     return true;
-  }, [isAutoScrolling, onShowLyrics, showKeySavePrompt, needsKeyReview]);
+  }, [isAutoScrolling, onShowLyrics, needsKeyReview]);
 
   const lastHandledLiveSectionCommandRef = useRef<string | null>(null);
 
@@ -1263,7 +1263,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   return createPortal(
     <div
       data-performance-mode="true"
-      className={`fixed inset-0 z-[120] overflow-hidden flex flex-col font-sans transition-colors duration-300 ${isWorshipFlow ? "bg-[#0A0A0C]" : "bg-[#0A0A0C]"}`}
+      className={`fixed inset-x-0 top-0 h-dvh z-[120] overflow-hidden flex flex-col font-sans transition-colors duration-300 ${isWorshipFlow ? "bg-[#0A0A0C]" : "bg-[#0A0A0C]"}`}
     >
       <div
         onPointerDown={markControlsActivity}
@@ -1616,35 +1616,21 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         </div>
       )}
 
-      {!isEditing && (onShowLyrics || showKeySavePrompt || needsKeyReview) && (
+      {!isEditing && (onShowLyrics || needsKeyReview) && (
         <div data-testid="chord-reader-top-controls"
           className={`relative z-[37] shrink-0 bg-[#0A0A0C] border-b border-white/[0.06] ${isUIVisible ? (sectionNavigatorItems.length > 1 ? 'mt-32 md:mt-36' : 'mt-20 md:mt-24') : 'mt-0'}`}>
           <div className="flex w-full flex-wrap items-center justify-between gap-2 px-3 md:px-6 py-2">
             {onShowLyrics && <ReaderFormatSwitch format="chords" onSwitch={onShowLyrics} />}
-            {(showKeySavePrompt || needsKeyReview) && (
-              <div data-testid="performance-key-actions" className="ml-auto min-w-0 flex flex-wrap justify-end gap-2">
-                <div className="flex flex-wrap items-center justify-end gap-2" onClick={event => event.stopPropagation()}>
-                  {needsKeyReview && (
-                    <button className="rounded-xl border border-white/10 bg-[#15151a]/95 px-3 py-2 text-sm text-amber-200 shadow-xl" onClick={canRepairChordKey ? openKeyReview : undefined} disabled={!canRepairChordKey}>
-                      {t('premiumV2.performance.keyMismatch')}
-                      {sourceCheck.detectedKey && sourceCheck.status === 'MISMATCH' && (
-                        <span className="block text-xs opacity-90">{sourceCheck.expectedKey} → {sourceCheck.detectedKey}</span>
-                      )}
-                    </button>
+            {needsKeyReview && (
+              <div data-testid="performance-key-actions" className="ml-auto" onClick={event => event.stopPropagation()}>
+                <button className="rounded-xl border border-white/10 bg-[#15151a]/95 px-3 py-2 text-sm text-amber-200 shadow-xl" onClick={canRepairChordKey ? openKeyReview : undefined} disabled={!canRepairChordKey}>
+                  {t('premiumV2.performance.keyMismatch')}
+                  {sourceCheck.detectedKey && sourceCheck.status === 'MISMATCH' && (
+                    <span className="block text-xs opacity-90">{sourceCheck.expectedKey} → {sourceCheck.detectedKey}</span>
                   )}
-                  {showKeySavePrompt && (
-                    <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-[#15151a]/95 p-1.5 shadow-xl">
-                      <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white text-black px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap" onClick={() => { markControlsActivity(); setKeySaveOpen(true); }}>
-                        <Save size={16} className="hidden sm:block" />{t('premiumV2.performance.saveKey', { key: effectivePerformanceKey })}
-                      </button>
-                      <button type="button" className="inline-flex h-11 w-8 sm:w-11 shrink-0 items-center justify-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white" aria-label={t('premiumV2.performance.dismissKeySave')} title={t('premiumV2.performance.dismissKeySave')} onClick={() => { markControlsActivity(); setKeySaveDismissed(true); }}>
-                        <X size={18} aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
-          </div>
-        </div>
-      )}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1713,7 +1699,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               </div>
             ) : (
               <div
-                className={`w-full max-w-4xl mx-auto ${onShowLyrics || showKeySavePrompt || needsKeyReview ? 'pt-4' : 'pt-32'} pb-[50vh] px-5 md:px-12 select-none`}
+                className={`w-full max-w-4xl mx-auto ${onShowLyrics || needsKeyReview ? 'pt-4' : 'pt-32'} pb-8 px-5 md:px-12 select-none`}
                 style={{
                   fontFamily: fontFamilies.find(
                     (f) => f.class === settings.fontFamily,
@@ -1903,117 +1889,130 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         </div>
       </Modal>
 
-      {!isEditing && (
-        <div
-          onPointerDown={markControlsActivity}
-          className={`dock fixed bottom-6 md:bottom-10 left-1/2 -translate-x-1/2 z-40 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-auto ${isUIVisible || isAutoScrolling ? "translate-y-0 opacity-100 scale-100" : "translate-y-20 opacity-0 scale-95"}`}
-        >
-          <div className="flex items-center gap-2 p-2 bg-[#0A0A0C]/85 backdrop-blur-3xl border border-white/[0.08] shadow-[0_16px_40px_rgba(0,0,0,0.6)] rounded-full isolate relative">
-            <div className="flex items-center bg-[#000000]/50 rounded-full ml-1 border border-white/[0.04] shadow-inner">
-              <button
-                aria-label={t("technicalParts.transpose_down")}
-                className="w-12 h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-l-full transition-colors font-medium text-lg px-2"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const newT = transpose - 1;
-                  setTranspose(newT);
-                  if (song && isLeader) {
-                    changeKeyOverride(song.id, transposeChord(basePerformanceKey, newT));
-                  }
-                }}
-              >
-                -
-              </button>
-              <div className="px-1 text-center min-w-[3.5rem] select-none flex flex-col items-center justify-center">
-                <span className="text-[8px] font-bold uppercase tracking-widest text-white/40 mb-[1px]">
-                  Tom
-                </span>
-                <span className="text-[15px] font-bold text-white tracking-wider leading-none" data-testid="chords-viewer-transposed-key">
-                  {song ? effectivePerformanceKey : ""}
-                </span>
+      {!isEditing && (isUIVisible || isAutoScrolling || showKeySavePrompt) && (
+        <footer data-testid="chord-reader-footer" onPointerDown={markControlsActivity}
+          className="relative z-40 shrink-0 bg-[#0A0A0C] border-t border-white/[0.06] flex flex-col items-center gap-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
+          {showKeySavePrompt && (
+            <div data-testid="performance-save-actions" className="flex w-full justify-end px-3" onClick={event => event.stopPropagation()}>
+              <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-[#15151a]/95 p-1.5 shadow-xl">
+                  <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white text-black px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap" onClick={() => { markControlsActivity(); setKeySaveOpen(true); }}>
+                    <Save size={16} className="hidden sm:block" />{t('premiumV2.performance.saveKey', { key: effectivePerformanceKey })}
+                  </button>
+                  <button type="button" className="inline-flex h-11 w-8 sm:w-11 shrink-0 items-center justify-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white" aria-label={t('premiumV2.performance.dismissKeySave')} title={t('premiumV2.performance.dismissKeySave')} onClick={() => { markControlsActivity(); setKeySaveDismissed(true); }}>
+                    <X size={18} aria-hidden="true" />
+                  </button>
               </div>
-              <button
-                aria-label={t("technicalParts.transpose_up")}
-                className="w-12 h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-r-full transition-colors font-medium text-lg px-2"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  const newT = transpose + 1;
-                  setTranspose(newT);
-                  if (song && isLeader) {
-                    changeKeyOverride(song.id, transposeChord(basePerformanceKey, newT));
-                  }
-                }}
-              >
-                +
-              </button>
             </div>
+          )}
+          {scaleContext && isUIVisible && (
+            <>
+              <ScaleSongNavigation
+                scaleContext={scaleContext}
+                onNavigate={onNavigate}
+                onClose={handleSafeClose}
+                isWorshipFlow={isWorshipFlow}
+              />
+              <ScaleSongNavigationMobile
+                scaleContext={scaleContext}
+                onNavigate={onNavigate}
+                onClose={handleSafeClose}
+                isWorshipFlow={isWorshipFlow}
+              />
+            </>
+          )}
+          {(isUIVisible || isAutoScrolling) && (
+            <div className="dock max-w-full">
+              <div className="flex items-center gap-1 p-1 sm:gap-2 sm:p-2 bg-[#0A0A0C]/85 backdrop-blur-3xl border border-white/[0.08] shadow-[0_16px_40px_rgba(0,0,0,0.6)] rounded-full isolate relative">
+                <div className="flex items-center bg-[#000000]/50 rounded-full ml-1 border border-white/[0.04] shadow-inner">
+                  <button
+                    aria-label={t("technicalParts.transpose_down")}
+                    className="w-10 sm:w-12 h-11 sm:h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-l-full transition-colors font-medium text-lg px-2"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const newT = transpose - 1;
+                      setTranspose(newT);
+                      if (song && isLeader) {
+                        changeKeyOverride(song.id, transposeChord(basePerformanceKey, newT));
+                      }
+                    }}
+                  >
+                    -
+                  </button>
+                  <div className="px-1 text-center min-w-[3.5rem] select-none flex flex-col items-center justify-center">
+                    <span className="text-[8px] font-bold uppercase tracking-widest text-white/40 mb-[1px]">
+                      Tom
+                    </span>
+                    <span className="text-[15px] font-bold text-white tracking-wider leading-none" data-testid="chords-viewer-transposed-key">
+                      {song ? effectivePerformanceKey : ""}
+                    </span>
+                  </div>
+                  <button
+                    aria-label={t("technicalParts.transpose_up")}
+                    className="w-10 sm:w-12 h-11 sm:h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-r-full transition-colors font-medium text-lg px-2"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const newT = transpose + 1;
+                      setTranspose(newT);
+                      if (song && isLeader) {
+                        changeKeyOverride(song.id, transposeChord(basePerformanceKey, newT));
+                      }
+                    }}
+                  >
+                    +
+                  </button>
+                </div>
 
-            {!scaleContext && (
-               <div className="w-1" />
-            )}
-            <button
-              className={`w-12 h-12 md:w-14 md:h-14 mx-1 flex items-center justify-center rounded-full transition-all duration-300 ease-out shadow-sm ${isAutoScrolling ? "bg-[#34d399] text-black hover:bg-[#10b981] scale-105" : "bg-white text-black hover:bg-slate-200"}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (speedLevel === 0) setSpeedLevel(3);
-                setIsAutoScrolling(!isAutoScrolling);
-              }}
-            >
-              {isAutoScrolling ? (
-                <PauseIcon className="w-5 h-5 md:w-6 md:h-6 flex-shrink-0" />
-              ) : (
-                <PlayIcon className="w-5 h-5 md:w-6 md:h-6 ml-1 flex-shrink-0" />
-              )}
-            </button>
+                {!scaleContext && (
+                   <div className="w-1" />
+                )}
+                <button
+                  className={`w-10 sm:w-12 h-11 sm:h-12 md:w-14 md:h-14 mx-1 flex items-center justify-center rounded-full transition-all duration-300 ease-out shadow-sm ${isAutoScrolling ? "bg-[#34d399] text-black hover:bg-[#10b981] scale-105" : "bg-white text-black hover:bg-slate-200"}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (speedLevel === 0) setSpeedLevel(3);
+                    setIsAutoScrolling(!isAutoScrolling);
+                  }}
+                >
+                  {isAutoScrolling ? (
+                    <PauseIcon className="w-5 h-5 md:w-6 md:h-6 flex-shrink-0" />
+                  ) : (
+                    <PlayIcon className="w-5 h-5 md:w-6 md:h-6 ml-1 flex-shrink-0" />
+                  )}
+                </button>
 
-            <div className="flex items-center bg-[#000000]/50 rounded-full border border-white/[0.04] shadow-inner mr-1">
-              <button
-                className="w-12 h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-l-full transition-colors font-medium text-lg px-2"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSpeedLevel(Math.max(0, speedLevel - 1));
-                }}
-              >
-                -
-              </button>
-              <div className="px-1 text-center min-w-[2.5rem] select-none flex flex-col items-center justify-center">
-                <span className="text-[8px] font-bold uppercase tracking-[0.1em] text-white/40 mb-[1px]">
-                  Vel
-                </span>
-                <span className="text-[15px] font-bold text-white font-mono leading-none">
-                  {speedLevel}
-                </span>
+                <div className="flex items-center bg-[#000000]/50 rounded-full border border-white/[0.04] shadow-inner mr-1">
+                  <button
+                    className="w-10 sm:w-12 h-11 sm:h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-l-full transition-colors font-medium text-lg px-2"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSpeedLevel(Math.max(0, speedLevel - 1));
+                    }}
+                  >
+                    -
+                  </button>
+                  <div className="px-1 text-center min-w-[2.5rem] select-none flex flex-col items-center justify-center">
+                    <span className="text-[8px] font-bold uppercase tracking-[0.1em] text-white/40 mb-[1px]">
+                      Vel
+                    </span>
+                    <span className="text-[15px] font-bold text-white font-mono leading-none">
+                      {speedLevel}
+                    </span>
+                  </div>
+                  <button
+                    className="w-10 sm:w-12 h-11 sm:h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-r-full transition-colors font-medium text-lg px-2"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSpeedLevel(Math.min(5, speedLevel + 1));
+                    }}
+                  >
+                    +
+                  </button>
+                </div>
+
               </div>
-              <button
-                className="w-12 h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-r-full transition-colors font-medium text-lg px-2"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSpeedLevel(Math.min(5, speedLevel + 1));
-                }}
-              >
-                +
-              </button>
             </div>
-            
-          </div>
-        </div>
-      )}
-
-      {scaleContext && isUIVisible && !isEditing && (
-         <>
-           <ScaleSongNavigation 
-             scaleContext={scaleContext as any} 
-             onNavigate={onNavigate} 
-             onClose={handleSafeClose}
-             isWorshipFlow={isWorshipFlow}
-           />
-           <ScaleSongNavigationMobile 
-             scaleContext={scaleContext as any} 
-             onNavigate={onNavigate} 
-             onClose={handleSafeClose}
-             isWorshipFlow={isWorshipFlow}
-           />
-         </>
+          )}
+        </footer>
       )}
 
       {isEditing && (
