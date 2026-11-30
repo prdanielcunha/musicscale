@@ -15,3 +15,9 @@ describe('song material descriptor reconciliation', () => {
     expect(mergeScoreDescriptors([before],[after,alias])).toEqual([after,alias]);
   });
 });
+
+it('keeps distinct arrangements even when file bytes and names match',()=>{
+  const a={id:'same',name:'Partitura.pdf',instrument:'keys' as const,writtenKey:'G'};
+  const b={...a,instrument:'guitar' as const,writtenKey:'A'};
+  expect(mergeScoreDescriptors([a],[b])).toEqual([a,b]);
+});
