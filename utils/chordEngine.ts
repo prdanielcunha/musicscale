@@ -900,53 +900,63 @@ export function generateLyricsOnly(classifiedLines: ClassifiedLine[]): string {
 }
 
 export function extractTabs(classifiedLines: ClassifiedLine[]): { tabs: { section: string, content: string }[], cleanCls: ClassifiedLine[] } {
-    let isTab = false;
-    let cleanCls: ClassifiedLine[] = [];
-    let tabs: { section: string, content: string }[] = [];
-    let currentTabContent: string[] = [];
+    const tabs: { section: string, content: string }[] = [];
+    const cleanCls: ClassifiedLine[] = [];
+    const sectionLabels = new Map<ClassifiedLine, string>();
+    const sectionCounts = new Map<string, number>();
+    const occurrences = new Map<string, number>();
+    const tabHeading = /^\[Tab(?:latura)?(?:\s*[:-]\s*|\s+|(?=\]))(.*?)\]$/i;
+    const sectionKey = (label: string) => label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ');
     let currentSection = "Intro";
+    let tabSection: string | null = null;
+    let currentTabContent: string[] = [];
 
-    for (let i = 0; i < classifiedLines.length; i++) {
-        const cl = classifiedLines[i];
+    for (const line of classifiedLines) {
+        if (line.type !== LineType.SECTION_HEADER) continue;
+        const text = line.originalText.trim();
+        if (tabHeading.test(text)) continue;
+        const label = text.replace(/^\[|\]$/g, '').trim();
+        if (!label) continue;
+        sectionLabels.set(line, label);
+        const key = sectionKey(label);
+        sectionCounts.set(key, (sectionCounts.get(key) ?? 0) + 1);
+    }
 
-        if (cl.type === LineType.SECTION_HEADER) {
-            const m = cl.originalText.match(/^\[Tab\s*[:-]?\s*(.*?)\]$/i) || cl.originalText.match(/^\[?(Intro|Coro|Refrão|Ponte|Verso|Final)[^\]]*\]?/i);
-            if (m && m[1]) currentSection = m[1];
-            
-            if (cl.originalText.toLowerCase().includes('[tab')) {
-                // skip keeping it in cleanCls
+    const flushTab = () => {
+        if (!currentTabContent.length) return;
+        tabs.push({ section: tabSection || currentSection, content: currentTabContent.join('\n') });
+        currentTabContent = [];
+    };
+
+    for (const line of classifiedLines) {
+        if (line.type === LineType.SECTION_HEADER) {
+            // Finish the current tab before changing the musical section.
+            flushTab();
+            const heading = line.originalText.trim().match(tabHeading);
+            if (heading) {
+                tabSection = heading[1].trim() || null;
                 continue;
-            } else {
-                cleanCls.push(cl);
             }
-            continue;
-        }
-
-        if (cl.type === LineType.TAB_LINE) {
-            isTab = true;
-            currentTabContent.push(cl.originalText);
-        } else if (isTab) {
-            if (cl.type === LineType.EMPTY_LINE) {
-                tabs.push({ section: currentSection, content: currentTabContent.join('\n') });
-                currentTabContent = [];
-                isTab = false;
-            } else if (cl.originalText.match(/^[a-zA-Z]\|-/) || cl.originalText.trim() === '') {
-                 currentTabContent.push(cl.originalText);
-            } else {
-                 tabs.push({ section: currentSection, content: currentTabContent.join('\n') });
-                 currentTabContent = [];
-                 isTab = false;
-                 cleanCls.push(cl);
+            tabSection = null;
+            const label = sectionLabels.get(line);
+            if (label) {
+                const key = sectionKey(label);
+                const occurrence = (occurrences.get(key) ?? 0) + 1;
+                occurrences.set(key, occurrence);
+                currentSection = (sectionCounts.get(key) ?? 0) > 1 ? `${label} ${occurrence}` : label;
             }
+            cleanCls.push(line);
+        } else if (line.type === LineType.TAB_LINE ||
+            (currentTabContent.length > 0 && /^[a-zA-Z]\|-/.test(line.originalText))) {
+            currentTabContent.push(line.originalText);
         } else {
-            cleanCls.push(cl);
+            const finishedTab = currentTabContent.length > 0;
+            flushTab();
+            if (!finishedTab || line.type !== LineType.EMPTY_LINE) cleanCls.push(line);
         }
     }
 
-    if (isTab && currentTabContent.length > 0) {
-        tabs.push({ section: currentSection, content: currentTabContent.join('\n') });
-    }
-
+    flushTab();
     return { tabs, cleanCls };
 }
 

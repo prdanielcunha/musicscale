@@ -1,3 +1,4 @@
+import { classifyLine, extractTabs } from "../../utils/chordEngine";
 import { describe, expect, it } from "vitest";
 import {
   buildSongSectionNavigatorItems,
@@ -151,6 +152,26 @@ describe("worship song section parser", () => {
     expect(tab).toBeGreaterThan(headings[1].index);
     expect(tab).toBeLessThan(headings[2].index);
     expect(parsed[tab].unplaced).toBeUndefined();
+  });
+
+  it("extracts tabs into the previous section before changing the heading", () => {
+    const text = [
+      "[Refrão]", "C", "Primeira letra", "  e|--3-5--|",
+      "[Refrão]", "G", "Segunda letra", "e|--5-7--|",
+      "[Final]", "C",
+    ];
+    const { tabs, cleanCls } = extractTabs(text.map((line, index) => classifyLine(line, index, text)));
+
+    expect(tabs).toEqual([
+      { section: "Refrão 1", content: "  e|--3-5--|" },
+      { section: "Refrão 2", content: "e|--5-7--|" },
+    ]);
+    const parsed = parseChordsAndLyrics(cleanCls.map(line => line.originalText).join("\n"), tabs);
+    const headings = buildSongSectionNavigatorItems(parsed);
+    const blocks = parsed.map((line, index) => ({ ...line, index })).filter(line => line.type === "technical");
+    expect(blocks[0].index).toBeLessThan(headings[1].index);
+    expect(blocks[1].index).toBeGreaterThan(headings[1].index);
+    expect(blocks[1].index).toBeLessThan(headings[2].index);
   });
 
   it("keeps a tab with an ambiguous heading accessible without guessing the occurrence", () => {
