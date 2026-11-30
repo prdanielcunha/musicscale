@@ -65,3 +65,44 @@ it('keeps an unplaced solo available when the existing song has no chart', () =>
   const content = 'e|--0-2-3--|';
   expect(parseChordsAndLyrics('', [{section:'',content}])).toContainEqual({type:'technical',content,unplaced:true});
 });
+
+it('preserves distinct explicit reference keys and original fret positions', () => {
+  const content='E|--0--2--4--|';
+  const parsed=parseChordsAndLyrics('[Intro]\nG\n[Refrão]\nCantamos',[
+    {section:'Intro',content,referenceKey:'G'},
+    {section:'Intro',content,referenceKey:'A'}
+  ]);
+  expect(parsed.filter(line=>line.type==='technical').map(line=>[line.content,line.referenceKey])).toEqual([[content,'G'],[content,'A']]);
+});
+it('shows reference and transposes the tab, with an original toggle', () => {
+  const {container}=render(<TechnicalPassage content={tab} color="#60a5fa" showByDefault referenceKey="G" performanceKey="A" />);
+  expect(screen.getByText('technicalParts.tab_reference')).toBeInTheDocument();
+  expect(screen.getByText('technicalParts.tab_transposed')).toBeInTheDocument();
+  expect(container.querySelector('pre')?.textContent).toBe('E|--2--4--6--|\nB|--2--4--6--|');
+  fireEvent.click(screen.getByText('technicalParts.tab_show_original'));
+  expect(container.querySelector('pre')?.textContent).toBe(tab);
+});
+it('does not warn for enharmonic equivalents and identifies unknown origins', () => {
+  const {rerender}=render(<TechnicalPassage content={tab} color="#60a5fa" showByDefault referenceKey="Db" performanceKey="C#" />);
+  expect(screen.queryByText('technicalParts.tab_key_mismatch')).not.toBeInTheDocument();
+  rerender(<TechnicalPassage content={tab} color="#60a5fa" showByDefault performanceKey="A" />);
+  expect(screen.getByText('technicalParts.tab_reference_unknown')).toBeInTheDocument();
+});
+
+it('keeps separate configurations in the same section and preserves the setup',()=>{
+  const content='e|--3--|';
+  const result=parseChordsAndLyrics('[Intro]\nG\n[Refrão]\nCantamos',[
+    {section:'Intro',content,referenceKey:'G',setup:{capo:0,maxFret:22}},
+    {section:'Intro',content,referenceKey:'G',setup:{capo:2,maxFret:22}}
+  ]).filter(line=>line.type==='technical');
+  expect(result.map(line=>line.setup?.capo)).toEqual([0,2]);
+});
+it('uses signed control changes for legacy tabs and returns to original without drift',()=>{
+  const content='e|--3--4--|';
+  const {container,rerender}=render(<TechnicalPassage content={content} color="#60a5fa" showByDefault transpose={1}/>);
+  expect(container.querySelector('pre')?.textContent).toBe('e|--4--5--|');
+  rerender(<TechnicalPassage content={content} color="#60a5fa" showByDefault transpose={-1}/>);
+  expect(container.querySelector('pre')?.textContent).toBe('e|--2--3--|');
+  rerender(<TechnicalPassage content={content} color="#60a5fa" showByDefault transpose={0}/>);
+  expect(container.querySelector('pre')?.textContent).toBe(content);
+});

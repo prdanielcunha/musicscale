@@ -1,4 +1,6 @@
 import SongMaterials from './SongMaterials';
+import { MusicalNote, MusicalChordLine } from '../common/MusicalNote';
+import { mergeTabDescriptors } from '../../utils/tablatureTranspose';
 import React, {
   useState,
   useEffect,
@@ -1398,7 +1400,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             <div className="flex flex-col items-center justify-center leading-none">
               <span className="text-[9px] font-black tracking-[-0.02em]">PAD</span>
               <span className="text-[7px] font-black mt-0.5">
-                {formatPadDisplayKey(effectivePerformanceKey)}
+                <MusicalNote value={formatPadDisplayKey(effectivePerformanceKey)} />
               </span>
             </div>
           </button>
@@ -1779,7 +1781,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                       if (line.type === "technical") {
                         return <TechnicalPassage key={`${song.id}:${index}:${showTabsByDefault}`}
                           content={line.content} color={activeChordsColor} showByDefault={showTabsByDefault}
-                          section={passageSectionLabels[index]} unplaced={line.unplaced} />;
+                          section={passageSectionLabels[index]} unplaced={line.unplaced} referenceKey={line.referenceKey} performanceKey={effectivePerformanceKey} baseKey={basePerformanceKey} transpose={transpose} setup={line.setup} />;
                       }
                       if (line.type === "section") {
                         return (
@@ -1831,7 +1833,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                                 ease: "easeOut",
                               }}
                             >
-                              {line.content || " "}
+                              <MusicalChordLine value={line.content || " "} />
                             </motion.div>
                           </div>
                         );
@@ -1910,7 +1912,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       </AnimatePresence>
 
       {materialsOpen && <SongMaterials key={song.id} song={song} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
-        onTab={tab => onSongUpdate?.({...song, tabs: [...(song.tabs || []).filter(x => x.section !== tab.section || x.content !== tab.content), tab]})} />}
+        onTab={tab => onSongUpdate?.({...song, tabs: mergeTabDescriptors(song.tabs || [], tab)})} />}
       <Modal isOpen={isKeySaveOpen} onClose={() => { if (!isSavingKey) setKeySaveOpen(false); }} title={t('premiumV2.performance.saveKeyTitle', { key: effectivePerformanceKey })} maxWidth="max-w-md" zIndexClass="z-[180]">
         <div className="space-y-3">
           {scaleContext?.scaleId && canSaveScaleKey && (
@@ -1982,8 +1984,8 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                     <span className="text-[8px] font-bold uppercase tracking-widest text-white/40 mb-[1px]">
                       Tom
                     </span>
-                    <span className="text-[15px] font-bold text-white tracking-wider leading-none" data-testid="chords-viewer-transposed-key">
-                      {song ? effectivePerformanceKey : ""}
+                    <span className="text-[18px] font-semibold text-sky-300 leading-none" data-testid="chords-viewer-transposed-key">
+                      <MusicalNote value={song ? effectivePerformanceKey : ""} />
                     </span>
                   </div>
                   <button

@@ -1,8 +1,11 @@
 import React from 'react';
+import { MusicalChordLine } from '../common/MusicalNote';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
+import { transposeAsciiTab, hasAsciiTabRows, tabSetupKey } from '../../utils/tablatureTranspose';
+import type { TablatureSetup } from '../../types';
 import { isChordOnlyCandidate, normalizeChordDocumentStructure } from '../../utils/chordDocumentNormalizer';
-import { classifyLine, LineType, isChordToken, transposeChordWithPreference } from '../../utils/chordEngine';
+import { classifyLine, LineType, isChordToken, transposeChordWithPreference, isValidKey, areKeysEnharmonicallyEquivalent, getSignedSemitones } from '../../utils/chordEngine';
 
 export const getNotesArray = () => [
   "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
@@ -195,11 +198,13 @@ export type ParsedSongLine = {
   type: "section" | "chord" | "lyric" | "technical";
   content: string;
   unplaced?: boolean;
+  referenceKey?: string;
+  setup?: TablatureSetup;
 };
 
 export const parseChordsAndLyrics = (
   text: string,
-  tabs: Array<{ section?: string | null; content?: string | null }> = [],
+  tabs: Array<{ section?: string | null; content?: string | null; referenceKey?: string; setup?: TablatureSetup }> = [],
 ): ParsedSongLine[] => {
   if (typeof text !== "string" || (!text && !tabs.length)) return [];
 
@@ -308,16 +313,19 @@ export const parseChordsAndLyrics = (
       parsed.splice(i, end - i, { type: 'technical', content });
     }
   }
-  const groupedTabs = new Map<string, string[]>();
+  const groupedTabs = new Map<string, {section: string; referenceKey?: string; setup?: TablatureSetup; contents: string[]}>();
   tabs.forEach(tab => {
     if (!tab.content?.trim()) return;
     const label = tab.section?.trim() || '';
-    const key = foldSectionLabel(label);
-    const group = groupedTabs.get(key) || [];
-    group.push(tab.content);
-    groupedTabs.set(key, group);
+    const section = foldSectionLabel(label);
+    const referenceKey = tab.referenceKey && isValidKey(tab.referenceKey) ? tab.referenceKey : undefined;
+    const setup = tab.setup;
+    const groupId = JSON.stringify([section, referenceKey ?? null, tabSetupKey(setup)]);
+    const group = groupedTabs.get(groupId) || {section, referenceKey, setup, contents: []};
+    group.contents.push(tab.content);
+    groupedTabs.set(groupId, group);
   });
-  groupedTabs.forEach((contents, key) => {
+  groupedTabs.forEach(({contents, section: key, referenceKey, setup}) => {
     const content = contents.join('\n\n');
     // Prefer the complete label. An explicit occurrence can also match repeated
     // headings such as "Refrão" when the saved tab is labeled "Refrão 2".
@@ -333,8 +341,8 @@ export const parseChordsAndLyrics = (
       while (insertAt < parsed.length && parsed[insertAt].type !== 'section') insertAt++;
     }
     const scope = sectionIndex < 0 ? parsed : parsed.slice(sectionIndex + 1, insertAt);
-    if (!scope.some(line => line.type === 'technical' && line.content === content)) {
-      parsed.splice(insertAt, 0, { type: 'technical', content, ...(sectionIndex < 0 ? { unplaced: true } : {}) });
+    if (!scope.some(line => line.type === 'technical' && line.content === content && line.referenceKey === referenceKey && tabSetupKey(line.setup) === tabSetupKey(setup))) {
+      parsed.splice(insertAt, 0, { type: 'technical', content, ...(referenceKey ? {referenceKey} : {}), ...(setup ? {setup} : {}), ...(sectionIndex < 0 ? { unplaced: true } : {}) });
     }
   });
   // Blank separators inside multipart tabs must not create extra controls.
@@ -342,7 +350,7 @@ export const parseChordsAndLyrics = (
     if (parsed[i].type !== 'technical') continue;
     let next = i + 1;
     while (next < parsed.length && !parsed[next].content.trim()) next++;
-    if (parsed[next]?.type === 'technical' && parsed[next].unplaced === parsed[i].unplaced) {
+    if (parsed[next]?.type === 'technical' && parsed[next].unplaced === parsed[i].unplaced && parsed[next].referenceKey === parsed[i].referenceKey && tabSetupKey(parsed[next].setup) === tabSetupKey(parsed[i].setup)) {
       parsed[i].content += '\n\n' + parsed[next].content;
       parsed.splice(i + 1, next - i);
     }
@@ -356,10 +364,25 @@ export const TechnicalPassage: React.FC<{
   showByDefault?: boolean;
   section?: string;
   unplaced?: boolean;
-}> = ({ content, color, showByDefault, section, unplaced }) => {
+  referenceKey?: string;
+  performanceKey?: string;
+  baseKey?: string;
+  transpose?: number;
+  setup?: TablatureSetup;
+}> = ({ content, color, showByDefault, section, unplaced, referenceKey, performanceKey, baseKey, transpose, setup }) => {
   const { t } = useTranslation();
   const lines = content.split('\n');
-  const isTab = lines.some((line, index) => classifyLine(line, index, lines).type === LineType.TAB_LINE);
+  const isTab = lines.some((line, index) => classifyLine(line, index, lines).type === LineType.TAB_LINE) || (!!setup?.tuning && hasAsciiTabRows(content));
+  const hasReference = !!referenceKey && isValidKey(referenceKey);
+  const semitones = hasReference && referenceKey
+    ? baseKey && isValidKey(baseKey) && transpose !== undefined
+      ? getSignedSemitones(referenceKey,baseKey).signedSemitones + transpose
+      : performanceKey && isValidKey(performanceKey) ? getSignedSemitones(referenceKey,performanceKey).signedSemitones : transpose ?? 0
+    : transpose ?? 0;
+  const result = React.useMemo(()=>isTab ? transposeAsciiTab(content,semitones,setup) : null,[isTab,content,semitones,setup]);
+  const [original,setOriginal]=React.useState(false);
+  const converted=result?.status==='transposed';
+  const unavailable=result?.status==='unsupported'||result?.status==='unplayable';
   return (
     <details open={isTab && showByDefault} className="group my-2 min-w-0 max-w-full rounded-lg border border-current/15 px-3 text-sm" style={{ color }} onClick={event => event.stopPropagation()}>
       <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
@@ -372,10 +395,24 @@ export const TechnicalPassage: React.FC<{
         <span className="hidden group-open:inline">{isTab ? t('technicalParts.hide_tab') : t('technicalParts.hide_solo')}</span>
       </summary>
       {isTab && (
-        <p className="whitespace-normal py-2 text-xs opacity-80">{t('technicalParts.key_notice')}</p>
+        <div className="whitespace-normal py-2 text-xs opacity-80 space-y-1">
+          {converted && !original ? <p className="font-medium">{t('technicalParts.tab_transposed',{shift:semitones>0?'+'+semitones:String(semitones)})}</p>
+            : <p>{t('technicalParts.key_notice')}</p>}
+          {converted && !original && result.relocated && <p>{t('technicalParts.tab_relocated')}</p>}
+          {converted && !original && !hasReference && <p>{t('technicalParts.tab_relative')}</p>}
+          {unavailable && <p role="alert" className="font-medium">{t(result.status==='unplayable'?'technicalParts.tab_unplayable':'technicalParts.tab_unsupported')}</p>}
+          {converted && <button type="button" className="min-h-11 underline" onClick={()=>setOriginal(value=>!value)}>{t(original?'technicalParts.tab_show_transposed':'technicalParts.tab_show_original')}</button>}
+          {setup && <p>{t('technicalParts.tab_setup_summary',{tuning:setup.tuning?.join(' ') || t('technicalParts.tab_tuning_auto'),capo:setup.capo??0,frets:setup.maxFret??24})}</p>}
+          <p>{referenceKey && isValidKey(referenceKey)
+            ? t('technicalParts.tab_reference', {key:referenceKey})
+            : t('technicalParts.tab_reference_unknown')}</p>
+          {(!converted || original) && referenceKey && performanceKey && isValidKey(referenceKey) && isValidKey(performanceKey) &&
+            !areKeysEnharmonicallyEquivalent(referenceKey, performanceKey) &&
+            <p className="font-medium">{t('technicalParts.tab_key_mismatch',{reference:referenceKey, current:performanceKey})}</p>}
+        </div>
       )}
       <pre className="overflow-x-auto whitespace-pre py-2 font-mono text-[0.95em] leading-relaxed" tabIndex={0}>
-        {content.replace(/^\n+|\n+$/g, '')}
+        {(converted && !original ? result.content : content).replace(/^\n+|\n+$/g, '')}
       </pre>
     </details>
   );
@@ -507,7 +544,7 @@ export const ChordsRenderer: React.FC<ChordsRendererProps> = ({
         const isNextLyric = index < parsedContent.length - 1 && parsedContent[index + 1]?.type === "lyric";
 
         if (line.type === "technical") {
-          return <TechnicalPassage key={index} content={line.content} color={activeChordsColor} unplaced={line.unplaced} />;
+          return <TechnicalPassage key={index} content={line.content} color={activeChordsColor} unplaced={line.unplaced} referenceKey={line.referenceKey} transpose={transpose} setup={line.setup} />;
         }
         if (line.type === "section") {
           return (
@@ -543,7 +580,7 @@ export const ChordsRenderer: React.FC<ChordsRendererProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: isPowerSave ? 0 : 0.2, ease: "easeOut" }}
               >
-                {line.content || " "}
+                <MusicalChordLine value={line.content || " "} />
               </motion.div>
             </div>
           );
