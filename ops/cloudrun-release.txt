@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.7 — 2026-11-30
+Transposição inteligente de tablaturas e tipografia musical (#585): cálculo determinístico de casas e realocação de notas, afinação configurável, capotraste, limite de casas, preservação do original, glifos musicais ♭ e ♯ sem alterar os valores de cálculo. Técnicas não suportadas preservam o original com aviso. Candidata sujeita à integração da #585 na main, QA integral do SHA exato, validação do deploy Cloud Run/Hosting e smoke. Sem migrações, alterações de IAM, Rules ou cobrança.
+
 MusicScale 0.11.3-beta.6 — 2026-11-30
 Materiais musicais (#581): partituras em PDF, imagens JPG/PNG/WebP, TXT e texto colado; leitura dedicada com ampliação, edição de cópia textual, tablaturas por seção com preferência individual. Armazenamento privado e autorização por organização; limite de tamanho e formatos verificados. Preserva integralmente beta.5. Publicar Cloud Run antes de Hosting, após QA integral; verificar manifesto e smoke. Sem alteração de IAM, Rules, billing ou migrações.
 

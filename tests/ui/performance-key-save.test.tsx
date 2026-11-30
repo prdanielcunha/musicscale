@@ -68,7 +68,8 @@ describe('save a changed performance key', () => {
     mount();
     expect(screen.queryByText('premiumV2.performance.saveKey')).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('technicalParts.transpose_up'));
-    expect(screen.getByTestId('chords-viewer-transposed-key')).toHaveTextContent('G#');
+    expect(screen.getByTestId('chords-viewer-transposed-key')).toHaveTextContent('G♯');
+    expect(screen.getByTestId('chords-viewer-transposed-key').querySelector('[data-musical-note]')).toHaveAttribute('data-musical-note', 'G#');
     expect(screen.getByText('A tua presença')).toBeInTheDocument();
     expect(screen.getByText('E eu te amo')).toBeInTheDocument();
     fireEvent.click(screen.getByText('premiumV2.performance.saveKey'));
@@ -87,7 +88,8 @@ describe('save a changed performance key', () => {
     expect(screen.getByTestId('chord-reader-footer')).toHaveClass('shrink-0');
     fireEvent.click(screen.getByLabelText('premiumV2.performance.dismissKeySave'));
     expect(screen.queryByText('premiumV2.performance.saveKey')).not.toBeInTheDocument();
-    expect(screen.getByTestId('chords-viewer-transposed-key')).toHaveTextContent('G#');
+    expect(screen.getByTestId('chords-viewer-transposed-key')).toHaveTextContent('G♯');
+    expect(screen.getByTestId('chords-viewer-transposed-key').querySelector('[data-musical-note]')).toHaveAttribute('data-musical-note', 'G#');
     expect(fixture.save).not.toHaveBeenCalled();
     fireEvent.click(screen.getByLabelText('technicalParts.transpose_up'));
     expect(screen.getByText('premiumV2.performance.saveKey')).toBeInTheDocument();
