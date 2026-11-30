@@ -71,7 +71,9 @@ router.post(route, express.raw({type: Object.keys(scoreExtensions), limit: 10 * 
     if (!org || !validId.test(org)) return res.sendStatus(400);
     const access = await workspaceStatus(org);
     if (access !== 200) return res.sendStatus(access);
-    const id = createHash('sha256').update(req.body).digest('hex');
+    const hash = createHash('sha256');
+    if (mime !== 'application/pdf') hash.update(mime + '\0');
+    const id = hash.update(req.body).digest('hex');
     // Keep the legacy PDF descriptor and path compatible.
     const score = {mapValue:{fields:{id:{stringValue:id},name:{stringValue:name},
       ...(mime === 'application/pdf' ? {} : {mime:{stringValue:mime}})}}};

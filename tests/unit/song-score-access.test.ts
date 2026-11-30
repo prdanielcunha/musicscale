@@ -6,7 +6,7 @@ const {download, save, file} = vi.hoisted(() => {
   const download = vi.fn(), save = vi.fn();
   return {download, save, file: vi.fn(() => ({download,save}))};
 });
-vi.mock('../../services/firebaseAdmin.js', () => ({admin:{storage: () => ({bucket: () => ({file})})}}));
+vi.mock('../../services/firebaseAdmin.js', () => ({adminDb:{},admin:{storage: () => ({bucket: () => ({file})})}}));
 import router, {validScoreBytes} from '../../services/server/songScores';
 vi.mock('../../services/server/hubTrialWorkspaceGuard.js',()=>({canUseHubTrialMusicWorkspace:vi.fn(async()=>({ok:true}))}));
 import {canUseHubTrialMusicWorkspace} from '../../services/server/hubTrialWorkspaceGuard.js';
@@ -69,11 +69,23 @@ it('denies expired Hub trial before reserving or storing an upload',async()=>{
 });
 it('publishes a UTF-8 text descriptor with a private text object',async()=>{
   const body=Buffer.from('Intro\nA  B');
-  const textId=createHash('sha256').update(body).digest('hex');
+  const textId=createHash('sha256').update('text/plain\0').update(body).digest('hex');
   fetchMock.mockResolvedValueOnce(readable()).mockResolvedValue(new Response(null,{status:200}));
   const res=response(); await handler('post')({...req,body,headers:{...req.headers,'content-type':'text/plain'}},res);
   expect(file).toHaveBeenCalledWith('musicscale-private/scores/org-1/song-1/'+textId+'.txt');
   expect(res.json).toHaveBeenCalledWith({id:textId});
   const writes=JSON.parse(fetchMock.mock.calls[2][1].body).writes;
   expect(writes[0].transform.fieldTransforms[0].appendMissingElements.values[0].mapValue.fields.mime.stringValue).toBe('text/plain');
+});
+
+it('serves published text as plain text with nosniff and no public URL',async()=>{
+  const body=Buffer.from('Intro\nA B');
+  const textId=createHash('sha256').update('text/plain\0').update(body).digest('hex');
+  fetchMock.mockResolvedValueOnce(Response.json({fields:{organizationId:{stringValue:'org-1'},scores:{arrayValue:{values:[{mapValue:{fields:{id:{stringValue:textId},name:{stringValue:'chart.txt'},mime:{stringValue:'text/plain'}}}}]}}}}));
+  download.mockResolvedValueOnce([body]);
+  const res=response(); await handler('get')({...req,params:{song:'song-1',id:textId}},res);
+  expect(file).toHaveBeenCalledWith('musicscale-private/scores/org-1/song-1/'+textId+'.txt');
+  expect(res.type).toHaveBeenCalledWith('text/plain');
+  expect(res.set).toHaveBeenCalledWith('X-Content-Type-Options','nosniff');
+  expect(res.send).toHaveBeenCalledWith(body);
 });
