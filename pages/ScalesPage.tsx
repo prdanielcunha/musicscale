@@ -31,6 +31,7 @@ import { normalizeScaleSongSettings } from "../utils/scaleSongSettings";
 import MusicBuilder from "../components/scales/MusicBuilder";
 import BandBuilder from "../components/scales/BandBuilder";
 import { buildScaleCloneDraft, type ScaleCloneDraft } from "../utils/scaleClone";
+import { buildSearchIndex, searchSongs } from '../utils/searchEngine';
 import { scaleRepertoireItems } from '../utils/scaleRepertoireItems';
 
 const PlusIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
@@ -314,13 +315,17 @@ const ScaleCard: React.FC<{
   const canManage = hasCapability("musicscale.scales.manage");
   const repertoireItems = scaleRepertoireItems(scale.songs, scale.medleys);
 
+  const addSongSearchIndex = useMemo(
+    () => showAddPopover ? buildSearchIndex(librarySongs ?? []) : [],
+    [librarySongs, showAddPopover],
+  );
   const filteredLibrarySongs = useMemo(() => {
-    if (!librarySongs) return [];
-    return librarySongs.filter(s => 
-      s.title.toLowerCase().includes(songSearchQuery.toLowerCase()) ||
-      (s.artist && s.artist.toLowerCase().includes(songSearchQuery.toLowerCase()))
-    ).slice(0, 10);
-  }, [librarySongs, songSearchQuery]);
+    if (!showAddPopover) return [];
+    if (!songSearchQuery.trim()) return (librarySongs ?? []).slice(0, 10);
+    return searchSongs(addSongSearchIndex, songSearchQuery)
+      .slice(0, 10)
+      .map(({ document }) => document.song);
+  }, [addSongSearchIndex, librarySongs, showAddPopover, songSearchQuery]);
 
   const handleQuickRemove = async (songId: string) => {
     if (!api) return;

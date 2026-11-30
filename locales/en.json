@@ -617,6 +617,8 @@
   "songs": {
     "repertoire_summary": "Repertoire summary",
     "catalog_search_placeholder": "Search by title, artist, or lyrics…",
+    "neverPlayed": "Never played",
+    "lastPlayed": "Last played",
     "title": "Repertoire",
     "subtitle": "Manage all songs, keys, and chord sheets in one single place.",
     "search_placeholder": "Search by title, artist, or tag...",
@@ -816,6 +818,11 @@
     "for_you_count": "{{count}} for you",
     "focus_badge_title": "{{focus}} of {{total}} parts match your assignment for this set",
     "original_fingering": "Original fingering preserved",
+    "view_tab": "View tablature",
+    "view_tab_in_section": "View tablature for {{section}}",
+    "hide_tab": "Hide tablature",
+    "view_unplaced_tab": "View tablature with no identified section",
+    "expand_tabs_by_default": "Expand tablature by default",
     "key_notice": "Tablature keeps its original fingering. Harmony can change key without changing tab fret positions.",
     "ai_classified": "AI classified",
     "before": "Before",
@@ -1051,6 +1058,8 @@
     "add_another_song_btn": "Add another song"
   },
   "scaleModal": {
+    "lineupHeading": "Lineup",
+    "reuseScale": "Reuse schedule",
     "musicScaleTitleNew": "New Music Scale",
     "musicScaleTitleEdit": "Edit Music Scale",
     "bandScaleTitleNew": "New Band Scale",
@@ -1159,7 +1168,7 @@
     "quickRemoveError": "Error removing song from scale.",
     "quickAddError": "Error adding song to scale.",
     "addSongToScale": "Add song to scale",
-    "searchSongsPlaceholder": "Search song by title or artist...",
+    "searchSongsPlaceholder": "Search by title, artist, or lyrics...",
     "minimumOneSong": "It is not allowed to create or update a scale with no songs selected.",
     "unknownArtist": "Unknown artist",
     "key": "Key",

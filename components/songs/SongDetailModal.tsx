@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { toEpochMillis } from "../../utils/chordEngine";
 import { useNavigate } from "react-router-dom";
 import { Layers3 } from "lucide-react";
 import { useMedleyStudioV2Pilot } from "../../hooks/useMedleyStudioV2Pilot";
@@ -309,7 +310,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   startInPerformanceMode,
   openMode,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { enabled: medleyStudioEnabled } = useMedleyStudioV2Pilot();
   const api = useApi();
   const { songs, populatedScales: scales, refreshData } = useMusic();
@@ -559,24 +560,24 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
 
   if (!song) return null;
 
-  const lastPlayedDate = song.lastPlayed
-    ? new Date(song.lastPlayed).toLocaleDateString("pt-BR", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : "Nunca foi tocada";
-
-  const createdDate = new Date(song.createdAt).toLocaleDateString("pt-BR", {
+  const dateFormatter = new Intl.DateTimeFormat(i18n?.language || "pt-BR", {
     year: "numeric",
     month: "long",
     day: "numeric",
   });
+  const createdAt = toEpochMillis(song.createdAt);
+  const createdDate = createdAt !== null && !Number.isNaN(new Date(createdAt).getTime())
+    ? dateFormatter.format(createdAt)
+    : null;
+  const lastPlayedAt = toEpochMillis(song.lastPlayed);
+  const lastPlayedDate = lastPlayedAt !== null && !Number.isNaN(new Date(lastPlayedAt).getTime())
+    ? dateFormatter.format(lastPlayedAt)
+    : t("songs.neverPlayed");
 
   const fourMonthsAgo = new Date();
   fourMonthsAgo.setMonth(fourMonthsAgo.getMonth() - 4);
   const isConsideredNew =
-    !!song.isNew && song.createdAt && new Date(song.createdAt) > fourMonthsAgo;
+    !!song.isNew && createdDate !== null && createdAt !== null && createdAt > fourMonthsAgo.getTime();
 
   const songStatus = song.status as string;
   const statusConfig = (statusMap as any)[songStatus] || {
@@ -658,14 +659,16 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
                     <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest text-center">BPM</span>
                  </div>
 
-                 <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-4 flex flex-col justify-center items-center text-center">
-                    <span className="text-[13px] font-semibold text-white/80 mb-1">{createdDate}</span>
-                    <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">{t("songs.added", "Adicionada")}</span>
-                 </div>
+                 {createdDate && (
+                   <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-4 flex flex-col justify-center items-center text-center">
+                      <span className="text-[13px] font-semibold text-white/80 mb-1">{createdDate}</span>
+                      <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">{t("songs.added", "Adicionada")}</span>
+                   </div>
+                 )}
 
                  <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-4 flex flex-col justify-center items-center text-center">
                     <span className="text-[13px] font-semibold text-white/80 mb-1">{lastPlayedDate}</span>
-                    <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">Última Vez</span>
+                    <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">{t("songs.lastPlayed")}</span>
                  </div>
               </div>
 

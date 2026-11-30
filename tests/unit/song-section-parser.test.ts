@@ -1,3 +1,4 @@
+import { classifyLine, extractTabs } from "../../utils/chordEngine";
 import { describe, expect, it } from "vitest";
 import {
   buildSongSectionNavigatorItems,
@@ -138,6 +139,59 @@ describe("worship song section parser", () => {
       "Final",
     ]);
     expect(items[1].index).not.toBe(items[2].index);
+  });
+
+  it("places a stored tab at the explicit occurrence of a repeated section", () => {
+    const parsed = parseChordsAndLyrics(
+      "[Refrão]\nC\nPrimeira letra\n[Refrão]\nG\nSegunda letra\n[Final]\nC",
+      [{ section: "Refrão 2", content: "e|--3-5--|\nB|-------|" }],
+    );
+
+    const headings = buildSongSectionNavigatorItems(parsed);
+    const tab = parsed.findIndex(line => line.type === "technical");
+    expect(tab).toBeGreaterThan(headings[1].index);
+    expect(tab).toBeLessThan(headings[2].index);
+    expect(parsed[tab].unplaced).toBeUndefined();
+  });
+
+  it("extracts tabs into the previous section before changing the heading", () => {
+    const text = [
+      "[Refrão]", "C", "Primeira letra", "  e|--3-5--|",
+      "[Refrão]", "G", "Segunda letra", "e|--5-7--|",
+      "[Final]", "C",
+    ];
+    const { tabs, cleanCls } = extractTabs(text.map((line, index) => classifyLine(line, index, text)));
+
+    expect(tabs).toEqual([
+      { section: "Refrão 1", content: "  e|--3-5--|" },
+      { section: "Refrão 2", content: "e|--5-7--|" },
+    ]);
+    const parsed = parseChordsAndLyrics(cleanCls.map(line => line.originalText).join("\n"), tabs);
+    const headings = buildSongSectionNavigatorItems(parsed);
+    const blocks = parsed.map((line, index) => ({ ...line, index })).filter(line => line.type === "technical");
+    expect(blocks[0].index).toBeLessThan(headings[1].index);
+    expect(blocks[1].index).toBeGreaterThan(headings[1].index);
+    expect(blocks[1].index).toBeLessThan(headings[2].index);
+  });
+
+  it("preserves an ordinary song heading that starts with Tab", () => {
+    const text = ["[Tabernáculo]", "C", "Cantamos juntos", "e|--3-5--|"];
+    const { tabs, cleanCls } = extractTabs(text.map((line, index) => classifyLine(line, index, text)));
+    expect(cleanCls[0].originalText).toBe("[Tabernáculo]");
+    expect(tabs[0].section).toBe("Tabernáculo");
+  });
+
+  it("keeps a tab with an ambiguous heading accessible without guessing the occurrence", () => {
+    const parsed = parseChordsAndLyrics(
+      "[Refrão]\nC\nPrimeira letra\n[Refrão]\nG\nSegunda letra",
+      [{ section: "Refrão", content: "e|--3-5--|\nB|-------|" }],
+    );
+
+    expect(parsed.at(-1)).toEqual({
+      type: "technical",
+      content: "e|--3-5--|\nB|-------|",
+      unplaced: true,
+    });
   });
 
   it("uses the same section recognition in lyrics", () => {
