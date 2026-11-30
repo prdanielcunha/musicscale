@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.8 — 2026-11-30
+Orientação contextual durante o trial (#586), sem cobrança automática. Preserva beta.7 (transposição de tablaturas). QA integral e Cloud Run/Hosting antes da certificação; sem migrações, IAM, Rules ou alterações de cobrança.
+
 MusicScale 0.11.3-beta.7 — 2026-11-30
 Transposição inteligente de tablaturas e tipografia musical (#585): cálculo determinístico de casas e realocação de notas, afinação configurável, capotraste, limite de casas, preservação do original, glifos musicais ♭ e ♯ sem alterar os valores de cálculo. Técnicas não suportadas preservam o original com aviso. Candidata sujeita à integração da #585 na main, QA integral do SHA exato, validação do deploy Cloud Run/Hosting e smoke. Sem migrações, alterações de IAM, Rules ou cobrança.
 
