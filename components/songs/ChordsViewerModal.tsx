@@ -272,6 +272,22 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     ...(userProfile?.chordViewerSettings || {}),
   }));
   const [materialsOpen, setMaterialsOpen] = useState(false);
+  const [showTabsByDefault, setShowTabsByDefault] = useState(false);
+  const tablaturePreferenceKey = user?.uid ? `musicScale.tablatureExpanded.${user.uid}` : null;
+  useEffect(() => {
+    try {
+      setShowTabsByDefault(tablaturePreferenceKey ? localStorage.getItem(tablaturePreferenceKey) === 'true' : false);
+    } catch {
+      setShowTabsByDefault(false);
+    }
+  }, [tablaturePreferenceKey]);
+
+  const updateTablaturePreference = (expanded: boolean) => {
+    setShowTabsByDefault(expanded);
+    try {
+      if (tablaturePreferenceKey) localStorage.setItem(tablaturePreferenceKey, String(expanded));
+    } catch { /* This session can still use the preference. */ }
+  };
   const activeLyricsColor =
     lyricsPalette[settings.lyricsColorIndex ?? 0] || lyricsPalette[0];
   const activeChordsColor =
@@ -1508,6 +1524,12 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                 />
               </div>
 
+              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-white">
+                <input type="checkbox" checked={showTabsByDefault}
+                  onChange={event => updateTablaturePreference(event.currentTarget.checked)}
+                  className="size-4 accent-violet-500" />
+                {t('technicalParts.expand_tabs_by_default')}
+              </label>
               <Button onClick={() => { setIsAutoScrolling(false); setMaterialsOpen(true); }}>{t('materials.title')}</Button>
 
               <div className="pt-2 flex flex-col gap-2 border-t border-white/5">
@@ -1525,7 +1547,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   size="sm"
                   variant="secondary"
                   className="w-full bg-white/5 hover:bg-white/10 text-white/90 border-none transition-colors"
-                  onClick={() => { handleSettingsChange(defaultSettings); }}
+                  onClick={() => { handleSettingsChange(defaultSettings); updateTablaturePreference(false); }}
                 >
                   {t("premiumV2.performance.resetDefaults")}
                 </Button>
@@ -1755,8 +1777,8 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                         focusedSectionIndexes.has(index);
 
                       if (line.type === "technical") {
-                        return <TechnicalPassage key={`${song.id}:${index}`}
-                          content={line.content} color={activeChordsColor}
+                        return <TechnicalPassage key={`${song.id}:${index}:${showTabsByDefault}`}
+                          content={line.content} color={activeChordsColor} showByDefault={showTabsByDefault}
                           section={passageSectionLabels[index]} unplaced={line.unplaced} />;
                       }
                       if (line.type === "section") {
