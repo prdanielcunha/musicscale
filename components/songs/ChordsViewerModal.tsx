@@ -253,7 +253,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   onNavigate,
 }) => {
   const { t } = useTranslation();
-  const { user, permissions, userProfile, effectiveOrganizationId } = useAuth();
+  const { user, permissions, userProfile, effectiveOrganizationId, isSupportMode } = useAuth();
   const { theme } = useTheme();
   const { songs: librarySongs, scales, refreshData } = useMusic();
   const { toast } = useToast();
@@ -1911,7 +1911,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         )}
       </AnimatePresence>
 
-      {materialsOpen && <SongMaterials key={song.id} song={song} performanceKey={effectivePerformanceKey} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
+      {materialsOpen && <SongMaterials key={song.id} song={song} offlineScope={!isSupportMode&&user?.uid&&effectiveOrganizationId===song.organizationId?{userId:user.uid,organizationId:song.organizationId,songId:song.id}:undefined} performanceKey={effectivePerformanceKey} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
         onTab={tab => onSongUpdate?.({...song, tabs: mergeTabDescriptors(song.tabs || [], tab)})} />}
       <Modal isOpen={isKeySaveOpen} onClose={() => { if (!isSavingKey) setKeySaveOpen(false); }} title={t('premiumV2.performance.saveKeyTitle', { key: effectivePerformanceKey })} maxWidth="max-w-md" zIndexClass="z-[180]">
         <div className="space-y-3">

@@ -319,7 +319,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   const { songs, populatedScales: scales, refreshData } = useMusic();
   const { openScaleDetail, saveChord, isSubmitting, openFeedback, openPersistedChordKeyRepair } = useModals();
   const { feedbackToast } = useToast();
-  const { userProfile } = useAuth();
+  const { userProfile, user, effectiveOrganizationId, isSupportMode } = useAuth();
   const { hasCapability } = useCapability();
   
   const canManageSongs = hasCapability('musicscale.songs.edit');
@@ -870,7 +870,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   return (
     <>
       {createPortal(renderContent(), document.body)}
-      {song && materialsOpen && <SongMaterials key={song.id} song={song} performanceKey={getEffectiveKey(song)}
+      {song && materialsOpen && <SongMaterials key={song.id} song={song} offlineScope={!isSupportMode&&user?.uid&&effectiveOrganizationId===song.organizationId?{userId:user.uid,organizationId:song.organizationId,songId:song.id}:undefined} performanceKey={getEffectiveKey(song)}
         canEdit={canManageSongs || hasCapability('musicscale.chords.edit')} close={() => setMaterialsOpen(false)}
         onTab={tab => setSong(prev => prev?.id === song.id ? {...prev, tabs: mergeTabDescriptors(prev.tabs || [], tab)} : prev)} />}
 
