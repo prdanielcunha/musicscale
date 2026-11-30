@@ -2059,8 +2059,8 @@ app.post(
               projectionsSnapshot.docs.map((projectionDoc: any) => [projectionDoc.id, projectionDoc.data() || {}]),
           );
           const directoryRoles = rolesSnapshot.docs.map((roleDoc: any) => ({
-              id: roleDoc.id,
               ...(roleDoc.data() || {}),
+              id: roleDoc.id,
           }));
 
           const userByUid = new Map<string, any>();

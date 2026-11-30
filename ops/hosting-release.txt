@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.3 — 2026-11-30
+Salvamento de Músico / Vocal com IDs persistidos e convite do MillionsNest na página Integrantes. Publicar o Hosting após a validação da API.
+
 MusicScale 0.11.3-beta.2 — 2026-11-29
 A entrada direta oferece a avaliação de sete dias pelo MillionsNest e mantém a solicitação de vínculo com uma equipe.
 
