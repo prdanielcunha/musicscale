@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.4 — 2026-11-30
+Fase 1 da evolução do MusicScale: datas da ficha, busca rápida na escala, estado arquivado e rodapé da cifra com salvamento de tom.
+
 MusicScale 0.11.3-beta.3 — 2026-11-30
 Salvamento de Músico / Vocal com IDs persistidos e convite do MillionsNest na página Integrantes. Publicar o Hosting após a validação da API.
 
