@@ -642,6 +642,8 @@
     }
   },
   "songs": {
+    "repertoire_summary": "Resumen del repertorio",
+    "catalog_search_placeholder": "Buscar por título, artista o fragmento…",
     "neverPlayed": "Nunca se tocó",
     "lastPlayed": "Última vez",
     "title": "Repertorio",

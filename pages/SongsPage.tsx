@@ -47,7 +47,7 @@ import { useMusicScaleFeature } from "../hooks/useMusicScaleEntitlements";
 import { LockedActionButton } from "../components/billing/LockedActionButton";
 import { Lock, AlertTriangle } from "lucide-react";
 import { UpgradePlanModal } from "../components/premium/EntitlementGates";
-import { RepertoireMetricsView } from "../components/songs/RepertoireMetricsView";
+import { RepertoireSummary, RepertoireViews } from "../components/songs/RepertoireViews";
 import { RepertoireAuditorModal } from "../components/songs/RepertoireAuditorModal";
 import RepertoireTransferModal from "../components/songs/RepertoireTransferModal";
 import { getSongFreshnessStatus } from "../utils/songHelpers";
@@ -772,20 +772,10 @@ const SongsPage: React.FC = () => {
 
   return (
     <div className="ms-songs-page space-y-6">
-      {canManageRepertoire && (!allowance?.completed || allowanceLoading || allowanceError) && (
-        <StarterPackAllowanceCard 
-          allowance={allowance} 
-          loading={allowanceLoading}
-          error={allowanceError}
-          onRetry={refreshAllowance}
-          onOpen={() => setIsStarterModalOpen(true)} 
-          variant="compact" 
-        />
-      )}
-      <RepertoireMetricsView songs={songs} mode="repertoire" />
+      <RepertoireViews />
 
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex-grow min-w-[250px] relative">
+        <div className="relative w-full min-w-0">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -793,7 +783,8 @@ const SongsPage: React.FC = () => {
           </div>
           <input
             type="search"
-            placeholder="Buscar por título ou artista..."
+            placeholder={t("songs.catalog_search_placeholder")}
+            aria-label={t("songs.catalog_search_placeholder")}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full bg-[#1A1A1C]/80 border border-white/10 rounded-2xl py-3 pl-11 pr-4 text-[15px] font-medium text-white placeholder-white/40 focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary/50 transition-all shadow-sm h-[48px]"
@@ -1476,6 +1467,19 @@ const SongsPage: React.FC = () => {
         onClose={() => setShowLimitModal(false)}
         featureKey={"songsLimit" as any} 
       />
+
+      {canManageRepertoire && (!allowance?.completed || allowanceLoading || allowanceError) && (
+        <StarterPackAllowanceCard
+          allowance={allowance}
+          loading={allowanceLoading}
+          error={allowanceError}
+          onRetry={refreshAllowance}
+          onOpen={() => setIsStarterModalOpen(true)}
+          variant="compact"
+        />
+      )}
+
+      <RepertoireSummary songs={songs} mode="repertoire" />
 
       <RepertoireTransferModal
         isOpen={isTransferOpen}
