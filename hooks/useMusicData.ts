@@ -119,7 +119,8 @@ export const useMusicData = () => {
         setLocations(data.locations || []);
         setEventNames(data.eventNames || []);
         setTags(data.tags || []);
-        setRoles(data.roles || []);
+        // Older snapshots included role options that were never persisted.
+        setRoles((data.roles as Role[] | undefined)?.filter(role => !role.id.startsWith('role_dummy_')) || []);
         setInstruments(data.instruments || []);
         if (Array.isArray(data.allUsers)) {
           hasUsableUsersCache = true;
@@ -559,15 +560,15 @@ export const useMusicData = () => {
           }
       });
 
-      const standardInjects: Role[] = [
-        { id: 'role_dummy_owner', organizationId: orgId, name: 'Dono', description: 'Acesso total.', permissions: { canManageUsers: true, canManageRoles: true, canManageRepertoire: true, canManageScales: true, canManageChords: true, canViewContent: true }, createdAt: new Date().toISOString() },
-        { id: 'role_dummy_admin', organizationId: orgId, name: 'Administrador', description: 'Acesso total à plataforma e membros.', permissions: { canManageUsers: true, canManageRoles: true, canManageRepertoire: true, canManageScales: true, canManageChords: true, canViewContent: true }, createdAt: new Date().toISOString() },
-        { id: 'role_dummy_leader', organizationId: orgId, name: 'Líder / Ministro', description: 'Pode gerenciar repertório e escalas.', permissions: { canManageUsers: false, canManageRoles: false, canManageRepertoire: true, canManageScales: true, canManageChords: true, canViewContent: true }, createdAt: new Date().toISOString() },
-        { id: 'role_dummy_musician', organizationId: orgId, name: 'Músico / Vocal', description: 'Acesso ao repertório e escalas.', permissions: { canManageUsers: false, canManageRoles: false, canManageRepertoire: false, canManageScales: false, canManageChords: true, canViewContent: true }, createdAt: new Date().toISOString() },
-        { id: 'role_dummy_visitor', organizationId: orgId, name: 'Visitante', description: 'Apenas visualização do acervo.', permissions: { canManageUsers: false, canManageRoles: false, canManageRepertoire: false, canManageScales: false, canManageChords: false, canViewContent: true }, createdAt: new Date().toISOString() },
+      const standardRoles: Omit<Role, 'id' | 'createdAt'>[] = [
+        { organizationId: orgId, name: 'Dono', description: 'Acesso total.', permissions: { canManageUsers: true, canManageRoles: true, canManageRepertoire: true, canManageScales: true, canManageChords: true, canViewContent: true } },
+        { organizationId: orgId, name: 'Administrador', description: 'Acesso total à plataforma e membros.', permissions: { canManageUsers: true, canManageRoles: true, canManageRepertoire: true, canManageScales: true, canManageChords: true, canViewContent: true } },
+        { organizationId: orgId, name: 'Líder / Ministro', description: 'Pode gerenciar repertório e escalas.', permissions: { canManageUsers: false, canManageRoles: false, canManageRepertoire: true, canManageScales: true, canManageChords: true, canViewContent: true } },
+        { organizationId: orgId, name: 'Músico / Vocal', description: 'Acesso ao repertório e escalas.', permissions: { canManageUsers: false, canManageRoles: false, canManageRepertoire: false, canManageScales: false, canManageChords: true, canViewContent: true } },
+        { organizationId: orgId, name: 'Visitante', description: 'Apenas visualização do acervo.', permissions: { canManageUsers: false, canManageRoles: false, canManageRepertoire: false, canManageScales: false, canManageChords: false, canViewContent: true } },
       ];
 
-      standardInjects.forEach(dr => {
+      const missingStandardRoles = standardRoles.filter(dr => {
           let found = false;
           uniqueRolesMap.forEach(r => {
              const rName = r.name.toLowerCase();
@@ -578,10 +579,7 @@ export const useMusicData = () => {
              else if ((rName.includes('músico') || rName.includes('vocal')) && dName.includes('músico')) found = true;
              else if (rName.includes('visitante') && dName.includes('visitante')) found = true;
           });
-          if (!found) {
-             uniqueRolesMap.set(dr.id, dr);
-             api.roles.create(dr).catch(()=>{});
-          }
+          return !found;
       });
 
       const allRolesArray = Array.from(uniqueRolesMap.values());
@@ -593,6 +591,29 @@ export const useMusicData = () => {
       setAllUsers(normalizedUsers);
       setUsersStatus('ready');
       setInstruments(instrumentsData);
+
+      // Keep the directory available while default roles are provisioned.
+      // The member projection accepts only IDs returned by the repository.
+      if (missingStandardRoles.length > 0) {
+        void Promise.all(missingStandardRoles.map(async role => {
+          try {
+            const id = await api.roles.create(role);
+            return id ? { ...role, id } : null;
+          } catch {
+            return null; // Members without role-management access can still use the directory.
+          }
+        })).then(createdRoles => {
+          if (generationRef.current !== currentGeneration) return;
+          const persistedRoles = createdRoles.filter(role => role !== null);
+          if (persistedRoles.length === 0) return;
+          const availableRoles = [...allRolesArray, ...persistedRoles];
+          setRoles(availableRoles);
+          setAllUsers(users => users.map(member => ({
+            ...member,
+            roleId: resolveMemberMusicRoleId(member, availableRoles),
+          })));
+        });
+      }
 
       // Rebuild arrays with full data
       const secondaryPopulatedSongs = songsData.map((song: any): PopulatedSong => ({
