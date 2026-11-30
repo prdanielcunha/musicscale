@@ -1,6 +1,7 @@
 import React from 'react';
 import { CalendarClock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { entitlementsService } from '../../services/entitlementsService';
 import type { MusicScaleEntitlements } from '../../services/entitlementsConstants';
 
 /** The server-issued effective deadline (including extensions) is the only
@@ -11,6 +12,31 @@ export function remainingTrialDays(endsAt: string | null | undefined, now = Date
   if (!Number.isFinite(end) || end <= now) return null;
   return Math.ceil((end - now) / 86_400_000);
 }
+
+export function trialJourneyStage(days: number): 'prepare' | 'team' | 'decide' {
+  return days > 5 ? 'prepare' : days > 2 ? 'team' : 'decide';
+}
+
+const guidance = {
+  pt: {
+    prepare: 'Comece pelo próximo culto: escolha as músicas e monte sua primeira escala.',
+    team: 'Convide a equipe, confirme as presenças e experimente as ferramentas musicais.',
+    decide: 'Quer continuar com o MusicScale? Conheça os planos antes de terminar a avaliação.',
+    action: 'Conhecer planos', noCharge: 'Sem cobrança automática.'
+  },
+  en: {
+    prepare: 'Start with your next service: choose songs and build your first roster.',
+    team: 'Invite your team, track confirmations and try the musical tools.',
+    decide: 'Want to keep using MusicScale? Explore plans before your trial ends.',
+    action: 'Explore plans', noCharge: 'No automatic charge.'
+  },
+  es: {
+    prepare: 'Empieza por tu próximo culto: elige canciones y crea tu primera escala.',
+    team: 'Invita al equipo, revisa las confirmaciones y prueba las herramientas musicales.',
+    decide: '¿Quieres seguir usando MusicScale? Conoce los planes antes de terminar la prueba.',
+    action: 'Conocer planes', noCharge: 'Sin cobro automático.'
+  }
+} as const;
 
 interface TrialProgressInlineProps {
   entitlement: MusicScaleEntitlements | null;
@@ -30,6 +56,8 @@ export function TrialProgressInline({ entitlement, isBillingManager }: TrialProg
   const language = i18n.resolvedLanguage || i18n.language || 'pt-BR';
   const locale = language.startsWith('pt') ? 'pt-BR'
     : language.startsWith('es') ? 'es-ES' : 'en-US';
+  const stage = trialJourneyStage(days);
+  const copy = guidance[locale === 'pt-BR' ? 'pt' : locale === 'es-ES' ? 'es' : 'en'];
   const endDate = new Intl.DateTimeFormat(locale, {day:'numeric',month:'short'})
     .format(new Date(entitlement.trialEndsAt!));
 
@@ -53,6 +81,19 @@ export function TrialProgressInline({ entitlement, isBillingManager }: TrialProg
       <time dateTime={entitlement.trialEndsAt!} className="text-[11px] font-medium text-[#a6a6b2]">
         {t('dashboardTrial.effectiveUntil', {date:endDate})}
       </time>
+      <div className="w-full border-t border-white/10 pt-3" data-testid="ms-trial-journey-stage">
+        <p className="text-xs leading-relaxed text-[#d5d5de]">{copy[stage]}</p>
+        {stage === 'decide' && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button type="button"
+              onClick={() => window.location.assign(entitlementsService.getMillionsNestBaseUrl() + '/dashboard/billing')}
+              className="min-h-11 rounded-xl bg-[#4f8cff]/15 px-4 py-2 text-xs font-semibold text-[#b4d0ff] hover:bg-[#4f8cff]/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4f8cff]">
+              {copy.action}
+            </button>
+            <span className="text-[11px] text-[#a6a6b2]">{copy.noCharge}</span>
+          </div>
+        )}
+      </div>
     </aside>
   );
 }

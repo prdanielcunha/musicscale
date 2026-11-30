@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remainingTrialDays } from '../../components/dashboard/TrialProgressInline';
+import { remainingTrialDays, trialJourneyStage } from '../../components/dashboard/TrialProgressInline';
 
 describe('MusicScale dashboard trial deadline presentation', () => {
   const day = 86_400_000;
@@ -16,5 +16,12 @@ describe('MusicScale dashboard trial deadline presentation', () => {
     expect(remainingTrialDays(new Date(now - day).toISOString(),now)).toBeNull();
     expect(remainingTrialDays('invalid',now)).toBeNull();
     expect(remainingTrialDays(null,now)).toBeNull();
+  });
+});
+
+describe('trial journey guidance', () => {
+  it('prioritizes setup, team usage and a voluntary plan decision', () => {
+    expect([7,6,5,4,3,2,1].map(trialJourneyStage)).toEqual(['prepare','prepare','team','team','team','decide','decide']);
+    expect(trialJourneyStage(14)).toBe('prepare');
   });
 });

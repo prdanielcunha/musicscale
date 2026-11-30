@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.7 — 2026-11-30
+Orientação contextual durante a avaliação: preparação, equipe e escolha voluntária de planos na reta final, em PT/EN/ES. Somente apresentação ao gestor autorizado; prazo canônico e ausência de cobrança automática preservados. Sem alterações de API, Stripe, dados, regras ou IAM. Publicar Hosting após QA integral do SHA exato.
+
 MusicScale 0.11.3-beta.6 — 2026-11-30
 Materiais musicais (#581): partituras em PDF, imagens JPG/PNG/WebP, TXT e texto colado; leitura dedicada com ampliação, edição de cópia textual, tablaturas por seção com preferência individual. Armazenamento privado e autorização por organização; limite de tamanho e formatos verificados. Preserva integralmente beta.5. Publicar Cloud Run antes de Hosting, após QA integral; verificar manifesto e smoke. Sem alteração de IAM, Rules, billing ou migrações.
 
