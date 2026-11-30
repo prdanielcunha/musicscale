@@ -40,9 +40,15 @@ describe('optional solo passages', () => {
     const { container } = render(<TechnicalPassage content={tab} color="#60a5fa" />);
     const details = container.querySelector('details')!;
     expect(details.open).toBe(false);
-    fireEvent.click(screen.getByText('technicalParts.view_solo'));
+    fireEvent.click(screen.getByText('technicalParts.view_tab'));
     expect(details.open).toBe(true);
-    fireEvent.click(screen.getByText('technicalParts.view_solo'));
+    fireEvent.click(screen.getByText('technicalParts.hide_tab'));
     expect(details.open).toBe(false);
+  });
+  it('opens tablature by preference and preserves leading columns', () => {
+    const content = `  ${tab}  `;
+    const { container } = render(<TechnicalPassage content={content} color="#60a5fa" showByDefault />);
+    expect(container.querySelector('details')?.open).toBe(true);
+    expect(container.querySelector('pre')?.textContent).toBe(content);
   });
 });

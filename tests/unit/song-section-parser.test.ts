@@ -140,6 +140,32 @@ describe("worship song section parser", () => {
     expect(items[1].index).not.toBe(items[2].index);
   });
 
+  it("places a stored tab at the explicit occurrence of a repeated section", () => {
+    const parsed = parseChordsAndLyrics(
+      "[Refrão]\nC\nPrimeira letra\n[Refrão]\nG\nSegunda letra\n[Final]\nC",
+      [{ section: "Refrão 2", content: "e|--3-5--|\nB|-------|" }],
+    );
+
+    const headings = buildSongSectionNavigatorItems(parsed);
+    const tab = parsed.findIndex(line => line.type === "technical");
+    expect(tab).toBeGreaterThan(headings[1].index);
+    expect(tab).toBeLessThan(headings[2].index);
+    expect(parsed[tab].unplaced).toBeUndefined();
+  });
+
+  it("keeps a tab with an ambiguous heading accessible without guessing the occurrence", () => {
+    const parsed = parseChordsAndLyrics(
+      "[Refrão]\nC\nPrimeira letra\n[Refrão]\nG\nSegunda letra",
+      [{ section: "Refrão", content: "e|--3-5--|\nB|-------|" }],
+    );
+
+    expect(parsed.at(-1)).toEqual({
+      type: "technical",
+      content: "e|--3-5--|\nB|-------|",
+      unplaced: true,
+    });
+  });
+
   it("uses the same section recognition in lyrics", () => {
     const parsed = parseLyricsAndSections(
       "[Introdução]\nOh oh\n[Primeira Parte]\nExiste um nome\n[Pré-Refrão]\nE esse nome\n[Final]\nAmém",
