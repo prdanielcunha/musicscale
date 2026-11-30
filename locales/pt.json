@@ -831,6 +831,11 @@
     "import_error": "A importação foi interrompida. As músicas já concluídas foram preservadas; nenhuma música existente foi sobrescrita."
   },
   "technicalParts": {
+    "tab_reference": "Tom de referência: {{key}}",
+    "tab_reference_unknown": "Tom de referência não informado.",
+    "tab_key_mismatch": "Tablatura em {{reference}}; cifra em {{current}}. Confira o arranjo antes de tocar.",
+    "tab_reference_input": "Tom de referência da tablatura (opcional)",
+    "tab_reference_unspecified": "Não informado",
     "hide_solo": "Ocultar solo / tablatura",
     "view_solo": "Ver solo / tablatura",
     "button": "Partes",

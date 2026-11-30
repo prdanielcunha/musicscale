@@ -65,3 +65,24 @@ it('keeps an unplaced solo available when the existing song has no chart', () =>
   const content = 'e|--0-2-3--|';
   expect(parseChordsAndLyrics('', [{section:'',content}])).toContainEqual({type:'technical',content,unplaced:true});
 });
+
+it('preserves distinct explicit reference keys and original fret positions', () => {
+  const content='E|--0--2--4--|';
+  const parsed=parseChordsAndLyrics('[Intro]\nG\n[Refrão]\nCantamos',[
+    {section:'Intro',content,referenceKey:'G'},
+    {section:'Intro',content,referenceKey:'A'}
+  ]);
+  expect(parsed.filter(line=>line.type==='technical').map(line=>[line.content,line.referenceKey])).toEqual([[content,'G'],[content,'A']]);
+});
+it('shows reference and mismatch while leaving the tab unchanged', () => {
+  const {container}=render(<TechnicalPassage content={tab} color="#60a5fa" showByDefault referenceKey="G" performanceKey="A" />);
+  expect(screen.getByText('technicalParts.tab_reference')).toBeInTheDocument();
+  expect(screen.getByText('technicalParts.tab_key_mismatch')).toBeInTheDocument();
+  expect(container.querySelector('pre')?.textContent).toBe(tab);
+});
+it('does not warn for enharmonic equivalents and identifies unknown origins', () => {
+  const {rerender}=render(<TechnicalPassage content={tab} color="#60a5fa" showByDefault referenceKey="Db" performanceKey="C#" />);
+  expect(screen.queryByText('technicalParts.tab_key_mismatch')).not.toBeInTheDocument();
+  rerender(<TechnicalPassage content={tab} color="#60a5fa" showByDefault performanceKey="A" />);
+  expect(screen.getByText('technicalParts.tab_reference_unknown')).toBeInTheDocument();
+});

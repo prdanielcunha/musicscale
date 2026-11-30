@@ -831,6 +831,11 @@
     "import_error": "The import was interrupted. Completed songs were preserved and no existing song was overwritten."
   },
   "technicalParts": {
+    "tab_reference": "Reference key: {{key}}",
+    "tab_reference_unknown": "Reference key not specified.",
+    "tab_key_mismatch": "Tab in {{reference}}; chart in {{current}}. Check the arrangement before playing.",
+    "tab_reference_input": "Tablature reference key (optional)",
+    "tab_reference_unspecified": "Not specified",
     "hide_solo": "Hide solo / tablature",
     "view_solo": "View solo / tablature",
     "button": "Parts",

@@ -1779,7 +1779,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                       if (line.type === "technical") {
                         return <TechnicalPassage key={`${song.id}:${index}:${showTabsByDefault}`}
                           content={line.content} color={activeChordsColor} showByDefault={showTabsByDefault}
-                          section={passageSectionLabels[index]} unplaced={line.unplaced} />;
+                          section={passageSectionLabels[index]} unplaced={line.unplaced} referenceKey={line.referenceKey} performanceKey={effectivePerformanceKey} />;
                       }
                       if (line.type === "section") {
                         return (

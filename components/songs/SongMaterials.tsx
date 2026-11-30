@@ -3,6 +3,7 @@ import { arrayUnion, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { useTranslation } from 'react-i18next';
 import { auth, db } from '../../services/firebase';
 import type { Song } from '../../types';
+import { isValidKey } from '../../utils/chordEngine';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import { buildSongSectionNavigatorItems, parseChordsAndLyrics } from './ChordsRenderer';
@@ -23,7 +24,7 @@ function fileMime(file: File): ScoreMime | undefined {
 
 interface MaterialsProps {
   song: Pick<Song, 'id' | 'organizationId' | 'chords'>; canEdit: boolean; close: () => void;
-  onTab: (tab: {section: string; content: string}) => void;
+  onTab: (tab: {section: string; content: string; referenceKey?: string}) => void;
 }
 const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) => {
   const {t} = useTranslation();
@@ -33,6 +34,7 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) 
   const [message, setMessage] = useState('');
   const [editing, setEditing] = useState(false);
   const [section, setSection] = useState('');
+  const [referenceKey,setReferenceKey] = useState('');
   const [content, setContent] = useState('');
   const [reader, setReader] = useState<{name: string; bytes: Blob; mime: ScoreMime}>();
   const [textOpen,setTextOpen] = useState(false);
@@ -89,9 +91,9 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) 
     }
   }
   async function addTab() {
-    const tab = {section, content: content.replace(/\r\n?/g,'\n')};
+    const tab = {section, content: content.replace(/\r\n?/g,'\n'), ...(referenceKey && isValidKey(referenceKey) ? {referenceKey} : {})};
     await updateDoc(doc(db,'songs',song.id), {tabs: arrayUnion(tab)});
-    onTab(tab); setEditing(false); setContent(''); setMessage('saved');
+    onTab(tab); setEditing(false); setContent(''); setReferenceKey(''); setMessage('saved');
   }
 
   return <>
@@ -123,6 +125,10 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) 
             <label className="block">{t('materials.position')}<select className="input-base" value={section} onChange={e => setSection(e.target.value)}>
               <option value="">{t('materials.whole')}</option>
               {sections.map(s => <option key={s.index} value={s.displayLabel}>{s.displayLabel}</option>)}
+            </select></label>
+            <label className="block">{t('technicalParts.tab_reference_input')}<select className="input-base" value={referenceKey} onChange={e=>setReferenceKey(e.target.value)}>
+              <option value="">{t('technicalParts.tab_reference_unspecified')}</option>
+              {['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B'].flatMap(key=>[key,key+'m']).map(key=><option key={key} value={key}>{key}</option>)}
             </select></label>
             <label className="block">{t('materials.paste')}<textarea wrap="off" maxLength={48000} rows={7} className="input-base font-mono" value={content} onChange={e => setContent(e.target.value)}/></label>
             <Button disabled={busy || !content.trim()} onClick={() => run(addTab)}>{t('materials.saveTab')}</Button>

@@ -831,6 +831,11 @@
     "import_error": "La importación se interrumpió. Las canciones completadas se conservaron y ninguna canción existente fue sobrescrita."
   },
   "technicalParts": {
+    "tab_reference": "Tono de referencia: {{key}}",
+    "tab_reference_unknown": "Tono de referencia no indicado.",
+    "tab_key_mismatch": "Tablatura en {{reference}}; acordes en {{current}}. Comprueba el arreglo antes de tocar.",
+    "tab_reference_input": "Tono de referencia de la tablatura (opcional)",
+    "tab_reference_unspecified": "No indicado",
     "hide_solo": "Ocultar solo / tablatura",
     "view_solo": "Ver solo / tablatura",
     "button": "Partes",
