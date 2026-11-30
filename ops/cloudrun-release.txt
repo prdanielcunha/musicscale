@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.3 — 2026-11-30
+Leitura compatível de IDs de funções existentes. Manter a rotina histórica de recuperação de perfis desativada no startup.
+
 MusicScale 0.11.3-beta.1 — 2026-11-29
 Histórico e cópia de escalas como rascunho no Connect, com acesso de liderança e confirmação. Publicar a API antes da atualização do Connect.
 

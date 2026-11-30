@@ -279,12 +279,16 @@ const UserDetailsModal: React.FC<UserDetailsModalProps> = ({
   if (!user) return null;
 
   const handleSave = async () => {
-    await onSave(user.uid, {
-      displayName: editName.trim(),
-      specialtyIds: editSpecialtyIds,
-      ...(editRoleId && editRoleId !== (user.roleId || '') ? { roleId: editRoleId } : {}),
-    });
-    onClose();
+    try {
+      await onSave(user.uid, {
+        displayName: editName.trim(),
+        specialtyIds: editSpecialtyIds,
+        ...(editRoleId && editRoleId !== (user.roleId || '') ? { roleId: editRoleId } : {}),
+      });
+      onClose();
+    } catch {
+      // The save handler reports the failure. Keep the edits available for retry.
+    }
   };
 
   const handleToggleSpecialty = (id: string) => {
@@ -434,11 +438,12 @@ const UserDetailsModal: React.FC<UserDetailsModalProps> = ({
                 {t("users.system_role", "Função no Sistema")}
               </label>
             <select
-              value={editRoleId}
+              value={allowedSortedRoles.some(role => role.id === editRoleId) ? editRoleId : ""}
               onChange={(e) => setEditRoleId(e.target.value)}
               disabled={!isRoleEditable}
               className="input-base px-3 py-2 text-[14px] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
             >
+              <option value="" disabled>{currentRole?.name || t("roles.no_role", "Sem função")}</option>
               {allowedSortedRoles.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}
@@ -1645,7 +1650,7 @@ const UsersPage: React.FC = () => {
     } else {
       setLoading(false);
     }
-  }, [musicDataLoading, roles.length, userProfile?.organizationId]);
+  }, [musicDataLoading, roles, userProfile?.organizationId]);
 
   const userCounts = useMemo(() => {
     const counts: Record<string, number> = {};
