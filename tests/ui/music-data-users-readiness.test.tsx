@@ -116,6 +116,32 @@ describe('useMusicData users readiness', () => {
     await waitFor(() => expect(result.current.usersStatus).toBe('ready'));
   });
 
+  it('offers Músico / Vocal only after provisioning returns a persisted role ID', async () => {
+    const musician = deferred<string>();
+    const api = createApi({
+      roles: {
+        list: vi.fn().mockResolvedValue([]),
+        create: vi.fn((role) => role.name === 'Músico / Vocal' ? musician.promise : Promise.reject(new Error('unavailable'))),
+      },
+      users: { list: vi.fn().mockResolvedValue([{ ...userA, roleId: 'role_dummy_musician' }]) },
+    });
+    mocks.useApi.mockReturnValue(api);
+
+    const { result } = renderHook(() => useMusicData());
+    await waitFor(() => expect(api.roles.create).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Músico / Vocal', organizationId: 'org-a',
+    })));
+    expect(result.current.usersStatus).toBe('ready');
+    expect(result.current.roles).toEqual([]);
+
+    await act(async () => {
+      musician.resolve('persisted-role-123');
+      await musician.promise;
+    });
+    expect(result.current.roles.map(role => role.id)).toEqual(['persisted-role-123']);
+    expect(result.current.allUsers[0].roleId).toBe('persisted-role-123');
+  });
+
   it('applies users success even when an unrelated secondary resource fails', async () => {
     const users = deferred<any[]>();
     const roles = deferred<any[]>();
