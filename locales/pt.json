@@ -831,6 +831,8 @@
     "import_error": "A importação foi interrompida. As músicas já concluídas foram preservadas; nenhuma música existente foi sobrescrita."
   },
   "technicalParts": {
+    "tab_setup_summary": "Afinação: {{tuning}} · Capotraste: {{capo}} · Casas: {{frets}}",
+    "tab_tuning_auto": "Automática",
     "tab_setup": "Configuração do instrumento (opcional)",
     "tab_tuning": "Afinação, da corda aguda à grave",
     "tab_tuning_help": "Informe a nota e a oitava de cada corda (ex.: E4 B3 G3 D3 A2 E2). Deixe vazio para reconhecer afinações conhecidas.",
@@ -838,7 +840,7 @@
     "tab_capo": "Casa do capotraste (0 = sem)",
     "tab_frets": "Total de casas do instrumento",
     "tab_transposed": "Tablatura transposta ({{shift}} semitons)",
-    "tab_relocated": "Algumas notas foram realocadas para outras cordas, considerando a afinação padrão indicada.",
+    "tab_relocated": "Algumas notas foram realocadas para outras cordas conforme a afinação identificada ou informada.",
     "tab_relative": "Transposição relativa ao material original; tom de referência não confirmado.",
     "tab_unplayable": "Não foi encontrada uma digitação válida nessa extensão. Exibindo a original.",
     "tab_unsupported": "Não foi possível transpor esta notação com segurança. Exibindo a original.",

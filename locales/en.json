@@ -831,6 +831,8 @@
     "import_error": "The import was interrupted. Completed songs were preserved and no existing song was overwritten."
   },
   "technicalParts": {
+    "tab_setup_summary": "Tuning: {{tuning}} · Capo: {{capo}} · Frets: {{frets}}",
+    "tab_tuning_auto": "Automatic",
     "tab_setup": "Instrument setup (optional)",
     "tab_tuning": "Tuning, highest string to lowest",
     "tab_tuning_help": "Enter each string's note and octave (e.g. E4 B3 G3 D3 A2 E2). Leave blank to recognize known tunings.",
@@ -838,7 +840,7 @@
     "tab_capo": "Capo fret (0 = none)",
     "tab_frets": "Total instrument frets",
     "tab_transposed": "Transposed tablature ({{shift}} semitones)",
-    "tab_relocated": "Some notes were moved to other strings using the indicated standard tuning.",
+    "tab_relocated": "Some notes were moved to other strings using the recognized or specified tuning.",
     "tab_relative": "Relative transposition of the original material; reference key unconfirmed.",
     "tab_unplayable": "No valid fingering found in this range. Showing original.",
     "tab_unsupported": "This notation cannot be transposed safely. Showing original.",

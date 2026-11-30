@@ -5,6 +5,15 @@ export type TabTransposeResult =
   | {status:'unchanged'|'transposed'; content:string; relocated:boolean}
   | {status:'unsupported'|'unplayable'; content:string; relocated:false};
 type Row={prefix:string; label:string; body:string};
+type TabDescriptor={section:string;content:string;referenceKey?:string;setup?:TablatureSetup};
+export function tabSetupKey(setup?:TablatureSetup):string {
+  return JSON.stringify([setup?.tuning??null,setup?.capo??0,setup?.maxFret??MAX_FRET]);
+}
+export function mergeTabDescriptors<T extends TabDescriptor>(previous:readonly T[], next:T):T[] {
+  const same=(tab:T)=>tab.section===next.section && tab.content===next.content &&
+    tab.referenceKey===next.referenceKey && tabSetupKey(tab.setup)===tabSetupKey(next.setup);
+  return [...previous.filter(tab=>!same(tab)),next];
+}
 type Note={row:number; col:number; len:number; fret:number};
 const MAX_FRET=24;
 const rowPattern=/^(\s*([A-Ga-g](?:#|b)?(?:[0-8])?|[1-8])\s*\|)(.*)$/;
@@ -52,7 +61,7 @@ function standardTuning(rows:Row[]):number[]|undefined {
   return tunings[key];
 }
 type Placed=Note & {targetRow:number; targetFret:number};
-function transformBlock(rows:Row[],shift:number,setup:TablatureSetup): {rows:string[];relocated:boolean}| 'unsupported'|'unplayable' {
+function transformBlock(rows:Row[],shift:number,setup:TablatureSetup,budget:{remaining:number}): {rows:string[];relocated:boolean}| 'unsupported'|'unplayable' {
   const capo=setup.capo??0;
   const fretLimit=(setup.maxFret??MAX_FRET)-capo;
   if(!Number.isInteger(capo)||capo<0||capo>12||!Number.isInteger(fretLimit)||fretLimit<0||fretLimit>36)return 'unsupported';
@@ -95,7 +104,6 @@ function transformBlock(rows:Row[],shift:number,setup:TablatureSetup): {rows:str
   const width=Math.max(...rows.map(r=>r.body.length));
   const growth=Array<number>(width).fill(0);
   let previousEnd=0;
-  let searchBudget=50000;
   for(const [col,event] of [...byColumn].sort((a,b)=>a[0]-b[0])){
     const span=Math.max(...event.map(n=>n.len));
     // Multi-digit notes that overlap different event columns are ambiguous.
@@ -120,7 +128,7 @@ function transformBlock(rows:Row[],shift:number,setup:TablatureSetup): {rows:str
       if(candidates.some(c=>!c.length))return 'unplayable';
       let bestCost=Infinity;
       const search=(index:number,chosen:Placed[],used:Set<number>)=>{
-        if(--searchBudget<0)return;
+        if(--budget.remaining<0)return;
         if(index===candidates.length){
           const frets=chosen.map(n=>n.targetFret).filter(n=>n>0);
           const stretch=frets.length?Math.max(...frets)-Math.min(...frets):0;
@@ -136,7 +144,7 @@ function transformBlock(rows:Row[],shift:number,setup:TablatureSetup): {rows:str
         }
       };
       search(0,[],new Set());
-      if(searchBudget<0)return 'unsupported';
+      if(budget.remaining<0)return 'unsupported';
     }
     if(!best)return 'unplayable';
     for(const n of best)placed.push(n);
@@ -172,6 +180,7 @@ export function transposeAsciiTab(content:string,semitones:number,setup:Tablatur
   if(!Number.isInteger(semitones)||Math.abs(semitones)>48||content.length>64000)
     return {status:'unsupported',content,relocated:false};
   const lines=content.split('\n');let relocated=false;let found=false;
+  const budget={remaining:50000};
   for(let i=0;i<lines.length;){
     const row=rowOf(lines[i]);
     if(!row){i++;continue;}
@@ -181,7 +190,7 @@ export function transposeAsciiTab(content:string,semitones:number,setup:Tablatur
       rows.push(next);i++;
     }
     if(rows.length>8)return {status:'unsupported',content,relocated:false};
-    const result=transformBlock(rows,semitones,setup);
+    const result=transformBlock(rows,semitones,setup,budget);
     if(typeof result==='string')return {status:result,content,relocated:false};
     found=true;relocated ||= result.relocated;
     lines.splice(start,rows.length,...result.rows);

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
-import { transposeAsciiTab, hasAsciiTabRows } from '../../utils/tablatureTranspose';
+import { transposeAsciiTab, hasAsciiTabRows, tabSetupKey } from '../../utils/tablatureTranspose';
 import type { TablatureSetup } from '../../types';
 import { isChordOnlyCandidate, normalizeChordDocumentStructure } from '../../utils/chordDocumentNormalizer';
 import { classifyLine, LineType, isChordToken, transposeChordWithPreference, isValidKey, areKeysEnharmonicallyEquivalent, getSignedSemitones } from '../../utils/chordEngine';
@@ -319,7 +319,7 @@ export const parseChordsAndLyrics = (
     const section = foldSectionLabel(label);
     const referenceKey = tab.referenceKey && isValidKey(tab.referenceKey) ? tab.referenceKey : undefined;
     const setup = tab.setup;
-    const groupId = JSON.stringify([section, referenceKey ?? null, setup?.tuning ?? null, setup?.capo ?? null, setup?.maxFret ?? null]);
+    const groupId = JSON.stringify([section, referenceKey ?? null, tabSetupKey(setup)]);
     const group = groupedTabs.get(groupId) || {section, referenceKey, setup, contents: []};
     group.contents.push(tab.content);
     groupedTabs.set(groupId, group);
@@ -340,7 +340,7 @@ export const parseChordsAndLyrics = (
       while (insertAt < parsed.length && parsed[insertAt].type !== 'section') insertAt++;
     }
     const scope = sectionIndex < 0 ? parsed : parsed.slice(sectionIndex + 1, insertAt);
-    if (!scope.some(line => line.type === 'technical' && line.content === content && line.referenceKey === referenceKey && JSON.stringify(line.setup) === JSON.stringify(setup))) {
+    if (!scope.some(line => line.type === 'technical' && line.content === content && line.referenceKey === referenceKey && tabSetupKey(line.setup) === tabSetupKey(setup))) {
       parsed.splice(insertAt, 0, { type: 'technical', content, ...(referenceKey ? {referenceKey} : {}), ...(setup ? {setup} : {}), ...(sectionIndex < 0 ? { unplaced: true } : {}) });
     }
   });
@@ -349,7 +349,7 @@ export const parseChordsAndLyrics = (
     if (parsed[i].type !== 'technical') continue;
     let next = i + 1;
     while (next < parsed.length && !parsed[next].content.trim()) next++;
-    if (parsed[next]?.type === 'technical' && parsed[next].unplaced === parsed[i].unplaced && parsed[next].referenceKey === parsed[i].referenceKey && JSON.stringify(parsed[next].setup) === JSON.stringify(parsed[i].setup)) {
+    if (parsed[next]?.type === 'technical' && parsed[next].unplaced === parsed[i].unplaced && parsed[next].referenceKey === parsed[i].referenceKey && tabSetupKey(parsed[next].setup) === tabSetupKey(parsed[i].setup)) {
       parsed[i].content += '\n\n' + parsed[next].content;
       parsed.splice(i + 1, next - i);
     }
@@ -401,6 +401,7 @@ export const TechnicalPassage: React.FC<{
           {converted && !original && !hasReference && <p>{t('technicalParts.tab_relative')}</p>}
           {unavailable && <p role="alert" className="font-medium">{t(result.status==='unplayable'?'technicalParts.tab_unplayable':'technicalParts.tab_unsupported')}</p>}
           {converted && <button type="button" className="min-h-11 underline" onClick={()=>setOriginal(value=>!value)}>{t(original?'technicalParts.tab_show_transposed':'technicalParts.tab_show_original')}</button>}
+          {setup && <p>{t('technicalParts.tab_setup_summary',{tuning:setup.tuning?.join(' ') || t('technicalParts.tab_tuning_auto'),capo:setup.capo??0,frets:setup.maxFret??24})}</p>}
           <p>{referenceKey && isValidKey(referenceKey)
             ? t('technicalParts.tab_reference', {key:referenceKey})
             : t('technicalParts.tab_reference_unknown')}</p>

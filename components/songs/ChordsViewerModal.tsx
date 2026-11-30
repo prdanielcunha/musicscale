@@ -1,4 +1,5 @@
 import SongMaterials from './SongMaterials';
+import { mergeTabDescriptors } from '../../utils/tablatureTranspose';
 import React, {
   useState,
   useEffect,
@@ -1910,7 +1911,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       </AnimatePresence>
 
       {materialsOpen && <SongMaterials key={song.id} song={song} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
-        onTab={tab => onSongUpdate?.({...song, tabs: [...(song.tabs || []).filter(x => x.section !== tab.section || x.content !== tab.content), tab]})} />}
+        onTab={tab => onSongUpdate?.({...song, tabs: mergeTabDescriptors(song.tabs || [], tab)})} />}
       <Modal isOpen={isKeySaveOpen} onClose={() => { if (!isSavingKey) setKeySaveOpen(false); }} title={t('premiumV2.performance.saveKeyTitle', { key: effectivePerformanceKey })} maxWidth="max-w-md" zIndexClass="z-[180]">
         <div className="space-y-3">
           {scaleContext?.scaleId && canSaveScaleKey && (

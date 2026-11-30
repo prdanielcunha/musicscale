@@ -88,3 +88,21 @@ it('does not warn for enharmonic equivalents and identifies unknown origins', ()
   rerender(<TechnicalPassage content={tab} color="#60a5fa" showByDefault performanceKey="A" />);
   expect(screen.getByText('technicalParts.tab_reference_unknown')).toBeInTheDocument();
 });
+
+it('keeps separate configurations in the same section and preserves the setup',()=>{
+  const content='e|--3--|';
+  const result=parseChordsAndLyrics('[Intro]\nG\n[Refrão]\nCantamos',[
+    {section:'Intro',content,referenceKey:'G',setup:{capo:0,maxFret:22}},
+    {section:'Intro',content,referenceKey:'G',setup:{capo:2,maxFret:22}}
+  ]).filter(line=>line.type==='technical');
+  expect(result.map(line=>line.setup?.capo)).toEqual([0,2]);
+});
+it('uses signed control changes for legacy tabs and returns to original without drift',()=>{
+  const content='e|--3--4--|';
+  const {container,rerender}=render(<TechnicalPassage content={content} color="#60a5fa" showByDefault transpose={1}/>);
+  expect(container.querySelector('pre')?.textContent).toBe('e|--4--5--|');
+  rerender(<TechnicalPassage content={content} color="#60a5fa" showByDefault transpose={-1}/>);
+  expect(container.querySelector('pre')?.textContent).toBe('e|--2--3--|');
+  rerender(<TechnicalPassage content={content} color="#60a5fa" showByDefault transpose={0}/>);
+  expect(container.querySelector('pre')?.textContent).toBe(content);
+});

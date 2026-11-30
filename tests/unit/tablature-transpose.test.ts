@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {transposeAsciiTab} from '../../utils/tablatureTranspose';
+import {transposeAsciiTab,mergeTabDescriptors,parseTabTuning} from '../../utils/tablatureTranspose';
 const guitar=(top:string,second:string,low='-----')=>['e|'+top+'|','B|'+second+'|','G|-----|','D|-----|','A|-----|','E|'+low+'|'].join('\n');
 describe('ASCII tablature transposition',()=>{
   it('shifts frets in both directions and preserves saved input',()=>{
@@ -66,4 +66,21 @@ it('does not relocate using a contradictory custom tuning',()=>{
 it('supports standard seven string guitar',()=>{
   const input=guitar('--0--','-----')+'\nB|-----|';
   expect(transposeAsciiTab(input,-1).content).toBe(guitar('-----','--4--')+'\nB|-----|');
+});
+
+it('preserves tabs with different reference keys and setups',()=>{
+  const original={section:'Intro',content:'e|--3--|',referenceKey:'G',setup:{capo:0,maxFret:22}};
+  const shifted={...original,referenceKey:'A',setup:{capo:2,maxFret:22}};
+  expect(mergeTabDescriptors([original],shifted)).toEqual([original,shifted]);
+  expect(mergeTabDescriptors([original],original)).toEqual([original]);
+});
+it('validates explicit tuning notes with octaves',()=>{
+  expect(parseTabTuning('e4 B3 G3 D3 A2 D2')).toEqual(['E4','B3','G3','D3','A2','D2']);
+  expect(parseTabTuning('E B G D A E')).toBeUndefined();
+});
+it('supports an eight string instrument and refuses ambiguous natural harmonics',()=>{
+  const input=guitar('--0--','-----')+'\nB|-----|\nF#|-----|';
+  expect(transposeAsciiTab(input,-1).content).toBe(guitar('-----','--4--')+'\nB|-----|\nF#|-----|');
+  const harmonic='e|--<12>--|';
+  expect(transposeAsciiTab(harmonic,1)).toEqual({status:'unsupported',content:harmonic,relocated:false});
 });

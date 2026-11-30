@@ -1,4 +1,5 @@
 import SongMaterials from './SongMaterials';
+import { mergeTabDescriptors } from '../../utils/tablatureTranspose';
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
 import { logger } from "../../lib/logger";
 
@@ -870,7 +871,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
       {createPortal(renderContent(), document.body)}
       {song && materialsOpen && <SongMaterials key={song.id} song={song}
         canEdit={canManageSongs || hasCapability('musicscale.chords.edit')} close={() => setMaterialsOpen(false)}
-        onTab={tab => setSong(prev => prev?.id === song.id ? {...prev, tabs: [...(prev.tabs || []).filter(x => x.section !== tab.section || x.content !== tab.content), tab]} : prev)} />}
+        onTab={tab => setSong(prev => prev?.id === song.id ? {...prev, tabs: mergeTabDescriptors(prev.tabs || [], tab)} : prev)} />}
 
 
       <ChordsViewerModal
