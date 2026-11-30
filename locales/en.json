@@ -8,7 +8,7 @@
     "page": "Page {{page}}",
     "invalidPdf": "Choose a readable PDF up to 10 MB.",
     "empty": "This song has no scores yet.",
-    "upload": "Upload PDF score",
+    "upload": "Upload score or image",
     "addTab": "Add tablature",
     "position": "Tab position",
     "whole": "Whole song",
@@ -16,7 +16,15 @@
     "saveTab": "Save tablature",
     "working": "Loading…",
     "error": "Could not finish. Check your connection and try again.",
-    "saved": "Material saved."
+    "saved": "Material saved.",
+    "formats": "PDF, JPG, PNG, WebP (up to 10 MB) or TXT (up to 256 KB).",
+    "invalidFile": "Choose a supported file within the size limit.",
+    "pasteScore": "Paste a text score",
+    "scoreName": "Material name",
+    "scoreText": "Musical text",
+    "saveScore": "Save material",
+    "editCopy": "Edit a copy",
+    "copy": "copy"
   },
   "rehearsalClip": {
     "play": "Watch or listen",

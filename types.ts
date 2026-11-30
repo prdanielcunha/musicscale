@@ -246,8 +246,8 @@ export interface SongSubmission {
 }
 
 export interface Song {
-  scores?: { id: string; name: string }[];
-  pendingScores?: { id: string; name: string }[];
+  scores?: { id: string; name: string; mime?: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp' | 'text/plain' }[];
+  pendingScores?: { id: string; name: string; mime?: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp' | 'text/plain' }[];
   onboardingStarterPack?: boolean;
   onboardingStarterVersion?: string;
   usageConsumed?: boolean;
