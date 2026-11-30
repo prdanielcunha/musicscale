@@ -372,7 +372,7 @@ export const TechnicalPassage: React.FC<{
   const semitones = hasReference && referenceKey
     ? baseKey && isValidKey(baseKey) && transpose !== undefined
       ? getSignedSemitones(referenceKey,baseKey).signedSemitones + transpose
-      : performanceKey && isValidKey(performanceKey) ? getSignedSemitones(referenceKey,performanceKey).signedSemitones : 0
+      : performanceKey && isValidKey(performanceKey) ? getSignedSemitones(referenceKey,performanceKey).signedSemitones : transpose ?? 0
     : transpose ?? 0;
   const result = React.useMemo(()=>isTab ? transposeAsciiTab(content,semitones) : null,[isTab,content,semitones]);
   const [original,setOriginal]=React.useState(false);
@@ -391,10 +391,10 @@ export const TechnicalPassage: React.FC<{
       </summary>
       {isTab && (
         <div className="whitespace-normal py-2 text-xs opacity-80 space-y-1">
-          {converted ? <p className="font-medium">{t('technicalParts.tab_transposed',{shift:semitones>0?'+'+semitones:String(semitones)})}</p>
+          {converted && !original ? <p className="font-medium">{t('technicalParts.tab_transposed',{shift:semitones>0?'+'+semitones:String(semitones)})}</p>
             : <p>{t('technicalParts.key_notice')}</p>}
-          {converted && result.relocated && <p>{t('technicalParts.tab_relocated')}</p>}
-          {converted && !hasReference && <p>{t('technicalParts.tab_relative')}</p>}
+          {converted && !original && result.relocated && <p>{t('technicalParts.tab_relocated')}</p>}
+          {converted && !original && !hasReference && <p>{t('technicalParts.tab_relative')}</p>}
           {unavailable && <p role="alert" className="font-medium">{t(result.status==='unplayable'?'technicalParts.tab_unplayable':'technicalParts.tab_unsupported')}</p>}
           {converted && <button type="button" className="min-h-11 underline" onClick={()=>setOriginal(value=>!value)}>{t(original?'technicalParts.tab_show_transposed':'technicalParts.tab_show_original')}</button>}
           <p>{referenceKey && isValidKey(referenceKey)

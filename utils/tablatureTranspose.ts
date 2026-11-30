@@ -52,10 +52,17 @@ function transformBlock(rows:Row[],shift:number): {rows:string[];relocated:boole
     if(col<previousEnd) return 'unsupported';
     previousEnd=col+span;
     let best:Placed[]|undefined;
-    if(event.every(n=>n.fret+shift>=0&&n.fret+shift<=MAX_FRET)){
+    const shiftedFrets=event.map(n=>n.fret+shift);
+    const stopped=shiftedFrets.filter(n=>n>0);
+    const originalStopped=event.map(n=>n.fret).filter(n=>n>0);
+    const spanOf=(frets:number[])=>frets.length?Math.max(...frets)-Math.min(...frets):0;
+    // Open strings can become stopped strings after a shift; do not assume
+    // the resulting chord remains reachable just because its frets are valid.
+    const allowedStretch=Math.max(5,spanOf(originalStopped));
+    if(shiftedFrets.every(fret=>fret>=0&&fret<=MAX_FRET)&&spanOf(stopped)<=allowedStretch){
       best=event.map(n=>({...n,targetRow:n.row,targetFret:n.fret+shift}));
     }else{
-      if(!tuning) return 'unsupported';
+      if(!tuning||rows.some(r=>/[hHpP/\\~vVxX]/.test(r.body))) return 'unsupported';
       const candidates=event.map(n=>tuning.map((open,row)=>({...n,targetRow:row,targetFret:tuning[n.row]+n.fret+shift-open})).filter(n=>
         n.targetFret>=0&&n.targetFret<=MAX_FRET &&
         // Do not overwrite a barline or another annotation on the target string.
@@ -67,7 +74,7 @@ function transformBlock(rows:Row[],shift:number): {rows:string[];relocated:boole
           const frets=chosen.map(n=>n.targetFret).filter(n=>n>0);
           const stretch=frets.length?Math.max(...frets)-Math.min(...frets):0;
           // A large simultaneous stretch is not a reliable playable voicing.
-          if(stretch>5)return;
+          if(stretch>allowedStretch)return;
           const cost=chosen.reduce((sum,n)=>sum+Math.abs(n.targetRow-n.row)*10+Math.abs(n.targetFret-(n.fret+shift)),0)+stretch*3;
           if(cost<bestCost){bestCost=cost;best=[...chosen];}
           return;

@@ -42,3 +42,8 @@ describe('ASCII tablature transposition',()=>{
     expect(transposeAsciiTab(input,-1).content).toBe('G|-----|\nD|--4--|\nA|-----|\nE|-----|');
   });
 });
+
+it('does not treat a newly stretched open-string chord as automatically playable',()=>{
+  const input='e|--0---|\nB|--12--|';
+  expect(transposeAsciiTab(input,1)).toEqual({status:'unsupported',content:input,relocated:false});
+});
