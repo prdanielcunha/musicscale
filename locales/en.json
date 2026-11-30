@@ -615,6 +615,8 @@
     }
   },
   "songs": {
+    "repertoire_summary": "Repertoire summary",
+    "catalog_search_placeholder": "Search by title, artist, or lyrics…",
     "neverPlayed": "Never played",
     "lastPlayed": "Last played",
     "title": "Repertoire",

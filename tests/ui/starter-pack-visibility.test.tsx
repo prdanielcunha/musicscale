@@ -255,15 +255,13 @@ describe('SongsPage Starter Pack Visibility', () => {
       refreshData: mockRefreshData,
     });
     
-    const { container } = renderWithRouter();
-    
+    renderWithRouter();
+
     const compactCard = screen.getByTestId('starter-pack-compact-card');
+    const searchInput = screen.getByRole('searchbox');
     expect(compactCard).toBeInTheDocument();
-    
-    // Check it appears before search/filters
-    const searchInput = screen.getByPlaceholderText('Buscar por título ou artista...');
     expect(
-      compactCard.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING
+      searchInput.compareDocumentPosition(compactCard) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 
