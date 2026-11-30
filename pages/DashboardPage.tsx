@@ -650,13 +650,8 @@ export const DashboardPage: React.FC = () => {
         ? 'ms-premium-dashboard relative isolate mx-auto min-h-[100dvh] max-w-6xl px-4 pb-24 pt-5 sm:px-6 sm:pt-8 sm:pb-12 lg:px-8 lg:pb-10 space-y-6 sm:space-y-8 animate-fade-in touch-manipulation'
         : 'relative isolate max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-24 sm:pt-8 sm:pb-12 lg:pb-8 space-y-6 sm:space-y-8 animate-fade-in touch-manipulation'}>
       <header className={premiumDashboard ? 'ms-premium-dashboard__header' : undefined}>
-        {premiumDashboard && (
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.25em] text-[#3ed5dd]">
-            {t('dashboard.premium.eyebrow', 'MÚSICA · PESSOAS · PROPÓSITO')}
-          </p>
-        )}
         <h1 className={premiumDashboard
-          ? 'text-[clamp(27px,7vw,38px)] font-bold leading-[1.1] tracking-[-0.05em] text-[#f7f7fa]'
+          ? 'text-[clamp(22px,5vw,30px)] font-bold leading-[1.1] tracking-[-0.05em] text-[#f7f7fa]'
           : 'text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight'}>
           {contextualTitle}
         </h1>

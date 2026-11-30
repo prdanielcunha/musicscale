@@ -615,6 +615,8 @@
     }
   },
   "songs": {
+    "repertoire_summary": "Repertoire summary",
+    "catalog_search_placeholder": "Search by title, artist, or lyrics…",
     "title": "Repertoire",
     "subtitle": "Manage all songs, keys, and chord sheets in one single place.",
     "search_placeholder": "Search by title, artist, or tag...",

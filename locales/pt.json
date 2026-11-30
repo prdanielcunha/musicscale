@@ -615,6 +615,8 @@
     }
   },
   "songs": {
+    "repertoire_summary": "Resumo do repertório",
+    "catalog_search_placeholder": "Buscar por título, artista ou trecho…",
     "title": "Repertório",
     "subtitle": "Gerencie todas as músicas, tons e cifras da sua equipe em um único lugar.",
     "search_placeholder": "Pesquisar por título, artista ou tag...",
