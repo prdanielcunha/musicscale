@@ -1,3 +1,4 @@
+import SongMaterials from './SongMaterials';
 import React, {
   useState,
   useEffect,
@@ -270,6 +271,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     ...defaultSettings,
     ...(userProfile?.chordViewerSettings || {}),
   }));
+  const [materialsOpen, setMaterialsOpen] = useState(false);
   const [showTabsByDefault, setShowTabsByDefault] = useState(false);
   const tablaturePreferenceKey = user?.uid ? `musicScale.tablatureExpanded.${user.uid}` : null;
   useEffect(() => {
@@ -594,6 +596,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (materialsOpen) return;
       if (
         isEditing ||
         isKeySaveOpen ||
@@ -659,7 +662,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isEditing, isKeySaveOpen, scaleContext, onNavigate]);
+  }, [isOpen, isEditing, isKeySaveOpen, scaleContext, onNavigate, materialsOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1527,6 +1530,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   className="size-4 accent-violet-500" />
                 {t('technicalParts.expand_tabs_by_default')}
               </label>
+              <Button onClick={() => { setIsAutoScrolling(false); setMaterialsOpen(true); }}>{t('materials.title')}</Button>
 
               <div className="pt-2 flex flex-col gap-2 border-t border-white/5">
                 {canRepairChordKey && (
@@ -1905,6 +1909,8 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         )}
       </AnimatePresence>
 
+      {materialsOpen && <SongMaterials key={song.id} song={song} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
+        onTab={tab => onSongUpdate?.({...song, tabs: [...(song.tabs || []).filter(x => x.section !== tab.section || x.content !== tab.content), tab]})} />}
       <Modal isOpen={isKeySaveOpen} onClose={() => { if (!isSavingKey) setKeySaveOpen(false); }} title={t('premiumV2.performance.saveKeyTitle', { key: effectivePerformanceKey })} maxWidth="max-w-md" zIndexClass="z-[180]">
         <div className="space-y-3">
           {scaleContext?.scaleId && canSaveScaleKey && (
