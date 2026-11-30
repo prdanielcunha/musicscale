@@ -615,6 +615,8 @@
     }
   },
   "songs": {
+    "neverPlayed": "Nunca se tocó",
+    "lastPlayed": "Última vez",
     "title": "Repertorio",
     "subtitle": "Gestione todas las canciones, tonos y cifrados de su equipo en un solo lugar.",
     "search_placeholder": "Buscar por título, artista o etiqueta...",
@@ -1049,6 +1051,8 @@
     "add_another_song_btn": "Agregar otra canción"
   },
   "scaleModal": {
+    "lineupHeading": "Formación",
+    "reuseScale": "Reutilizar la planificación",
     "musicScaleTitleNew": "Nueva Escala Musical",
     "musicScaleTitleEdit": "Editar Escala Musical",
     "bandScaleTitleNew": "Nueva Escala de Banda",
@@ -1157,7 +1161,7 @@
     "quickRemoveError": "Error al eliminar la canción de la escala.",
     "quickAddError": "Error al añadir la canción a la escala.",
     "addSongToScale": "Añadir canción a la escala",
-    "searchSongsPlaceholder": "Buscar canción por título o artista...",
+    "searchSongsPlaceholder": "Buscar por título, artista o fragmento...",
     "minimumOneSong": "No está permitido crear o actualizar una escala sin ninguna canción seleccionada.",
     "unknownArtist": "Artista desconocido",
     "key": "Tono",

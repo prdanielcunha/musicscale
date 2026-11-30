@@ -44,7 +44,7 @@ describe('save a changed performance key', () => {
     fireEvent.click(screen.getByLabelText('technicalParts.transpose_up'));
     scroll.scrollTop = 500;
     fireEvent.scroll(scroll);
-    expect(controls).toContainElement(screen.getByTestId('performance-key-actions'));
+    expect(screen.getByTestId('chord-reader-footer')).toContainElement(screen.getByTestId('performance-save-actions'));
     expect(screen.getByText('premiumV2.performance.saveKey')).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('premiumV2.performance.dismissKeySave'));
     expect(screen.queryByText('premiumV2.performance.saveKey')).not.toBeInTheDocument();
@@ -81,10 +81,10 @@ describe('save a changed performance key', () => {
   it('dismisses the corner prompt without saving or undoing the performance key', () => {
     mount();
     fireEvent.click(screen.getByLabelText('technicalParts.transpose_up'));
-    const actions = screen.getByTestId('performance-key-actions');
-    expect(actions).toHaveClass('ml-auto', 'justify-end');
-    expect(screen.getByTestId('chord-reader-top-controls')).toContainElement(actions);
-    expect(screen.getByTestId('chord-reader-top-controls')).toHaveClass('shrink-0');
+    const actions = screen.getByTestId('performance-save-actions');
+    expect(actions).toHaveClass('justify-end');
+    expect(screen.getByTestId('chord-reader-footer')).toContainElement(actions);
+    expect(screen.getByTestId('chord-reader-footer')).toHaveClass('shrink-0');
     fireEvent.click(screen.getByLabelText('premiumV2.performance.dismissKeySave'));
     expect(screen.queryByText('premiumV2.performance.saveKey')).not.toBeInTheDocument();
     expect(screen.getByTestId('chords-viewer-transposed-key')).toHaveTextContent('G#');

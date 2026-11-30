@@ -39,7 +39,7 @@ export const ScaleSongNavigation: React.FC<ScaleSongNavigationProps> = ({
   // então podemos fazer algo extra dark.
 
   return (
-    <div className="fixed top-20 md:top-24 left-0 w-full flex justify-center pointer-events-none z-[110] p-4 transition-all duration-500 ease-out hidden md:flex">
+    <div className="hidden w-full justify-center px-4 md:flex">
        <div className="pointer-events-auto bg-[#0A0A0C]/85 backdrop-blur-3xl border border-white/[0.08] shadow-[0_16px_40px_rgba(0,0,0,0.6)] rounded-3xl px-6 py-2.5 flex items-center gap-8 max-w-2xl w-full justify-between">
            
            <div className="flex flex-col">
@@ -108,8 +108,8 @@ export const ScaleSongNavigationMobile: React.FC<ScaleSongNavigationProps> = ({
   const nextSong = canGoNext ? songs[currentIndex + 1] : null;
 
   return (
-    <div className="fixed bottom-28 left-0 w-full pointer-events-none z-[110] transition-all duration-500 ease-out md:hidden px-4">
-       <div className="pointer-events-auto bg-[#0A0A0C]/85 backdrop-blur-3xl border border-white/[0.08] p-3 pb-3 flex flex-col items-center gap-3 w-full shadow-[0_16px_40px_rgba(0,0,0,0.6)] rounded-3xl">
+    <div className="w-full px-3 md:hidden">
+       <div className="pointer-events-auto bg-[#0A0A0C]/85 backdrop-blur-3xl border border-white/[0.08] p-1.5 flex flex-col items-center gap-1 w-full shadow-[0_16px_40px_rgba(0,0,0,0.6)] rounded-3xl">
            <div className="flex w-full items-center justify-between px-2">
              <span className="text-[10px] uppercase font-bold text-white/50 tracking-[0.2em]">Cifra {currentNumber}/{total}</span>
              <span className="text-[11px] font-medium text-white/40">{scaleTitle}</span>
@@ -118,7 +118,7 @@ export const ScaleSongNavigationMobile: React.FC<ScaleSongNavigationProps> = ({
            <div className="flex w-full items-center gap-2">
                <button
                   onClick={() => canGoPrev ? onNavigate('previous') : onClose()}
-                  className={`flex-1 h-12 flex items-center justify-center gap-2 rounded-2xl font-semibold text-[13px] transition-all active:scale-[0.98] ${
+                  className={`flex-1 min-w-0 h-11 flex items-center justify-center gap-2 rounded-2xl font-semibold text-[13px] transition-all active:scale-[0.98] ${
                     canGoPrev 
                       ? 'bg-white/5 hover:bg-white/10 text-white border border-white/[0.06]' 
                       : 'bg-white/[0.03] text-white/40 border border-white/[0.04]'
@@ -134,7 +134,7 @@ export const ScaleSongNavigationMobile: React.FC<ScaleSongNavigationProps> = ({
 
                <button
                   onClick={() => canGoNext ? onNavigate('next') : onClose()}
-                  className={`flex-1 h-12 flex items-center justify-center gap-2 rounded-2xl font-semibold text-[13px] transition-all active:scale-[0.98] ${
+                  className={`flex-1 min-w-0 h-11 flex items-center justify-center gap-2 rounded-2xl font-semibold text-[13px] transition-all active:scale-[0.98] ${
                     canGoNext 
                       ? 'bg-white hover:bg-white/90 text-black shadow-none' 
                       : 'bg-[#34d399] text-black shadow-none'
