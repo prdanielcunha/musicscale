@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
-import { transposeAsciiTab } from '../../utils/tablatureTranspose';
+import { transposeAsciiTab, hasAsciiTabRows } from '../../utils/tablatureTranspose';
+import type { TablatureSetup } from '../../types';
 import { isChordOnlyCandidate, normalizeChordDocumentStructure } from '../../utils/chordDocumentNormalizer';
 import { classifyLine, LineType, isChordToken, transposeChordWithPreference, isValidKey, areKeysEnharmonicallyEquivalent, getSignedSemitones } from '../../utils/chordEngine';
 
@@ -197,11 +198,12 @@ export type ParsedSongLine = {
   content: string;
   unplaced?: boolean;
   referenceKey?: string;
+  setup?: TablatureSetup;
 };
 
 export const parseChordsAndLyrics = (
   text: string,
-  tabs: Array<{ section?: string | null; content?: string | null; referenceKey?: string }> = [],
+  tabs: Array<{ section?: string | null; content?: string | null; referenceKey?: string; setup?: TablatureSetup }> = [],
 ): ParsedSongLine[] => {
   if (typeof text !== "string" || (!text && !tabs.length)) return [];
 
@@ -310,18 +312,19 @@ export const parseChordsAndLyrics = (
       parsed.splice(i, end - i, { type: 'technical', content });
     }
   }
-  const groupedTabs = new Map<string, {section: string; referenceKey?: string; contents: string[]}>();
+  const groupedTabs = new Map<string, {section: string; referenceKey?: string; setup?: TablatureSetup; contents: string[]}>();
   tabs.forEach(tab => {
     if (!tab.content?.trim()) return;
     const label = tab.section?.trim() || '';
     const section = foldSectionLabel(label);
     const referenceKey = tab.referenceKey && isValidKey(tab.referenceKey) ? tab.referenceKey : undefined;
-    const groupId = JSON.stringify([section, referenceKey ?? null]);
-    const group = groupedTabs.get(groupId) || {section, referenceKey, contents: []};
+    const setup = tab.setup;
+    const groupId = JSON.stringify([section, referenceKey ?? null, setup?.tuning ?? null, setup?.capo ?? null, setup?.maxFret ?? null]);
+    const group = groupedTabs.get(groupId) || {section, referenceKey, setup, contents: []};
     group.contents.push(tab.content);
     groupedTabs.set(groupId, group);
   });
-  groupedTabs.forEach(({contents, section: key, referenceKey}) => {
+  groupedTabs.forEach(({contents, section: key, referenceKey, setup}) => {
     const content = contents.join('\n\n');
     // Prefer the complete label. An explicit occurrence can also match repeated
     // headings such as "Refrão" when the saved tab is labeled "Refrão 2".
@@ -337,8 +340,8 @@ export const parseChordsAndLyrics = (
       while (insertAt < parsed.length && parsed[insertAt].type !== 'section') insertAt++;
     }
     const scope = sectionIndex < 0 ? parsed : parsed.slice(sectionIndex + 1, insertAt);
-    if (!scope.some(line => line.type === 'technical' && line.content === content && line.referenceKey === referenceKey)) {
-      parsed.splice(insertAt, 0, { type: 'technical', content, ...(referenceKey ? {referenceKey} : {}), ...(sectionIndex < 0 ? { unplaced: true } : {}) });
+    if (!scope.some(line => line.type === 'technical' && line.content === content && line.referenceKey === referenceKey && JSON.stringify(line.setup) === JSON.stringify(setup))) {
+      parsed.splice(insertAt, 0, { type: 'technical', content, ...(referenceKey ? {referenceKey} : {}), ...(setup ? {setup} : {}), ...(sectionIndex < 0 ? { unplaced: true } : {}) });
     }
   });
   // Blank separators inside multipart tabs must not create extra controls.
@@ -346,7 +349,7 @@ export const parseChordsAndLyrics = (
     if (parsed[i].type !== 'technical') continue;
     let next = i + 1;
     while (next < parsed.length && !parsed[next].content.trim()) next++;
-    if (parsed[next]?.type === 'technical' && parsed[next].unplaced === parsed[i].unplaced && parsed[next].referenceKey === parsed[i].referenceKey) {
+    if (parsed[next]?.type === 'technical' && parsed[next].unplaced === parsed[i].unplaced && parsed[next].referenceKey === parsed[i].referenceKey && JSON.stringify(parsed[next].setup) === JSON.stringify(parsed[i].setup)) {
       parsed[i].content += '\n\n' + parsed[next].content;
       parsed.splice(i + 1, next - i);
     }
@@ -364,17 +367,18 @@ export const TechnicalPassage: React.FC<{
   performanceKey?: string;
   baseKey?: string;
   transpose?: number;
-}> = ({ content, color, showByDefault, section, unplaced, referenceKey, performanceKey, baseKey, transpose }) => {
+  setup?: TablatureSetup;
+}> = ({ content, color, showByDefault, section, unplaced, referenceKey, performanceKey, baseKey, transpose, setup }) => {
   const { t } = useTranslation();
   const lines = content.split('\n');
-  const isTab = lines.some((line, index) => classifyLine(line, index, lines).type === LineType.TAB_LINE);
+  const isTab = lines.some((line, index) => classifyLine(line, index, lines).type === LineType.TAB_LINE) || (!!setup?.tuning && hasAsciiTabRows(content));
   const hasReference = !!referenceKey && isValidKey(referenceKey);
   const semitones = hasReference && referenceKey
     ? baseKey && isValidKey(baseKey) && transpose !== undefined
       ? getSignedSemitones(referenceKey,baseKey).signedSemitones + transpose
       : performanceKey && isValidKey(performanceKey) ? getSignedSemitones(referenceKey,performanceKey).signedSemitones : transpose ?? 0
     : transpose ?? 0;
-  const result = React.useMemo(()=>isTab ? transposeAsciiTab(content,semitones) : null,[isTab,content,semitones]);
+  const result = React.useMemo(()=>isTab ? transposeAsciiTab(content,semitones,setup) : null,[isTab,content,semitones,setup]);
   const [original,setOriginal]=React.useState(false);
   const converted=result?.status==='transposed';
   const unavailable=result?.status==='unsupported'||result?.status==='unplayable';
@@ -538,7 +542,7 @@ export const ChordsRenderer: React.FC<ChordsRendererProps> = ({
         const isNextLyric = index < parsedContent.length - 1 && parsedContent[index + 1]?.type === "lyric";
 
         if (line.type === "technical") {
-          return <TechnicalPassage key={index} content={line.content} color={activeChordsColor} unplaced={line.unplaced} referenceKey={line.referenceKey} transpose={transpose} />;
+          return <TechnicalPassage key={index} content={line.content} color={activeChordsColor} unplaced={line.unplaced} referenceKey={line.referenceKey} transpose={transpose} setup={line.setup} />;
         }
         if (line.type === "section") {
           return (

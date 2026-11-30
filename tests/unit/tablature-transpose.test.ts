@@ -24,9 +24,10 @@ describe('ASCII tablature transposition',()=>{
   it('keeps same-string hammer-ons and slides when both notes fit',()=>{
     expect(transposeAsciiTab('e|--3h5/7--|',1).content).toBe('e|--4h6/8--|');
   });
-  it('does not guess bend notation or move a connected technique to another string',()=>{
-    const bend='e|--7b9--|';
-    expect(transposeAsciiTab(bend,1).status).toBe('unsupported');
+  it('shifts numeric bend targets while preserving the bend interval and rejects ambiguous bends',()=>{
+    const bend='e|--7b9r7--|';
+    expect(transposeAsciiTab(bend,1).content).toBe('e|--8b10r8--|');
+    expect(transposeAsciiTab('e|--7b(1/2)--|',1).status).toBe('unsupported');
     expect(transposeAsciiTab('e|--0h2--|',-1).status).toBe('unsupported');
   });
   it('does not infer an alternative tuning from incomplete rows',()=>{
@@ -46,4 +47,23 @@ describe('ASCII tablature transposition',()=>{
 it('does not treat a newly stretched open-string chord as automatically playable',()=>{
   const input='e|--0---|\nB|--12--|';
   expect(transposeAsciiTab(input,1)).toEqual({status:'unsupported',content:input,relocated:false});
+});
+
+it('relocates with explicit alternate tuning, including numbered strings',()=>{
+  const input=['1|--0--|','2|-----|','3|-----|','4|-----|'].join('\n');
+  const result=transposeAsciiTab(input,-1,{tuning:['G3','D3','A2','D2']});
+  expect(result.content).toBe(['1|-----|','2|--4--|','3|-----|','4|-----|'].join('\n'));
+});
+it('respects physical fret count minus capo',()=>{
+  const input='e|--19--|';
+  expect(transposeAsciiTab(input,1,{capo:3,maxFret:22}).status).toBe('unsupported');
+  expect(transposeAsciiTab(input,-1,{capo:3,maxFret:22}).content).toBe('e|--18--|');
+});
+it('does not relocate using a contradictory custom tuning',()=>{
+  const input=guitar('--0--','-----');
+  expect(transposeAsciiTab(input,-1,{tuning:['D4','B3','G3','D3','A2','E2']}).status).toBe('unsupported');
+});
+it('supports standard seven string guitar',()=>{
+  const input=guitar('--0--','-----')+'\nB|-----|';
+  expect(transposeAsciiTab(input,-1).content).toBe(guitar('-----','--4--')+'\nB|-----|');
 });

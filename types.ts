@@ -292,8 +292,15 @@ export interface Song {
   chordsLastModifiedAt?: string | null; // ISO date string
   originGlobalSongId?: string; // Reference to the global library song
   bandNotes?: string; // Internal band comments/observations for this song
-  tabs?: { section: string, content: string, referenceKey?: string }[];
+  tabs?: { section: string, content: string, referenceKey?: string, setup?: TablatureSetup }[];
   metadata?: any;
+}
+
+/** Optional physical setup for fret-relative tablature, high string to low string. */
+export interface TablatureSetup {
+  tuning?: string[];
+  capo?: number;
+  maxFret?: number;
 }
 
 export interface PopulatedSong extends Song {
@@ -460,7 +467,7 @@ export interface MedleyExcerpt {
   /** Approved source text; subsequent library edits never change this instance. */
   snapshot: string;
   sourceUrl?: string;
-  tabs?: { section: string; content: string; referenceKey?: string }[];
+  tabs?: { section: string; content: string; referenceKey?: string; setup?: TablatureSetup }[];
   transition?: { mode: 'direct' | 'hold' | 'pause' | 'free'; cue?: string };
 }
 
