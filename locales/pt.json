@@ -64,6 +64,17 @@
     "previewValidationFailed": "Falha na validação da prévia",
     "ariaLabelClose": "Fechar"
   },
+  "tenantEntry": {
+    "welcome": "Bem-vindo ao MusicScale",
+    "description": "Crie sua organização para experimentar o MusicScale ou solicite acesso à equipe da qual você já faz parte.",
+    "joinTitle": "Já faz parte de uma equipe?",
+    "joinDescription": "Informe o e-mail do administrador para solicitar acesso à organização.",
+    "ownerEmail": "email@do-administrador.com",
+    "joinAction": "Solicitar vínculo",
+    "trialTitle": "Crie sua organização",
+    "trialDescription": "Experimente o MusicScale por 7 dias grátis, sem cartão e sem cobrança automática.",
+    "trialAction": "Começar 7 dias grátis"
+  },
   "dashboardTrial": {
     "active": "Teste ativo",
     "daysRemaining_one": "Resta {{count}} dia",
