@@ -47,7 +47,7 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) 
     return () => { active = false; };
   }, [song.id, song.organizationId]);
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<unknown>) {
     setBusy(true); setMessage('');
     try { await action(); } catch { setMessage('error'); } finally { setBusy(false); }
   }
