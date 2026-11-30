@@ -6,6 +6,7 @@ import type { Song } from '../../types';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import { buildSongSectionNavigatorItems, parseChordsAndLyrics } from './ChordsRenderer';
+import { mergeScoreDescriptors } from './scoreDescriptors';
 
 const ScoreReader = lazy(() => import('./ScoreReader'));
 const StaticScoreReader = lazy(() => import('./StaticScoreReader'));
@@ -42,7 +43,13 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) 
   useEffect(() => {
     let active = true;
     getDoc(doc(db, 'songs', song.id)).then(snapshot => {
-      if (active) { setScores(snapshot.data()?.scores || []); setReady(true); }
+      if (active) {
+        // A slow initial read can finish after a successful upload. Do not erase
+        // materials already acknowledged by the upload API in this session.
+        const stored: Score[] = snapshot.data()?.scores || [];
+        setScores(current => mergeScoreDescriptors(stored, current));
+        setReady(true);
+      }
     }).catch(() => { if (active) setMessage('error'); });
     return () => { active = false; };
   }, [song.id, song.organizationId]);
@@ -71,7 +78,7 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) 
     const params = new URLSearchParams({name});
     const response = await request(endpoint + '?' + params, {method: 'POST', body: file, headers: {'content-type':mime}});
     const {id} = await response.json();
-    setScores(prev => [...prev.filter(s => s.id !== id || s.name !== name), {id, name, mime}]); setMessage('saved');
+    setScores(prev => mergeScoreDescriptors(prev, [{id, name, mime}])); setMessage('saved');
     return true;
   }
   async function saveText() {
