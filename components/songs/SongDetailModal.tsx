@@ -1,4 +1,5 @@
 import SongMaterials from './SongMaterials';
+import { MusicalNote } from '../common/MusicalNote';
 import { mergeTabDescriptors } from '../../utils/tablatureTranspose';
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
 import { logger } from "../../lib/logger";
@@ -652,7 +653,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
                        </button>
                     )}
                     <KeyIcon className="w-4 h-4 text-indigo-400 mb-2" />
-                    <span className="text-2xl font-black text-white leading-none mb-1">{song.key || '-'}</span>
+                    <span className="text-2xl font-black text-white leading-none mb-1"><MusicalNote value={song.key || '-'} /></span>
                     <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest text-center">Tom</span>
                  </div>
                  

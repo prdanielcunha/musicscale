@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MusicalNote } from '../common/MusicalNote';
 import { useTranslation } from 'react-i18next';
 import {
   STAGE_PAD_KEYS,
@@ -299,7 +300,7 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
           <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-white/30">{t('pad.label')}</p>
           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
             <span data-testid="stage-pad-display-key" className="text-[28px] font-black leading-none tracking-[-0.04em]">
-              {displayedKey}
+              <MusicalNote value={displayedKey} />
             </span>
             <span
               data-testid="stage-pad-control-mode"
@@ -416,13 +417,13 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
             key={key}
             onClick={() => selectKey(key)}
             aria-label={t('pad.select_key', { key })}
-            className={`h-9 min-w-10 shrink-0 rounded-full border px-3 text-[10px] font-black transition-all active:scale-[0.97] ${
+            className={`h-11 min-w-11 shrink-0 rounded-xl border px-3 text-sm font-semibold transition-all active:scale-[0.97] ${
               selectedKey === key && !(hasSongContext && followSongKey)
                 ? 'border-white bg-white text-black shadow-[0_7px_20px_rgba(255,255,255,0.08)]'
                 : 'border-white/[0.06] bg-white/[0.025] text-white/38 hover:bg-white/[0.05] hover:text-white/72'
             }`}
           >
-            {key}
+            <MusicalNote value={key} />
           </button>
         ))}
       </div>

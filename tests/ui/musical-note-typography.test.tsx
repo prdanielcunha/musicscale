@@ -1,0 +1,24 @@
+import React from 'react';
+import {render,screen} from '@testing-library/react';
+import {describe,it,expect} from 'vitest';
+import {MusicalNote,MusicalChordLine,formatMusicalNote} from '../../components/common/MusicalNote';
+describe('musical note display',()=>{
+  it('renders authentic accidentals without changing the raw value',()=>{
+    const {container}=render(<MusicalNote value="Ab"/>);
+    expect(container.querySelector('[data-musical-note="Ab"]')?.textContent).toBe('A♭');
+    expect(formatMusicalNote('C#m7')).toBe('C♯m7');
+    expect(formatMusicalNote('Ab/Eb')).toBe('A♭/E♭');
+    expect(formatMusicalNote('Fm')).toBe('Fm');
+  });
+  it('does not change arbitrary text or placeholders',()=>{
+    expect(formatMusicalNote('Intro')).toBe('Intro');
+    expect(formatMusicalNote('-')).toBe('-');
+  });
+  it('preserves spaces and one monospace cell per accidental',()=>{
+    const line='  Ab   C#m7 | Fm';
+    const {container}=render(<MusicalChordLine value={line}/>);
+    expect(container.textContent).toBe('  A♭   C♯m7 | Fm');
+    expect(container.querySelectorAll('[class*="w-[1ch]"]')).toHaveLength(2);
+    expect(screen.getByLabelText(line)).toBeTruthy();
+  });
+});

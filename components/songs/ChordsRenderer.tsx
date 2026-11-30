@@ -1,4 +1,5 @@
 import React from 'react';
+import { MusicalChordLine } from '../common/MusicalNote';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
 import { transposeAsciiTab, hasAsciiTabRows, tabSetupKey } from '../../utils/tablatureTranspose';
@@ -579,7 +580,7 @@ export const ChordsRenderer: React.FC<ChordsRendererProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: isPowerSave ? 0 : 0.2, ease: "easeOut" }}
               >
-                {line.content || " "}
+                <MusicalChordLine value={line.content || " "} />
               </motion.div>
             </div>
           );
