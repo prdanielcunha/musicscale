@@ -201,7 +201,7 @@ export const parseChordsAndLyrics = (
   text: string,
   tabs: Array<{ section?: string | null; content?: string | null }> = [],
 ): ParsedSongLine[] => {
-  if (!text || typeof text !== "string") return [];
+  if (typeof text !== "string" || (!text && !tabs.length)) return [];
 
   const parsed: ParsedSongLine[] = [];
   const sourceLines = normalizeChordDocumentStructure(text).split("\n");
@@ -332,7 +332,8 @@ export const parseChordsAndLyrics = (
     if (sectionIndex >= 0) {
       while (insertAt < parsed.length && parsed[insertAt].type !== 'section') insertAt++;
     }
-    if (!parsed.some(line => line.type === 'technical' && line.content.includes(content))) {
+    const scope = sectionIndex < 0 ? parsed : parsed.slice(sectionIndex + 1, insertAt);
+    if (!scope.some(line => line.type === 'technical' && line.content === content)) {
       parsed.splice(insertAt, 0, { type: 'technical', content, ...(sectionIndex < 0 ? { unplaced: true } : {}) });
     }
   });

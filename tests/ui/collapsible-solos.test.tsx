@@ -52,3 +52,16 @@ describe('optional solo passages', () => {
     expect(container.querySelector('pre')?.textContent).toBe(content);
   });
 });
+
+it('keeps identical solos at both assigned sections', () => {
+  const content = 'e|--0-2-3--|';
+  const parsed = parseChordsAndLyrics('[Intro]\nA\n[Refrão]\nTe louvo', [
+    {section:'Intro',content}, {section:'Refrão',content}
+  ]);
+  expect(parsed.filter(line => line.type === 'technical' && line.content === content)).toHaveLength(2);
+});
+
+it('keeps an unplaced solo available when the existing song has no chart', () => {
+  const content = 'e|--0-2-3--|';
+  expect(parseChordsAndLyrics('', [{section:'',content}])).toContainEqual({type:'technical',content,unplaced:true});
+});

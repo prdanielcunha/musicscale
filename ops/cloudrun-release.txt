@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.6 — 2026-11-30
+Materiais musicais (#581): partituras em PDF, imagens JPG/PNG/WebP, TXT e texto colado; leitura dedicada com ampliação, edição de cópia textual, tablaturas por seção com preferência individual. Armazenamento privado e autorização por organização; limite de tamanho e formatos verificados. Preserva integralmente beta.5. Publicar Cloud Run antes de Hosting, após QA integral; verificar manifesto e smoke. Sem alteração de IAM, Rules, billing ou migrações.
+
 MusicScale 0.11.3-beta.5 — 2026-11-30
 Repertório: navegação integrada entre músicas, cifras e letras, busca em destaque, resumo recolhível e painel compacto. Solos e tablaturas preservados por ocorrência de seção e preferência individual. Inclui PRs #578 e #579; partituras e materiais adicionais (#581) ficam em candidata separada. QA integral e Cloud Run antes do Hosting; sem migrações, IAM, Rules ou cobrança.
 

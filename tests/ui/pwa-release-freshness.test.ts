@@ -37,7 +37,7 @@ describe("PWA release freshness guard", () => {
   it("keeps the app shell out of Workbox precache and navigation fallback", () => {
     expect(viteSource).toContain("globPatterns: ['**/*.{js,css,ico,png,svg,json}']");
     expect(viteSource).toContain("navigateFallback: null");
-    expect(viteSource).toContain("globIgnores: ['version.json', 'sw-migration-rescue.js']");
+    expect(viteSource).toContain("globIgnores: ['version.json', 'sw-migration-rescue.js', 'assets/ScoreReader-*.js']");
     expect(viteSource).toContain("importScripts: ['/sw-migration-rescue.js']");
     expect(viteSource).not.toContain("js,css,html,ico");
   });

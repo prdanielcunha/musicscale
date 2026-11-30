@@ -70,7 +70,7 @@ export default defineConfig(({ mode }) => {
             clientsClaim: true,
             skipWaiting: true,
             globPatterns: ['**/*.{js,css,ico,png,svg,json}'],
-            globIgnores: ['version.json', 'sw-migration-rescue.js'],
+            globIgnores: ['version.json', 'sw-migration-rescue.js', 'assets/ScoreReader-*.js'],
             navigateFallback: null,
             importScripts: ['/sw-migration-rescue.js'],
             runtimeCaching: [
