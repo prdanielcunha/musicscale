@@ -6,7 +6,7 @@ import LyricsViewerModal from "../components/songs/LyricsViewerModal";
 import ChordCard from "../components/chords/ChordCard";
 import { XCircleIcon } from "../components/icons/XCircleIcon";
 import { FileText, Search, SlidersHorizontal } from "lucide-react";
-import { RepertoireMetricsView } from "../components/songs/RepertoireMetricsView";
+import { RepertoireSummary, RepertoireViews } from "../components/songs/RepertoireViews";
 import MusicWorkspaceSkeleton from "../components/common/MusicWorkspaceSkeleton";
 import { buildSearchIndex, searchSongs } from "../utils/searchEngine";
 
@@ -103,7 +103,7 @@ const LyricsPage: React.FC = () => {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <RepertoireMetricsView songs={songs} mode="lyrics" />
+      <RepertoireViews />
 
       <section className="ms-panel relative overflow-hidden p-4 sm:p-5">
         <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/45 to-transparent" />
@@ -237,6 +237,8 @@ const LyricsPage: React.FC = () => {
           </p>
         </div>
       )}
+
+      <RepertoireSummary songs={songs} mode="lyrics" />
 
       <LyricsViewerModal
         isOpen={!!songInModal}

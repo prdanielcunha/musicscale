@@ -615,6 +615,8 @@
     }
   },
   "songs": {
+    "repertoire_summary": "Resumo do repertório",
+    "catalog_search_placeholder": "Buscar por título, artista ou trecho…",
     "neverPlayed": "Nunca foi tocada",
     "lastPlayed": "Última vez",
     "title": "Repertório",
@@ -816,6 +818,11 @@
     "for_you_count": "{{count}} para você",
     "focus_badge_title": "{{focus}} de {{total}} partes correspondem à sua função nesta escala",
     "original_fingering": "Digitação original preservada",
+    "view_tab": "Ver tablatura",
+    "view_tab_in_section": "Ver tablatura de {{section}}",
+    "hide_tab": "Ocultar tablatura",
+    "view_unplaced_tab": "Ver tablatura sem seção identificada",
+    "expand_tabs_by_default": "Abrir tablaturas por padrão",
     "key_notice": "A tablatura mantém a digitação original. A harmonia pode mudar de tom sem alterar as casas da tablatura.",
     "ai_classified": "Classificado por IA",
     "before": "Antes",

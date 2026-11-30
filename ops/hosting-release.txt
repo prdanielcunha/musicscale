@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.5 — 2026-11-30
+Repertório: navegação integrada entre músicas, cifras e letras, busca em destaque, resumo recolhível e painel compacto. Solos e tablaturas preservados por ocorrência de seção e preferência individual. Inclui PRs #578 e #579; partituras e materiais adicionais (#581) ficam em candidata separada. QA integral e Cloud Run antes do Hosting; sem migrações, IAM, Rules ou cobrança.
+
 MusicScale 0.11.3-beta.4 — 2026-11-30
 Fase 1 da evolução do MusicScale: datas da ficha, busca rápida na escala, estado arquivado e rodapé da cifra com salvamento de tom.
 
