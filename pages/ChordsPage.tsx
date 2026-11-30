@@ -12,7 +12,7 @@ import ChordsViewerModal from "../components/songs/ChordsViewerModal";
 import ChordCard from "../components/chords/ChordCard";
 import Button from "../components/common/Button";
 import { XCircleIcon } from "../components/icons/XCircleIcon";
-import { RepertoireMetricsView } from "../components/songs/RepertoireMetricsView";
+import { RepertoireSummary, RepertoireViews } from "../components/songs/RepertoireViews";
 import MusicWorkspaceSkeleton from "../components/common/MusicWorkspaceSkeleton";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { buildSearchIndex, searchSongs } from "../utils/searchEngine";
@@ -138,7 +138,7 @@ const ChordsPage: React.FC = () => {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <RepertoireMetricsView songs={songs} mode="chords" />
+      <RepertoireViews />
       <div className="flex justify-end">
         <Button variant="secondary" onClick={() => setKeyAuditOpen(true)}>{t('premiumV2.performance.auditKeys')}</Button>
       </div>
@@ -302,6 +302,8 @@ const ChordsPage: React.FC = () => {
           </p>
         </div>
       )}
+
+      <RepertoireSummary songs={songs} mode="chords" />
 
       <ChordsViewerModal
         isOpen={!!songInModal}
