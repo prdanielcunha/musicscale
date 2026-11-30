@@ -7,7 +7,7 @@ test.describe('AI Import - Paste normalization', () => {
     await loginAsLeaderA(page);
     await page.goto('/songs');
 
-    await expect(page.getByRole('searchbox', { name: /Buscar por título ou artista/i })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('searchbox', { name: /Buscar por título, artista ou trecho/i })).toBeVisible({ timeout: 15000 });
   });
 
   test('should normalize pasted text in AiSongImportModal via textarea', async ({ page }) => {
