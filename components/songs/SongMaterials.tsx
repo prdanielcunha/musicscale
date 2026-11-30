@@ -77,6 +77,7 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, offlineScope, performanc
   useEffect(()=>{
     let active=true;
     setOfflineIds([]);
+    setReader(undefined);
     if(activeScope)void import('../../services/offline/scoreStorage').then(async storage=>{
       const ids=await storage.listOfflineScoreIds(activeScope);
       if(active){setOfflineIds(ids);if(!navigator.onLine){setScores(current=>mergeScoreDescriptors((song.scores||[]).filter(score=>ids.includes(score.id)),current));setReady(true);}}
@@ -114,7 +115,7 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, offlineScope, performanc
       return;
     }
     const scope=activeScope;
-    if(!scope||!sameScope(scope))throw Error('offline scope');
+    if(!scope||!sameScope(scope)||!(song.scores||[]).some(item=>scoreIdentity(item)===scoreIdentity(score)))throw Error('offline scope');
     const storage=await import('../../services/offline/scoreStorage');
     const bytes=await storage.readOfflineScore(scope,score.id);
     const mime=allowedTypes.find(type=>type===bytes?.type);
@@ -130,7 +131,8 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, offlineScope, performanc
       const reader=await import('./ScoreReader');
       if(!await reader.prepareScoreReaderOffline()){setMessage('offlineReaderUnavailable');return;}
     }else{
-      await import('./StaticScoreReader');
+      const reader=await import('./StaticScoreReader');
+      if(!await reader.prepareStaticReaderOffline()){setMessage('offlineReaderUnavailable');return;}
     }
     const storage=await import('../../services/offline/scoreStorage');
     if(!sameScope(scope))throw Error('offline scope');

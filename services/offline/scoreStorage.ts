@@ -14,7 +14,7 @@ export async function verifyScoreBytes(blob:Blob,id:string):Promise<boolean>{
   const hash=await crypto.subtle.digest('SHA-256',bytes);
   return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')===id;
 }
-function current(row:OfflineScoreRow,s:ScoreScope,id:string,now=Date.now()):boolean{
+export function isOfflineScoreCurrent(row:OfflineScoreRow,s:ScoreScope,id:string,now=Date.now()):boolean{
   return row.userId===s.userId&&row.organizationId===s.organizationId&&row.songId===s.songId&&row.scoreId===id&&
     row.verifiedAt<=now&&now-row.verifiedAt<=SCORE_OFFLINE_TTL_MS&&row.size===row.bytes.size&&row.mime===row.bytes.type;
 }
@@ -34,13 +34,13 @@ export async function saveOfflineScore(s:ScoreScope,id:string,bytes:Blob):Promis
 export async function readOfflineScore(s:ScoreScope,id:string):Promise<Blob|null>{
   if(!scoped(s))return null;
   const row=await offlineDB.offlineScores.get(key(s,id));
-  if(!row||!current(row,s,id)||!(await verifyScoreBytes(row.bytes,id)))return null;
+  if(!row||!isOfflineScoreCurrent(row,s,id)||!(await verifyScoreBytes(row.bytes,id)))return null;
   return row.bytes;
 }
 export async function listOfflineScoreIds(s:ScoreScope):Promise<string[]>{
   if(!scoped(s))return [];
   const rows=await offlineDB.offlineScores.where('[userId+organizationId+songId]').equals([s.userId,s.organizationId,s.songId]).toArray();
-  const verified=await Promise.all(rows.map(async row=>current(row,s,row.scoreId)&&await verifyScoreBytes(row.bytes,row.scoreId)?row.scoreId:null));
+  const verified=await Promise.all(rows.map(async row=>isOfflineScoreCurrent(row,s,row.scoreId)&&await verifyScoreBytes(row.bytes,row.scoreId)?row.scoreId:null));
   return verified.filter((id):id is string=>id!==null);
 }
 export async function removeOfflineScore(s:ScoreScope,id:string):Promise<void>{
