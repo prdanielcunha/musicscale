@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { ScoreDescriptor } from '../../types';
 import { mergeScoreDescriptors } from '../../components/songs/scoreDescriptors';
 
 describe('song material descriptor reconciliation', () => {
@@ -17,7 +18,7 @@ describe('song material descriptor reconciliation', () => {
 });
 
 it('keeps distinct arrangements even when file bytes and names match',()=>{
-  const a={id:'same',name:'Partitura.pdf',instrument:'keys' as const,writtenKey:'G'};
-  const b={...a,instrument:'guitar' as const,writtenKey:'A'};
+  const a:ScoreDescriptor={id:'same',name:'Partitura.pdf',instrument:'keys',writtenKey:'G'};
+  const b:ScoreDescriptor={...a,instrument:'guitar',writtenKey:'A'};
   expect(mergeScoreDescriptors([a],[b])).toEqual([a,b]);
 });
