@@ -40,10 +40,10 @@ async function readTenantCollection(db: any, collectionName: CriticalCollectionN
     .where('organizationId', '==', organizationId)
     .get();
 
-  return snapshot.docs.map((doc: any) => ({
-    id: doc.id,
-    ...jsonSafe(doc.data() || {}),
-  }));
+  return snapshot.docs.map((doc: any) => {
+    const data = jsonSafe(doc.data() || {});
+    return collectionName === 'roles' ? { ...data, id: doc.id } : { id: doc.id, ...data };
+  });
 }
 
 /**

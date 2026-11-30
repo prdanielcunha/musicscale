@@ -31,6 +31,7 @@ const makeDb = (organizationId = 'org-1') => {
     fixedBandScales: [{ id: 'fixed-1', organizationId, name: 'Banda Principal', assignments: [] }],
     eventTypes: [{ id: 'type-1', organizationId, name: 'Culto' }],
     locations: [{ id: 'location-1', organizationId, name: 'Templo' }],
+    roles: [{ id: 'persisted-role-123', fields: { id: 'role_dummy_musician', organizationId, name: 'Músico / Vocal' } }],
   };
 
   return {
@@ -43,8 +44,8 @@ const makeDb = (organizationId = 'org-1') => {
             docs: (payloads[collection] || []).map((item) => ({
               id: item.id,
               data: () => {
-                const { id, ...data } = item;
-                return data;
+                const { id, fields, ...data } = item;
+                return fields ?? data;
               },
             })),
           })),
@@ -102,7 +103,9 @@ describe('MusicData server bootstrap fallback', () => {
     const res=makeResponse();
     await handler({query:{organizationId:'org-1',includeTaxonomy:'true'},headers:{}},res);
     expect(res.statusCode).toBe(200);
-    expect(res.body.data.roles).toEqual([]);
+    expect(res.body.data.roles).toEqual([
+      { id: 'persisted-role-123', organizationId: 'org-1', name: 'Músico / Vocal' },
+    ]);
     expect(res.body.data.instruments).toEqual([]);
     expect(db.calls).toHaveLength(8);
     expect(db.calls.every(call=>call.value==='org-1')).toBe(true);

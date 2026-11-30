@@ -73,10 +73,12 @@ export const fetchOrgCollection = async <T>(
 ): Promise<T[]> => {
     const q = createScopedQuery(collectionName, orgId, ...constraints);
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-    } as T));
+    return snapshot.docs.map(doc => {
+        const data = doc.data();
+        // Legacy MusicScale roles may contain the temporary ID used by the UI.
+        // Assignments address the Firestore document, whose ID is authoritative.
+        return (collectionName === 'roles' ? { ...data, id: doc.id } : { id: doc.id, ...data }) as T;
+    });
 };
 
 export const getDocRef = (collectionName: string, docId: string): DocumentReference<DocumentData> => {
