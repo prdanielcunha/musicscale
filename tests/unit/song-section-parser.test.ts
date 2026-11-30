@@ -174,6 +174,13 @@ describe("worship song section parser", () => {
     expect(blocks[1].index).toBeLessThan(headings[2].index);
   });
 
+  it("preserves an ordinary song heading that starts with Tab", () => {
+    const text = ["[Tabernáculo]", "C", "Cantamos juntos", "e|--3-5--|"];
+    const { tabs, cleanCls } = extractTabs(text.map((line, index) => classifyLine(line, index, text)));
+    expect(cleanCls[0].originalText).toBe("[Tabernáculo]");
+    expect(tabs[0].section).toBe("Tabernáculo");
+  });
+
   it("keeps a tab with an ambiguous heading accessible without guessing the occurrence", () => {
     const parsed = parseChordsAndLyrics(
       "[Refrão]\nC\nPrimeira letra\n[Refrão]\nG\nSegunda letra",
