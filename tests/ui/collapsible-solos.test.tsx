@@ -74,10 +74,12 @@ it('preserves distinct explicit reference keys and original fret positions', () 
   ]);
   expect(parsed.filter(line=>line.type==='technical').map(line=>[line.content,line.referenceKey])).toEqual([[content,'G'],[content,'A']]);
 });
-it('shows reference and mismatch while leaving the tab unchanged', () => {
+it('shows reference and transposes the tab, with an original toggle', () => {
   const {container}=render(<TechnicalPassage content={tab} color="#60a5fa" showByDefault referenceKey="G" performanceKey="A" />);
   expect(screen.getByText('technicalParts.tab_reference')).toBeInTheDocument();
-  expect(screen.getByText('technicalParts.tab_key_mismatch')).toBeInTheDocument();
+  expect(screen.getByText('technicalParts.tab_transposed')).toBeInTheDocument();
+  expect(container.querySelector('pre')?.textContent).toBe('E|--2--4--6--|\nB|--2--4--6--|');
+  fireEvent.click(screen.getByText('technicalParts.tab_show_original'));
   expect(container.querySelector('pre')?.textContent).toBe(tab);
 });
 it('does not warn for enharmonic equivalents and identifies unknown origins', () => {

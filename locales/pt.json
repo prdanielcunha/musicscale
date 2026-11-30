@@ -831,6 +831,13 @@
     "import_error": "A importação foi interrompida. As músicas já concluídas foram preservadas; nenhuma música existente foi sobrescrita."
   },
   "technicalParts": {
+    "tab_transposed": "Tablatura transposta ({{shift}} semitons)",
+    "tab_relocated": "Algumas notas foram realocadas para outras cordas, considerando a afinação padrão indicada.",
+    "tab_relative": "Transposição relativa ao material original; tom de referência não confirmado.",
+    "tab_unplayable": "Não foi encontrada uma digitação válida nessa extensão. Exibindo a original.",
+    "tab_unsupported": "Não foi possível transpor esta notação com segurança. Exibindo a original.",
+    "tab_show_original": "Ver original",
+    "tab_show_transposed": "Ver transposta",
     "tab_reference": "Tom de referência: {{key}}",
     "tab_reference_unknown": "Tom de referência não informado.",
     "tab_key_mismatch": "Tablatura em {{reference}}; cifra em {{current}}. Confira o arranjo antes de tocar.",

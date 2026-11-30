@@ -831,6 +831,13 @@
     "import_error": "The import was interrupted. Completed songs were preserved and no existing song was overwritten."
   },
   "technicalParts": {
+    "tab_transposed": "Transposed tablature ({{shift}} semitones)",
+    "tab_relocated": "Some notes were moved to other strings using the indicated standard tuning.",
+    "tab_relative": "Relative transposition of the original material; reference key unconfirmed.",
+    "tab_unplayable": "No valid fingering found in this range. Showing original.",
+    "tab_unsupported": "This notation cannot be transposed safely. Showing original.",
+    "tab_show_original": "Show original",
+    "tab_show_transposed": "Show transposed",
     "tab_reference": "Reference key: {{key}}",
     "tab_reference_unknown": "Reference key not specified.",
     "tab_key_mismatch": "Tab in {{reference}}; chart in {{current}}. Check the arrangement before playing.",

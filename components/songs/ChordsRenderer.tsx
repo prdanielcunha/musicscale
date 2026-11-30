@@ -1,8 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
+import { transposeAsciiTab } from '../../utils/tablatureTranspose';
 import { isChordOnlyCandidate, normalizeChordDocumentStructure } from '../../utils/chordDocumentNormalizer';
-import { classifyLine, LineType, isChordToken, transposeChordWithPreference, isValidKey, areKeysEnharmonicallyEquivalent } from '../../utils/chordEngine';
+import { classifyLine, LineType, isChordToken, transposeChordWithPreference, isValidKey, areKeysEnharmonicallyEquivalent, getSignedSemitones } from '../../utils/chordEngine';
 
 export const getNotesArray = () => [
   "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
@@ -361,10 +362,22 @@ export const TechnicalPassage: React.FC<{
   unplaced?: boolean;
   referenceKey?: string;
   performanceKey?: string;
-}> = ({ content, color, showByDefault, section, unplaced, referenceKey, performanceKey }) => {
+  baseKey?: string;
+  transpose?: number;
+}> = ({ content, color, showByDefault, section, unplaced, referenceKey, performanceKey, baseKey, transpose }) => {
   const { t } = useTranslation();
   const lines = content.split('\n');
   const isTab = lines.some((line, index) => classifyLine(line, index, lines).type === LineType.TAB_LINE);
+  const hasReference = !!referenceKey && isValidKey(referenceKey);
+  const semitones = hasReference && referenceKey
+    ? baseKey && isValidKey(baseKey) && transpose !== undefined
+      ? getSignedSemitones(referenceKey,baseKey).signedSemitones + transpose
+      : performanceKey && isValidKey(performanceKey) ? getSignedSemitones(referenceKey,performanceKey).signedSemitones : 0
+    : transpose ?? 0;
+  const result = React.useMemo(()=>isTab ? transposeAsciiTab(content,semitones) : null,[isTab,content,semitones]);
+  const [original,setOriginal]=React.useState(false);
+  const converted=result?.status==='transposed';
+  const unavailable=result?.status==='unsupported'||result?.status==='unplayable';
   return (
     <details open={isTab && showByDefault} className="group my-2 min-w-0 max-w-full rounded-lg border border-current/15 px-3 text-sm" style={{ color }} onClick={event => event.stopPropagation()}>
       <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
@@ -378,17 +391,22 @@ export const TechnicalPassage: React.FC<{
       </summary>
       {isTab && (
         <div className="whitespace-normal py-2 text-xs opacity-80 space-y-1">
-          <p>{t('technicalParts.key_notice')}</p>
+          {converted ? <p className="font-medium">{t('technicalParts.tab_transposed',{shift:semitones>0?'+'+semitones:String(semitones)})}</p>
+            : <p>{t('technicalParts.key_notice')}</p>}
+          {converted && result.relocated && <p>{t('technicalParts.tab_relocated')}</p>}
+          {converted && !hasReference && <p>{t('technicalParts.tab_relative')}</p>}
+          {unavailable && <p role="alert" className="font-medium">{t(result.status==='unplayable'?'technicalParts.tab_unplayable':'technicalParts.tab_unsupported')}</p>}
+          {converted && <button type="button" className="min-h-11 underline" onClick={()=>setOriginal(value=>!value)}>{t(original?'technicalParts.tab_show_transposed':'technicalParts.tab_show_original')}</button>}
           <p>{referenceKey && isValidKey(referenceKey)
             ? t('technicalParts.tab_reference', {key:referenceKey})
             : t('technicalParts.tab_reference_unknown')}</p>
-          {referenceKey && performanceKey && isValidKey(referenceKey) && isValidKey(performanceKey) &&
+          {(!converted || original) && referenceKey && performanceKey && isValidKey(referenceKey) && isValidKey(performanceKey) &&
             !areKeysEnharmonicallyEquivalent(referenceKey, performanceKey) &&
             <p className="font-medium">{t('technicalParts.tab_key_mismatch',{reference:referenceKey, current:performanceKey})}</p>}
         </div>
       )}
       <pre className="overflow-x-auto whitespace-pre py-2 font-mono text-[0.95em] leading-relaxed" tabIndex={0}>
-        {content.replace(/^\n+|\n+$/g, '')}
+        {(converted && !original ? result.content : content).replace(/^\n+|\n+$/g, '')}
       </pre>
     </details>
   );
@@ -520,7 +538,7 @@ export const ChordsRenderer: React.FC<ChordsRendererProps> = ({
         const isNextLyric = index < parsedContent.length - 1 && parsedContent[index + 1]?.type === "lyric";
 
         if (line.type === "technical") {
-          return <TechnicalPassage key={index} content={line.content} color={activeChordsColor} unplaced={line.unplaced} referenceKey={line.referenceKey} />;
+          return <TechnicalPassage key={index} content={line.content} color={activeChordsColor} unplaced={line.unplaced} referenceKey={line.referenceKey} transpose={transpose} />;
         }
         if (line.type === "section") {
           return (
