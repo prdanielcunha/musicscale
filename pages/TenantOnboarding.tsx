@@ -22,13 +22,13 @@ import {
   seedDefaultEventTypesForOrg,
   seedDefaultLocationsForOrg
 } from "../services/firestoreService";
-import { ArrowRight, SparklesIcon } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 const TenantOnboarding: React.FC = () => {
   const { user, userProfile, organization, subscription, refreshAuthData, isSupportMode } = useAuth();
   const navigate = useNavigate();
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
 
   // If support mode is active, prevent onboarding screen display
   useEffect(() => {
@@ -316,25 +316,26 @@ const TenantOnboarding: React.FC = () => {
           </div>
 
           <h2 className="text-3xl sm:text-4xl font-extrabold mb-3 text-white tracking-tight">
-            Bem-vindo ao MusicScale
+            {t("tenantEntry.welcome")}
           </h2>
           <p className="text-slate-400 font-medium mb-10 text-[15px] leading-relaxed px-4">
-            Você ainda não possui uma assinatura ou vínculo com uma equipe. Escolha como deseja continuar:
+            {t("tenantEntry.description")}
           </p>
 
           <div className="flex flex-col gap-6 text-left">
             {/* Join Existing Org Box */}
             <div className="bg-white/[0.03] backdrop-blur-xl border border-white/[0.08] p-6 sm:p-8 rounded-[24px] shadow-2xl relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 blur-[40px] rounded-full -translate-y-1/2 translate-x-1/2"></div>
-                <h3 className="text-[17px] font-bold text-white mb-2 relative z-10">Já faz parte de uma equipe?</h3>
+                <h3 className="text-[17px] font-bold text-white mb-2 relative z-10">{t("tenantEntry.joinTitle")}</h3>
                 <p className="text-[13px] text-slate-400 mb-5 relative z-10 leading-relaxed">
-                  Insira o e-mail do administrador para solicitar o vínculo à organização.
+                  {t("tenantEntry.joinDescription")}
                 </p>
                 <div className="relative z-10 space-y-3">
                   <input
                     type="email"
                     className="w-full px-5 py-[16px] bg-[#0A0A0E] border border-white/10 focus:border-blue-500/50 rounded-2xl outline-none transition-all text-white placeholder-slate-600 text-[14px]"
-                    placeholder="email@do-administrador.com"
+                    aria-label={t("tenantEntry.ownerEmail")}
+                    placeholder={t("tenantEntry.ownerEmail")}
                     value={joinEmail}
                     onChange={(e) => setJoinEmail(e.target.value)}
                   />
@@ -343,7 +344,7 @@ const TenantOnboarding: React.FC = () => {
                     disabled={loading || !joinEmail.trim()}
                     className="w-full h-[52px] bg-white text-black hover:bg-white/90 rounded-2xl font-bold text-[14px] shadow-[0_0_20px_rgba(255,255,255,0.1)] transition-all"
                   >
-                    {loading ? <Spinner size="sm" /> : "Solicitar Vínculo"}
+                    {loading ? <Spinner size="sm" /> : t("tenantEntry.joinAction")}
                   </Button>
                   {joinFeedback && (
                     <p role={joinFeedback.type === "error" ? "alert" : "status"}
@@ -354,24 +355,20 @@ const TenantOnboarding: React.FC = () => {
                 </div>
             </div>
 
-            {/* Premium Create Org Box */}
+            {/* Free trial entry */}
             <div className="bg-gradient-to-b from-[#1c1c24] to-[#121215] border border-white/[0.08] p-6 sm:p-8 rounded-[24px] shadow-2xl relative overflow-hidden group hover:border-blue-500/30 transition-all duration-500">
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none"></div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-4 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-300 text-[10px] font-bold tracking-[0.1em] uppercase backdrop-blur-md relative z-10">
-                  <SparklesIcon className="w-3 h-3 text-blue-400" />
-                  Premium
-                </div>
-                <h3 className="text-[17px] font-bold text-white mb-2 relative z-10 tracking-tight">Quer criar sua própria organização e acervo?</h3>
+                <h3 className="text-[17px] font-bold text-white mb-2 relative z-10 tracking-tight">{t("tenantEntry.trialTitle")}</h3>
                 <p className="text-[13px] text-slate-400 mb-6 relative z-10 leading-relaxed">
-                  Assine para desbloquear a Biblioteca Viva e gerenciar sua própria equipe de louvor com excelência.
+                  {t("tenantEntry.trialDescription")}
                 </p>
                 <div className="relative z-10">
                   <Button
-                    onClick={() => window.location.href = "https://millionsnest.com/dashboard/musicscale/plans"}
+                    onClick={() => window.location.assign("https://millionsnest.com/trial")}
                     variant="primary"
                     className="w-full h-[52px] rounded-2xl font-bold text-[14px] shadow-[0_0_20px_rgba(59,130,246,0.15)] group-hover:shadow-[0_0_30px_rgba(59,130,246,0.3)] transition-all gap-2"
                   >
-                    Comprar Assinatura
+                    {t("tenantEntry.trialAction")}
                     <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                   </Button>
                 </div>

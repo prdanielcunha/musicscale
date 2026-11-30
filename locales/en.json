@@ -64,6 +64,17 @@
     "previewValidationFailed": "Preview validation failed",
     "ariaLabelClose": "Close"
   },
+  "tenantEntry": {
+    "welcome": "Welcome to MusicScale",
+    "description": "Create an organization to try MusicScale or request access to your existing team.",
+    "joinTitle": "Already part of a team?",
+    "joinDescription": "Enter the administrator’s email to request access to the organization.",
+    "ownerEmail": "admin@example.com",
+    "joinAction": "Request access",
+    "trialTitle": "Create your organization",
+    "trialDescription": "Try MusicScale free for 7 days with no card and no automatic charges.",
+    "trialAction": "Start 7 days free"
+  },
   "dashboardTrial": {
     "active": "Trial active",
     "daysRemaining_one": "{{count}} day left",
