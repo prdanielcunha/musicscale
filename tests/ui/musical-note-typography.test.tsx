@@ -1,5 +1,5 @@
 import React from 'react';
-import {render,screen} from '@testing-library/react';
+import {render} from '@testing-library/react';
 import {describe,it,expect} from 'vitest';
 import {MusicalNote,MusicalChordLine,formatMusicalNote} from '../../components/common/MusicalNote';
 describe('musical note display',()=>{
@@ -19,6 +19,6 @@ describe('musical note display',()=>{
     const {container}=render(<MusicalChordLine value={line}/>);
     expect(container.textContent).toBe('  A♭   C♯m7 | Fm');
     expect(container.querySelectorAll('[class*="w-[1ch]"]')).toHaveLength(2);
-    expect(screen.getByLabelText(line)).toBeTruthy();
+    expect(container.firstElementChild?.getAttribute('aria-label')).toBe(line);
   });
 });
