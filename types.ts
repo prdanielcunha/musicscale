@@ -246,8 +246,8 @@ export interface SongSubmission {
 }
 
 export interface Song {
-  scores?: { id: string; name: string; mime?: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp' | 'text/plain' }[];
-  pendingScores?: { id: string; name: string; mime?: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp' | 'text/plain' }[];
+  scores?: ScoreDescriptor[];
+  pendingScores?: ScoreDescriptor[];
   onboardingStarterPack?: boolean;
   onboardingStarterVersion?: string;
   usageConsumed?: boolean;
@@ -301,6 +301,16 @@ export interface TablatureSetup {
   tuning?: string[];
   capo?: number;
   maxFret?: number;
+}
+
+export type ScoreInstrument = 'guitar' | 'acoustic_guitar' | 'bass' | 'keys' | 'piano' | 'synth' | 'drums' | 'sax' | 'violin' | 'strings' | 'other';
+export interface ScoreDescriptor {
+  id: string;
+  name: string;
+  mime?: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp' | 'text/plain';
+  instrument?: ScoreInstrument;
+  writtenKey?: string;
+  capo?: number;
 }
 
 export interface PopulatedSong extends Song {

@@ -1,6 +1,15 @@
 {
   "readerDesign": {"tools": "Herramientas", "fullscreen": "Pantalla completa", "metronome": "Metrónomo"},
   "materials": {
+    "filterInstrument": "Filtrar por instrumento",
+    "allInstruments": "Todos los instrumentos",
+    "unspecified": "No indicado",
+    "noMatchingMaterials": "Ningún material coincide con el filtro.",
+    "instrument": "Instrumento",
+    "writtenKey": "Tono escrito",
+    "scoreMetadata": "Identificar partitura (opcional)",
+    "scoreMetadataHelp": "Estos datos se asociarán al próximo archivo o texto enviado. La partitura original no se modifica.",
+    "scoreKeyDifference": "Partitura en {{written}}; ejecución en {{current}}. Comprueba el arreglo y la cejilla.",
     "title": "Materiales de la canción",
     "previous": "Página anterior",
     "next": "Página siguiente",
