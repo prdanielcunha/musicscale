@@ -127,3 +127,18 @@ it('uses signed control changes for legacy tabs and returns to original without 
   rerender(<TechnicalPassage content={content} color="#60a5fa" showByDefault transpose={0}/>);
   expect(container.querySelector('pre')?.textContent).toBe(content);
 });
+
+it('keeps the accompaniment outside the collapsed tablature', () => {
+  const { container } = render(<TechnicalPassage content={`[Solo] Am F\nC G\n${tab}`} color="#60a5fa" />);
+  const details = container.querySelector('details')!;
+  expect(details.open).toBe(false);
+  const accompaniment = details.previousElementSibling!;
+  expect(accompaniment.textContent).toContain('C G');
+  expect(accompaniment.textContent).toContain('Am F');
+});
+
+it('shows chord-only solos without requiring a disclosure to view the base', () => {
+  const { container } = render(<TechnicalPassage content={'[Solo]\nAm F'} color="#60a5fa" />);
+  expect(container.textContent).toContain('Am F');
+  expect(container.querySelector('details')).toBeNull();
+});
