@@ -1,6 +1,6 @@
 {
   "stageDock": {"previous": "Canción anterior", "exit": "Salir del repertorio", "order": "Orden del repertorio", "scale": "Repertorio", "next": "Siguiente canción", "finish": "Concluir repertorio", "pause": "Pausar desplazamiento", "play": "Iniciar desplazamiento", "slower": "Reducir velocidad", "faster": "Aumentar velocidad", "key": "Tono", "speed": "Vel."},
-  "readerDesign": {"tools": "Herramientas", "fullscreen": "Pantalla completa", "metronome": "Metrónomo", "appearance": "Apariencia", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Bajar el tono", "raiseKey": "Subir el tono", "smallerText": "Reducir el texto", "largerText": "Aumentar el texto"},
+  "readerDesign": {"tools": "Herramientas", "fullscreen": "Pantalla completa", "metronome": "Metrónomo", "appearance": "Apariencia", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Bajar el tono", "raiseKey": "Subir el tono", "smallerText": "Reducir el texto", "largerText": "Aumentar el texto", "backToTools": "Volver a herramientas", "closeStageTool": "Cerrar herramienta", "chartText": "Texto del cifrado"},
   "materials": {
     "noScore": "Sin partitura",
     "addScore": "Añadir partitura",
@@ -1761,6 +1761,7 @@
     "staticExportNote": "Exportación estática (no sincroniza cambios futuros automáticamente)"
   },
   "common": {
+    "cancel": "Cancelar",
     "close": "Cerrar",
     "error": "Error",
     "code": "Código:",
