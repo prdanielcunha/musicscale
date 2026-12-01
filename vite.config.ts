@@ -75,6 +75,11 @@ export default defineConfig(({ mode }) => {
             importScripts: ['/sw-migration-rescue.js'],
             runtimeCaching: [
               {
+                urlPattern: ({url,sameOrigin}) => sameOrigin && /^\/assets\/(?:ScoreReader-[^/]+\.js|pdf\.worker\.min-[^/]+\.mjs)$/.test(url.pathname),
+                handler: 'CacheFirst',
+                options: { cacheName: 'musicscale-score-reader-runtime', expiration: {maxEntries: 6, maxAgeSeconds: 60*60*24*14}, cacheableResponse: {statuses:[200]} }
+              },
+              {
                 urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
                 handler: 'CacheFirst',
                 options: {
