@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const fixture = vi.hoisted(() => ({
   save: vi.fn(), refresh: vi.fn(), toast: vi.fn(), permissions: {} as any, profile: { uid: 'u1' },
@@ -55,9 +55,48 @@ describe('save a changed performance key', () => {
     expect(footer).toContainElement(screen.getByRole('button', { name: 'stageDock.play' }));
     fireEvent.click(order);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Second chart/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Second chart/ }));
     expect(onNavigate).toHaveBeenCalledWith(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  it('shows adjacent song titles with truncation and navigates both ways', () => {
+    const onNavigate = vi.fn();
+    const songs = [{ ...fixture.song, id: 's0', title: 'Previous very long song title' }, fixture.song, { ...fixture.song, id: 's2', title: 'Next very long song title' }];
+    render(<ChordsViewerModal isOpen onClose={vi.fn()} song={fixture.song as any} onSave={vi.fn()} isSubmitting={false} scaleContext={{ scaleId: 'scale1', currentIndex: 1, songs: songs as any }} onNavigate={onNavigate} />);
+    const previous = screen.getByTestId('performance-previous-song');
+    const next = screen.getByTestId('performance-next-song');
+    expect(previous).toHaveTextContent(songs[0].title);
+    expect(next).toHaveTextContent(songs[2].title);
+    expect(within(next).getByText(songs[2].title)).toHaveClass('truncate');
+    fireEvent.click(previous);
+    fireEvent.click(next);
+    expect(onNavigate.mock.calls).toEqual([['previous'], ['next']]);
+  });
+  it('returns from Pad to tools and closes the metronome and tools', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'readerDesign.tools' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Pad de palco' }));
+    const pad = screen.getByTestId('performance-pad-panel');
+    fireEvent.click(within(pad).getByRole('button', { name: 'readerDesign.backToTools' }));
+    expect(screen.getByRole('dialog', { name: 'readerDesign.tools' })).toBeInTheDocument();
+    expect(pad).toHaveStyle({ display: 'none' });
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Pad de palco' }));
+    expect(pad).not.toHaveStyle({ display: 'none' });
+    fireEvent.click(within(pad).getByRole('button', { name: 'readerDesign.backToTools' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir metrônomo de palco' }));
+    const metronome = screen.getByTestId('performance-metronome-panel');
+    fireEvent.click(within(metronome).getByRole('button', { name: 'common.close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'readerDesign.tools' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'readerDesign.tools' })).getByRole('button', { name: 'common.close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  it('opens and cancels the accessible chart editor', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'readerDesign.tools' }));
+    fireEvent.click(screen.getByText('premiumV2.performance.edit'));
+    expect(screen.getByRole('textbox', { name: 'readerDesign.chartText' })).toHaveValue(fixture.song.chords);
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    expect(screen.queryByRole('textbox', { name: 'readerDesign.chartText' })).not.toBeInTheDocument();
   });
   it('keeps format switching and pending save outside the scrolling chart', () => {
     const switchToLyrics = vi.fn();
