@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { arrayUnion, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { useTranslation } from 'react-i18next';
+import { ChevronRight, FileImage, FileMusic, FileText, Guitar, Upload } from 'lucide-react';
 import { auth, db } from '../../services/firebase';
 import type { Song, TablatureSetup, ScoreDescriptor, ScoreInstrument } from '../../types';
 import { SCORE_INSTRUMENTS, SCORE_KEYS, parseScoreMetadata, scoreIdentity } from '../../utils/scoreMetadata';
@@ -21,6 +22,7 @@ const supportedFiles: Record<string, ScoreMime> = {
   pdf:'application/pdf', png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', txt:'text/plain',
 };
 const allowedTypes = Object.values(supportedFiles);
+const materialAction = 'flex min-h-12 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-2.5 py-2 text-left text-xs font-medium text-slate-100 transition-colors hover:bg-violet-300/10 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-violet-300';
 function fileMime(file: File): ScoreMime | undefined {
   const extension = file.name.split('.').pop()?.toLowerCase() || '';
   return allowedTypes.find(type => type === file.type) || supportedFiles[extension];
@@ -28,11 +30,12 @@ function fileMime(file: File): ScoreMime | undefined {
 
 interface MaterialsProps {
   song: Pick<Song, 'id' | 'organizationId' | 'chords' | 'scores'>; offlineScope?: ScoreScope; performanceKey?: string; canEdit: boolean; close: () => void;
+  onScoresChange?: (scores: ScoreDescriptor[]) => void;
   onTab: (tab: {section: string; content: string; referenceKey?: string; setup?: TablatureSetup}) => void;
 }
-const SongMaterials: React.FC<MaterialsProps> = ({song, offlineScope, performanceKey, canEdit, close, onTab}) => {
+const SongMaterials: React.FC<MaterialsProps> = ({song, offlineScope, performanceKey, canEdit, close, onScoresChange, onTab}) => {
   const {t} = useTranslation();
-  const [scores, setScores] = useState<Score[]>([]);
+  const [scores, setScores] = useState<Score[]>(() => navigator.onLine ? song.scores || [] : []);
   const [offlineIds,setOfflineIds]=useState<string[]>([]);
   const scopeValid=!!offlineScope&&offlineScope.songId===song.id&&offlineScope.organizationId===song.organizationId&&offlineScope.userId===auth.currentUser?.uid;
   const scopeRef=React.useRef(offlineScope);
@@ -61,6 +64,8 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, offlineScope, performanc
   const [scoreText,setScoreText] = useState('');
   const sections = useMemo(() => buildSongSectionNavigatorItems(parseChordsAndLyrics(song.chords || '')), [song.chords]);
   const endpoint = '/api/song-materials/' + encodeURIComponent(song.id) + '/scores';
+  const fileInput = React.useRef<HTMLInputElement>(null);
+  useEffect(() => { if (ready) onScoresChange?.(scores); }, [ready, scores, onScoresChange]);
   useEffect(() => {
     let active = true;
     getDoc(doc(db, 'songs', song.id)).then(snapshot => {
@@ -158,7 +163,7 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, offlineScope, performanc
     if(metadata.capo!==undefined)params.set('capo',String(metadata.capo));
     const response = await request(endpoint + '?' + params, {method: 'POST', body: file, headers: {'content-type':mime}});
     const {id} = await response.json();
-    setScores(prev => mergeScoreDescriptors(prev, [{id, name, mime,...metadata}])); setMessage('saved');
+    setScores(prev => mergeScoreDescriptors(prev, [{id, name, mime,...metadata}])); setReady(true); setMessage('saved');
     return true;
   }
   async function saveText() {
@@ -178,71 +183,105 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, offlineScope, performanc
   }
 
   return <>
-    <Modal isOpen title={t('materials.title')} onClose={close} zIndexClass="z-[260]">
-      <div className="space-y-4">
-        {ready && scores.length === 0 && <p>{t('materials.empty')}</p>}
-        {scores.length>0 && <label className="block">{t('materials.filterInstrument')}<select className="input-base" value={instrumentFilter} onChange={e=>setInstrumentFilter(e.target.value)}>
+    <Modal isOpen title={
+      <div className="flex items-center gap-3">
+        <span className="grid size-10 place-items-center rounded-xl border border-violet-300/25 bg-violet-300/12 text-violet-200"><FileMusic size={21} aria-hidden="true" /></span>
+        <h3 className="text-lg font-semibold tracking-tight text-white">{t('materials.title')}</h3>
+      </div>
+    } onClose={close} maxWidth="max-w-lg" zIndexClass="z-[260]">
+      <div className="space-y-4 text-slate-100">
+        {ready && scores.length === 0 && (
+          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3.5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white/[0.055] text-slate-400"><FileMusic size={19} aria-hidden="true" /></span>
+            <p className="text-sm text-slate-300">{t('materials.empty')}</p>
+          </div>
+        )}
+        {scores.length>1 && <label className="block space-y-1.5 text-xs font-medium text-slate-300">{t('materials.filterInstrument')}<select className="input-base" value={instrumentFilter} onChange={e=>setInstrumentFilter(e.target.value)}>
           <option value="">{t('materials.allInstruments')}</option>
           <option value="unknown">{t('materials.unspecified')}</option>
           {SCORE_INSTRUMENTS.map(item=><option key={item} value={item}>{t('technicalParts.instrument.'+item)}</option>)}
         </select></label>}
         {ready && scores.length>0 && visibleScores.length===0 && <p>{t('materials.noMatchingMaterials')}</p>}
-        {visibleScores.map(score => <div key={scoreIdentity(score)} className="rounded-xl border border-current/10 p-3 space-y-2">
-          <Button disabled={busy} onClick={() => run(()=>openScore(score))}>{score.name}</Button>
-          {activeScope && <div className="flex flex-wrap items-center gap-2">
-            {offlineIds.includes(score.id)?<>
-              <span className="text-sm">{t('materials.offlineSaved')}</span>
-              <Button disabled={busy} onClick={()=>run(async()=>{
-                const scope=activeScope;
-                const storage=await import('../../services/offline/scoreStorage');
-                await storage.removeOfflineScore(scope,score.id);
-                if(sameScope(scope))setOfflineIds(await storage.listOfflineScoreIds(scope));
-              })}>{t('materials.removeOffline')}</Button>
-              <Button disabled={busy||!navigator.onLine} onClick={()=>run(()=>prepareOffline(score))}>{t('materials.refreshOffline')}</Button>
-            </>:<Button disabled={busy||!navigator.onLine} onClick={()=>run(()=>prepareOffline(score))}>{t('materials.prepareOffline')}</Button>}
-          </div>}
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm opacity-80">
-            <span>{score.instrument?t('technicalParts.instrument.'+score.instrument):t('materials.unspecified')}</span>
-            {score.writtenKey && <span>{t('materials.writtenKey')}: <MusicalNote value={score.writtenKey}/></span>}
-            {score.capo!==undefined && <span>{t('technicalParts.tab_capo')}: {score.capo}</span>}
-          </div>
-          {score.writtenKey && performanceKey && isValidKey(performanceKey) &&
-            !areKeysEnharmonicallyEquivalent(score.writtenKey,performanceKey) &&
-            <p className="text-sm font-medium">{t('materials.scoreKeyDifference',{written:formatMusicalNote(score.writtenKey),current:formatMusicalNote(performanceKey)})}</p>}
-        </div>)}
+        {visibleScores.map(score => {
+          const extension = score.name.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
+          const mime = score.mime || (extension ? supportedFiles[extension] : undefined);
+          const FormatIcon = mime?.startsWith('image/') ? FileImage : mime === 'text/plain' ? FileText : FileMusic;
+          const format = mime === 'application/pdf' ? 'PDF' : extension && supportedFiles[extension] ? extension.toUpperCase() : undefined;
+          return <article key={scoreIdentity(score)} className="overflow-hidden rounded-2xl border border-white/10 bg-[#15151f]">
+            <button type="button" disabled={busy} aria-label={score.name} onClick={() => void run(()=>openScore(score))}
+              className="flex min-h-[68px] w-full items-center gap-3 p-3 text-left transition-colors hover:bg-violet-300/10 disabled:opacity-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-violet-300">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-300/12 text-violet-200"><FormatIcon size={22} aria-hidden="true" /></span>
+              <span className="min-w-0 flex-1 space-y-1">
+                <span className="block break-words text-sm font-semibold">{score.name}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400">
+                  {format && <span className="font-semibold text-violet-200">{format}</span>}
+                  {score.instrument && <span>{t('technicalParts.instrument.'+score.instrument)}</span>}
+                  {score.writtenKey && <span>{t('materials.writtenKey')} <MusicalNote value={score.writtenKey}/></span>}
+                  {score.capo!==undefined && <span>{t('technicalParts.tab_capo')} {score.capo}</span>}
+                </span>
+              </span>
+              <ChevronRight size={17} aria-hidden="true" className="shrink-0 text-slate-400" />
+            </button>
+            {score.writtenKey && performanceKey && isValidKey(performanceKey) &&
+              !areKeysEnharmonicallyEquivalent(score.writtenKey,performanceKey) &&
+              <p className="mx-3 mb-3 rounded-lg bg-amber-300/10 px-2.5 py-2 text-xs font-medium text-amber-200">{t('materials.scoreKeyDifference',{written:formatMusicalNote(score.writtenKey),current:formatMusicalNote(performanceKey)})}</p>}
+            {activeScope && <div className="flex flex-wrap items-center gap-x-3 border-t border-white/[0.07] px-3 py-2">
+              {offlineIds.includes(score.id)?<>
+                <span className="text-sm">{t('materials.offlineSaved')}</span>
+                <Button disabled={busy} onClick={()=>run(async()=>{
+                  const scope=activeScope;
+                  const storage=await import('../../services/offline/scoreStorage');
+                  await storage.removeOfflineScore(scope,score.id);
+                  if(sameScope(scope))setOfflineIds(await storage.listOfflineScoreIds(scope));
+                })}>{t('materials.removeOffline')}</Button>
+                <Button disabled={busy||!navigator.onLine} onClick={()=>run(()=>prepareOffline(score))}>{t('materials.refreshOffline')}</Button>
+              </>:<Button disabled={busy||!navigator.onLine} onClick={()=>run(()=>prepareOffline(score))}>{t('materials.prepareOffline')}</Button>}
+            </div>}
+          </article>;
+        })}
         {canEdit && <>
-          <details className="rounded-xl border border-current/10 p-3">
-            <summary className="min-h-11 cursor-pointer font-medium">{t('materials.scoreMetadata')}</summary>
-            <div className="space-y-3 pt-2">
-              <label className="block">{t('materials.instrument')}<select className="input-base" value={scoreInstrument} onChange={e=>setScoreInstrument(e.target.value as ScoreInstrument|'')}>
-                <option value="">{t('materials.unspecified')}</option>
-                {SCORE_INSTRUMENTS.map(item=><option key={item} value={item}>{t('technicalParts.instrument.'+item)}</option>)}
-              </select></label>
-              <label className="block">{t('materials.writtenKey')}<select className="input-base" value={writtenKey} onChange={e=>setWrittenKey(e.target.value)}>
-                <option value="">{t('materials.unspecified')}</option>
-                {SCORE_KEYS.map(key=><option key={key} value={key}>{formatMusicalNote(key)}</option>)}
-              </select></label>
-              <label className="block">{t('technicalParts.tab_capo')}<select className="input-base" value={scoreCapo} onChange={e=>setScoreCapo(e.target.value)}>
-                <option value="">{t('materials.unspecified')}</option>
-                {Array.from({length:13},(_,i)=><option key={i} value={i}>{i}</option>)}
-              </select></label>
-              <p className="text-sm opacity-75">{t('materials.scoreMetadataHelp')}</p>
-            </div>
-          </details>
-          <label className="block">{t('materials.upload')}
-            <input className="block w-full py-2" type="file" accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,.pdf,.png,.jpg,.jpeg,.webp,.txt" disabled={busy} onChange={e => {
+          <div className="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
+            <button type="button" disabled={busy} onClick={() => fileInput.current?.click()}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-200 px-3 py-2 text-sm font-semibold text-violet-950 transition-colors hover:bg-violet-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300">
+              <Upload size={17} aria-hidden="true" />{t('materials.upload')}
+            </button>
+            <input ref={fileInput} aria-label={t('materials.upload')} hidden type="file" accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,.pdf,.png,.jpg,.jpeg,.webp,.txt" disabled={busy} onChange={e => {
               const file = e.target.files?.[0]; e.target.value = ''; if (file) void run(async () => { await upload(file); });
             }}/>
-          </label>
-          <p className="text-sm opacity-75">{t('materials.formats')}</p>
-          <Button disabled={busy} onClick={() => setTextOpen(!textOpen)}>{t('materials.pasteScore')}</Button>
-          {textOpen && <div className="space-y-3">
+            <p className="mt-2 px-1 text-xs leading-relaxed text-slate-400">{t('materials.formats')}</p>
+            <details className="group mt-2 border-t border-white/10 px-1">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-slate-300 [&::-webkit-details-marker]:hidden">{t('materials.scoreMetadata')}<ChevronRight size={15} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-90" /></summary>
+              <div className="space-y-3 pt-2">
+                <label className="block">{t('materials.instrument')}<select className="input-base" value={scoreInstrument} onChange={e=>setScoreInstrument(e.target.value as ScoreInstrument|'')}>
+                  <option value="">{t('materials.unspecified')}</option>
+                  {SCORE_INSTRUMENTS.map(item=><option key={item} value={item}>{t('technicalParts.instrument.'+item)}</option>)}
+                </select></label>
+                <label className="block">{t('materials.writtenKey')}<select className="input-base" value={writtenKey} onChange={e=>setWrittenKey(e.target.value)}>
+                  <option value="">{t('materials.unspecified')}</option>
+                  {SCORE_KEYS.map(key=><option key={key} value={key}>{formatMusicalNote(key)}</option>)}
+                </select></label>
+                <label className="block">{t('technicalParts.tab_capo')}<select className="input-base" value={scoreCapo} onChange={e=>setScoreCapo(e.target.value)}>
+                  <option value="">{t('materials.unspecified')}</option>
+                  {Array.from({length:13},(_,i)=><option key={i} value={i}>{i}</option>)}
+                </select></label>
+                <p className="text-sm opacity-75">{t('materials.scoreMetadataHelp')}</p>
+              </div>
+            </details>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className={materialAction} disabled={busy} aria-expanded={textOpen} onClick={() => { setEditing(false); setTextOpen(!textOpen); }}>
+              <FileText size={16} className="shrink-0 text-violet-200" aria-hidden="true" />{t('materials.pasteScore')}
+            </button>
+            <button type="button" className={materialAction} disabled={busy} aria-expanded={editing} onClick={() => { setTextOpen(false); setEditing(!editing); }}>
+              <Guitar size={16} className="shrink-0 text-violet-200" aria-hidden="true" />{t('materials.addTab')}
+            </button>
+          </div>
+          {textOpen && <div className="space-y-3 rounded-xl border border-white/10 p-3 text-sm">
             <label className="block">{t('materials.scoreName')}<input className="input-base" maxLength={136} value={textName} onChange={e=>setTextName(e.target.value)} /></label>
             <label className="block">{t('materials.scoreText')}<textarea className="input-base font-mono" wrap="off" rows={8} maxLength={64000} value={scoreText} onChange={e=>setScoreText(e.target.value)} /></label>
             <Button disabled={busy || !textName.trim() || !scoreText.trim()} onClick={() => run(saveText)}>{t('materials.saveScore')}</Button>
           </div>}
-          <Button disabled={busy} onClick={() => setEditing(!editing)}>{t('materials.addTab')}</Button>
-          {editing && <div className="space-y-3">
+          {editing && <div className="space-y-3 rounded-xl border border-white/10 p-3 text-sm">
             <label className="block">{t('materials.position')}<select className="input-base" value={section} onChange={e => setSection(e.target.value)}>
               <option value="">{t('materials.whole')}</option>
               {sections.map(s => <option key={s.index} value={s.displayLabel}>{s.displayLabel}</option>)}
@@ -263,7 +302,9 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, offlineScope, performanc
             <Button disabled={busy || !content.trim() || (setupOpen && (tuningInvalid || capo>maxFret))} onClick={() => run(addTab)}>{t('materials.saveTab')}</Button>
           </div>}
         </>}
-        <p role="status">{busy ? t('materials.working') : message && t('materials.' + message)}</p>
+        {(busy || message || !ready) && <p role="status" className="text-sm text-slate-300">
+          {busy || !message ? t('materials.working') : t('materials.' + message)}
+        </p>}
       </div>
     </Modal>
     {reader && <Suspense fallback={<p role="status">{t('materials.working')}</p>}>
@@ -273,7 +314,7 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, offlineScope, performanc
             onEditCopy={canEdit && reader.mime === 'text/plain' ? (value:string) => {
               setTextName(reader.name.replace(/\.txt$/i,'') + ' - ' + t('materials.copy'));
               setScoreInstrument(reader.descriptor.instrument??''); setWrittenKey(reader.descriptor.writtenKey??''); setScoreCapo(reader.descriptor.capo===undefined?'':String(reader.descriptor.capo));
-              setScoreText(value); setTextOpen(true); setReader(undefined);
+              setScoreText(value); setEditing(false); setTextOpen(true); setReader(undefined);
             } : undefined} />}
     </Suspense>}
   </>;

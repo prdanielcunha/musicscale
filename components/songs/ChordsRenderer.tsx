@@ -372,7 +372,21 @@ export const TechnicalPassage: React.FC<{
 }> = ({ content, color, showByDefault, section, unplaced, referenceKey, performanceKey, baseKey, transpose, setup }) => {
   const { t } = useTranslation();
   const lines = content.split('\n');
-  const isTab = lines.some((line, index) => classifyLine(line, index, lines).type === LineType.TAB_LINE) || (!!setup?.tuning && hasAsciiTabRows(content));
+  const isTabRow = (line: string, index: number) =>
+    classifyLine(line, index, lines).type === LineType.TAB_LINE || (!!setup?.tuning && hasAsciiTabRows(line));
+  const isTab = lines.some(isTabRow);
+  const accompaniment = lines.flatMap((line, index) => {
+    if (!line.trim() || isTabRow(line, index)) return [];
+    const section = splitSongSectionPrefix(line);
+    if (section && (!section.remainder || isChordLine(section.remainder))) {
+      return [{ index, label: section.label, chords: section.remainder.trim() }];
+    }
+    if (/^\[?(?:parte|part)\s+\d+\s+(?:de|of)\s+\d+\]?$/i.test(line.trim())) {
+      return [{ index, label: line.trim(), chords: '' }];
+    }
+    return isChordLine(line) ? [{ index, label: '', chords: line }] : [];
+  });
+  const hasSoloContent = isTab || accompaniment.length < lines.filter(line => line.trim()).length;
   const hasReference = !!referenceKey && isValidKey(referenceKey);
   const semitones = hasReference && referenceKey
     ? baseKey && isValidKey(baseKey) && transpose !== undefined
@@ -384,37 +398,49 @@ export const TechnicalPassage: React.FC<{
   const converted=result?.status==='transposed';
   const unavailable=result?.status==='unsupported'||result?.status==='unplayable';
   return (
-    <details open={isTab && showByDefault} className="group my-2 min-w-0 max-w-full rounded-lg border border-current/15 px-3 text-sm" style={{ color }} onClick={event => event.stopPropagation()}>
-      <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
-        <span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
-        <span className="group-open:hidden">
-          {unplaced ? t('technicalParts.view_unplaced_tab') :
-            isTab && section ? t('technicalParts.view_tab_in_section', { section }) :
-              isTab ? t('technicalParts.view_tab') : t('technicalParts.view_solo')}
-        </span>
-        <span className="hidden group-open:inline">{isTab ? t('technicalParts.hide_tab') : t('technicalParts.hide_solo')}</span>
-      </summary>
-      {isTab && (
-        <div className="whitespace-normal py-2 text-xs opacity-80 space-y-1">
-          {converted && !original ? <p className="font-medium">{t('technicalParts.tab_transposed',{shift:semitones>0?'+'+semitones:String(semitones)})}</p>
-            : <p>{t('technicalParts.key_notice')}</p>}
-          {converted && !original && result.relocated && <p>{t('technicalParts.tab_relocated')}</p>}
-          {converted && !original && !hasReference && <p>{t('technicalParts.tab_relative')}</p>}
-          {unavailable && <p role="alert" className="font-medium">{t(result.status==='unplayable'?'technicalParts.tab_unplayable':'technicalParts.tab_unsupported')}</p>}
-          {converted && <button type="button" className="min-h-11 underline" onClick={()=>setOriginal(value=>!value)}>{t(original?'technicalParts.tab_show_transposed':'technicalParts.tab_show_original')}</button>}
-          {setup && <p>{t('technicalParts.tab_setup_summary',{tuning:setup.tuning?.join(' ') || t('technicalParts.tab_tuning_auto'),capo:setup.capo??0,frets:setup.maxFret??24})}</p>}
-          <p>{referenceKey && isValidKey(referenceKey)
-            ? t('technicalParts.tab_reference', {key:referenceKey})
-            : t('technicalParts.tab_reference_unknown')}</p>
-          {(!converted || original) && referenceKey && performanceKey && isValidKey(referenceKey) && isValidKey(performanceKey) &&
-            !areKeysEnharmonicallyEquivalent(referenceKey, performanceKey) &&
-            <p className="font-medium">{t('technicalParts.tab_key_mismatch',{reference:referenceKey, current:performanceKey})}</p>}
+    <div className="group/passage my-3 min-w-0 max-w-full" style={{ color }} onClick={event => event.stopPropagation()}>
+      {accompaniment.length > 0 && (
+        <div className="space-y-0.5 border-l-2 border-current/25 pl-3 group-has-[>details[open]]/passage:hidden">
+          {accompaniment.map(({ index, label, chords }) => (
+            <div key={index} className="flex flex-wrap items-baseline gap-x-3">
+              {label && <span className="font-sans text-[0.75em] font-semibold">{label}</span>}
+              {chords && <span className="font-mono font-semibold"><MusicalChordLine value={chords} /></span>}
+            </div>
+          ))}
         </div>
       )}
-      <pre className="overflow-x-auto whitespace-pre py-2 font-mono text-[0.95em] leading-relaxed" tabIndex={0}>
-        {(converted && !original ? result.content : content).replace(/^\n+|\n+$/g, '')}
-      </pre>
-    </details>
+      {hasSoloContent && <details open={isTab && showByDefault} className="group mt-1 min-w-0 max-w-full rounded-lg border border-current/15 px-3 text-sm">
+        <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
+          <span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
+          <span className="group-open:hidden">
+            {unplaced ? t('technicalParts.view_unplaced_tab') :
+              isTab && section ? t('technicalParts.view_tab_in_section', { section }) :
+                isTab ? t('technicalParts.view_tab') : t('technicalParts.view_solo')}
+          </span>
+          <span className="hidden group-open:inline">{isTab ? t('technicalParts.hide_tab') : t('technicalParts.hide_solo')}</span>
+        </summary>
+        {isTab && (
+          <div className="whitespace-normal py-2 text-xs opacity-80 space-y-1">
+            {converted && !original ? <p className="font-medium">{t('technicalParts.tab_transposed',{shift:semitones>0?'+'+semitones:String(semitones)})}</p>
+              : <p>{t('technicalParts.key_notice')}</p>}
+            {converted && !original && result.relocated && <p>{t('technicalParts.tab_relocated')}</p>}
+            {converted && !original && !hasReference && <p>{t('technicalParts.tab_relative')}</p>}
+            {unavailable && <p role="alert" className="font-medium">{t(result.status==='unplayable'?'technicalParts.tab_unplayable':'technicalParts.tab_unsupported')}</p>}
+            {converted && <button type="button" className="min-h-11 underline" onClick={()=>setOriginal(value=>!value)}>{t(original?'technicalParts.tab_show_transposed':'technicalParts.tab_show_original')}</button>}
+            {setup && <p>{t('technicalParts.tab_setup_summary',{tuning:setup.tuning?.join(' ') || t('technicalParts.tab_tuning_auto'),capo:setup.capo??0,frets:setup.maxFret??24})}</p>}
+            <p>{referenceKey && isValidKey(referenceKey)
+              ? t('technicalParts.tab_reference', {key:referenceKey})
+              : t('technicalParts.tab_reference_unknown')}</p>
+            {(!converted || original) && referenceKey && performanceKey && isValidKey(referenceKey) && isValidKey(performanceKey) &&
+              !areKeysEnharmonicallyEquivalent(referenceKey, performanceKey) &&
+              <p className="font-medium">{t('technicalParts.tab_key_mismatch',{reference:referenceKey, current:performanceKey})}</p>}
+          </div>
+        )}
+        <pre className="overflow-x-auto whitespace-pre py-2 font-mono text-[0.95em] leading-relaxed" tabIndex={0}>
+          {(converted && !original ? result.content : content).replace(/^\n+|\n+$/g, '')}
+        </pre>
+      </details>}
+    </div>
   );
 };
 

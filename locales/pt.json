@@ -1,7 +1,11 @@
 {
   "stageDock": {"previous": "Música anterior", "exit": "Sair da escala", "order": "Ordem da escala", "scale": "Escala", "next": "Próxima música", "finish": "Concluir escala", "pause": "Pausar rolagem", "play": "Iniciar rolagem", "slower": "Diminuir velocidade", "faster": "Aumentar velocidade", "key": "Tom", "speed": "Vel."},
-  "readerDesign": {"tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo"},
+  "readerDesign": {"tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo", "appearance": "Aparência", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Diminuir o tom", "raiseKey": "Subir o tom", "smallerText": "Diminuir o texto", "largerText": "Aumentar o texto"},
   "materials": {
+    "noScore": "Sem partitura",
+    "addScore": "Adicionar partitura",
+    "scoreCount_one": "{{count}} partitura",
+    "scoreCount_other": "{{count}} partituras",
     "prepareOffline": "Preparar offline",
     "removeOffline": "Remover cópia local",
     "refreshOffline": "Atualizar cópia",
@@ -634,6 +638,10 @@
         "songRemoved": "“{{song}}” foi removida.",
         "songKeyChanged": "“{{song}}”: tom {{from}} → {{to}}.",
         "songOrderChanged": "“{{song}}”: posição {{from}} → {{to}}.",
+        "songBpmChanged": "“{{song}}”: BPM {{from}} → {{to}}.",
+        "dateChanged": "Data: {{from}} → {{to}}.",
+        "eventChanged": "Evento: {{from}} → {{to}}.",
+        "durationChanged": "Duração: {{from}} min → {{to}} min.",
         "timeChanged": "Horário: {{from}} → {{to}}.",
         "locationChanged": "Local: {{from}} → {{to}}.",
         "roleChanged": "Sua função: {{from}} → {{to}}."

@@ -1,3 +1,4 @@
+import { mergeScoreDescriptors } from "./scoreDescriptors";
 import SongMaterials from './SongMaterials';
 import { MusicalNote, MusicalChordLine } from '../common/MusicalNote';
 import { mergeTabDescriptors } from '../../utils/tablatureTranspose';
@@ -10,10 +11,10 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
-import type { PopulatedSong, ScaleSongNavigationContext } from "../../types";
+import type { PopulatedSong, ScaleSongNavigationContext, ScoreDescriptor } from "../../types";
 import Button from "../common/Button";
 import Modal from "../common/Modal";
-import { ChevronLeft, ChevronRight, ListMusic, Save, SlidersHorizontal, X } from "lucide-react";
+import { AudioLines, ChevronLeft, ChevronRight, FileMusic, ListMusic, Pencil, Plus, Timer, Save, SlidersHorizontal, X } from "lucide-react";
 import { useToast } from "../../contexts/ToastContext";
 import { requestChordRepair } from "../../services/chordRepairClient";
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
@@ -21,9 +22,7 @@ import { areKeysEnharmonicallyEquivalent, isValidKey, resolveChordContentSourceK
 import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { KeyIcon } from "../icons/KeyIcon";
-import { BpmIcon } from "../icons/BpmIcon";
 import Spinner from "../common/Spinner";
-import { SettingsIcon } from "../icons/SettingsIcon";
 import { useApi } from "../../contexts/ApiContext";
 import { ChevronLeftIcon } from "../icons/ChevronLeftIcon";
 import { ChevronRightIcon } from "../icons/ChevronRightIcon";
@@ -116,24 +115,6 @@ const CloseIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
     />
   </svg>
 );
-const EditIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    fill="none"
-    viewBox="0 0 24 24"
-    strokeWidth={1.5}
-    stroke="currentColor"
-    className="w-5 h-5"
-    {...props}
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125"
-    />
-  </svg>
-);
-
 import {
   getNotesArray,
   getKeyDifference,
@@ -152,6 +133,9 @@ const fontFamilies = [
   { name: "Modern", class: "font-sans" },
   { name: "Editorial", class: "font-serif" },
 ];
+
+const toolTile = "flex min-h-[68px] flex-col items-start justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2 text-left text-xs font-medium text-slate-100 transition-colors hover:border-violet-300/35 hover:bg-violet-300/10 focus-visible:outline-2 focus-visible:outline-violet-300";
+const stepButton = "grid size-11 place-items-center rounded-lg text-lg text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-violet-300";
 
 const defaultSettings = {
   fontSize: 19,
@@ -191,9 +175,9 @@ const ColorPicker: React.FC<{
   return (
     <div
       ref={pickerRef}
-      className="relative flex items-center justify-between w-full"
+      className="relative flex min-h-11 min-w-0 items-center justify-between gap-1"
     >
-      <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
+      <span className="text-xs font-medium text-slate-300">
         {label}
       </span>
       <button
@@ -203,10 +187,12 @@ const ColorPicker: React.FC<{
           setIsOpen(!isOpen);
         }}
         className="w-8 h-8 rounded-full border border-slate-200 dark:border-white/10 shrink-0 outline-none ring-offset-2 dark:ring-offset-slate-900 focus:ring-2 focus:ring-primary/50 transition-transform hover:scale-105"
+        aria-label={label}
+        aria-expanded={isOpen}
         style={{ backgroundColor: selectedColor || "#000000" }}
       />
       {isOpen && (
-        <div className="absolute right-0 bottom-12 p-3 bg-white/95 dark:bg-slate-800/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-2xl shadow-xl flex flex-wrap gap-2 w-48 z-10 animate-scale-in">
+        <div className="absolute right-0 bottom-11 p-2 bg-white/95 dark:bg-slate-800/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-2xl shadow-xl flex flex-wrap gap-1 w-32 z-10 animate-scale-in">
           {colors.map((color) => (
             <button
               key={color}
@@ -217,6 +203,8 @@ const ColorPicker: React.FC<{
                 setIsOpen(false);
               }}
               className={`w-8 h-8 rounded-full transition-transform hover:scale-110 ${(selectedColor || "").toLowerCase() === color.toLowerCase() ? "ring-2 ring-primary ring-offset-2 dark:ring-offset-slate-800" : ""}`}
+              aria-label={color}
+              aria-pressed={selectedColor === color}
               style={{ backgroundColor: color }}
             />
           ))}
@@ -274,6 +262,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   }));
   const [songOrderOpen, setSongOrderOpen] = useState(false);
   const [materialsOpen, setMaterialsOpen] = useState(false);
+  const [materialSnapshot, setMaterialSnapshot] = useState<{ scope: string; scores: ScoreDescriptor[] }>();
   const [showTabsByDefault, setShowTabsByDefault] = useState(false);
   const tablaturePreferenceKey = user?.uid ? `musicScale.tablatureExpanded.${user.uid}` : null;
   useEffect(() => {
@@ -393,6 +382,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       !isUIVisible ||
       isEditing ||
       isKeySaveOpen ||
+      materialsOpen ||
       isWorshipFlow ||
       isAutoScrolling ||
       activeTab !== "none" ||
@@ -417,6 +407,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     isStageMetronomeOpen,
     isStagePadOpen,
     isKeySaveOpen,
+    materialsOpen,
     controlsActivityTick,
     song?.id,
   ]);
@@ -864,6 +855,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     setActiveTab("none");
     setActiveSectionIndex(null);
     setSongOrderOpen(false);
+    setMaterialsOpen(false);
     void restoreState();
 
     return () => {
@@ -1275,8 +1267,20 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     }
   };
 
+  const handleScoresChange = useCallback((scores: ScoreDescriptor[]) => {
+    setMaterialSnapshot({ scope: operationScope, scores });
+  }, [operationScope]);
+
   if (!isOpen || !song) return null;
 
+  const materialSong = { ...song, scores: canonicalPerformanceSong?.scores ?? song.scores };
+  const scoreCount = mergeScoreDescriptors(materialSong.scores || [], materialSnapshot?.scope === operationScope ? materialSnapshot.scores : []).length;
+  const openMaterials = () => {
+    setActiveTab("none");
+    setIsAutoScrolling(false);
+    markControlsActivity();
+    setMaterialsOpen(true);
+  };
   const canGoPrevious = scaleContext && scaleContext.currentIndex > 0;
   const canGoNext =
     scaleContext && scaleContext.currentIndex < scaleContext.songs.length - 1;
@@ -1314,247 +1318,13 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
           <button
             type="button"
             aria-expanded={activeTab === "font"}
-            aria-controls="chord-reader-tools"
-            onClick={() => setActiveTab(activeTab === "font" ? "none" : "font")}
+            aria-haspopup="dialog"
+            onClick={() => { markControlsActivity(); setActiveTab("font"); }}
             className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-violet-300/20 bg-violet-300/10 px-2.5 text-xs font-semibold text-violet-100 hover:bg-violet-300/20 focus-visible:outline-2 focus-visible:outline-violet-300"
           >
             <SlidersHorizontal size={16} aria-hidden="true" />
             {t("readerDesign.tools")}
           </button>
-          {activeTab === "font" && (
-            <div
-              id="chord-reader-tools"
-              className="popup-panel absolute right-3 top-full z-50 flex max-h-[70dvh] w-[min(360px,calc(100vw-1.5rem))] flex-col gap-5 overflow-y-auto rounded-2xl border border-white/15 bg-[#191923] p-4 shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
-          {liveSession?.mode === 'rehearsal' && (
-            <div className="flex px-3 h-9 items-center gap-1.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs font-semibold tracking-wide">
-               {t('songs.rehearsal_mode_active', 'Modo Ensaio Ativo')}
-            </div>
-          )}
-
-          {canManageChords && !isEditing && (
-            <button
-              onClick={() => {
-                setActiveTab("none");
-                setIsEditing(true);
-                setEditedChords(librarySongs.find(item => item.id === song.id)?.chords || song.chords);
-                setIsUIVisible(true);
-              }}
-              className="px-3 h-9 md:h-10 flex items-center gap-1.5 rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all text-[13px] font-semibold tracking-wide"
-            >
-              <span className="inline">{t("premiumV2.performance.edit")}</span>
-              <EditIcon className="w-4 h-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              setActiveTab("none");
-              setIsStageMetronomeOpen((current) => {
-                const next = !current;
-                if (next) setIsStagePadOpen(false);
-                return next;
-              });
-            }}
-            className={`w-10 h-10 md:w-11 md:h-11 flex items-center justify-center rounded-full border transition-all ${
-              isStageMetronomeOpen
-                ? "bg-white text-black border-white"
-                : "bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5"
-            }`}
-            aria-label={t("metronome.stage_open", "Abrir metrônomo de palco")}
-            aria-pressed={isStageMetronomeOpen}
-          >
-            <div className="flex flex-col items-center justify-center leading-none">
-              <BpmIcon className="w-3.5 h-3.5" />
-              {song.bpm ? (
-                <span className="text-[7px] font-black mt-0.5">{song.bpm}</span>
-              ) : null}
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              setActiveTab("none");
-              setIsStagePadOpen((current) => {
-                const next = !current;
-                if (next) setIsStageMetronomeOpen(false);
-                return next;
-              });
-            }}
-            className={`w-10 h-10 md:w-11 md:h-11 flex items-center justify-center rounded-full border transition-all ${
-              isStagePadOpen
-                ? "bg-violet-200 text-black border-violet-100"
-                : "bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5"
-            }`}
-            aria-label={t("pad.stage_open", "Abrir Pad de palco")}
-            aria-pressed={isStagePadOpen}
-          >
-            <div className="flex flex-col items-center justify-center leading-none">
-              <span className="text-[9px] font-black tracking-[-0.02em]">PAD</span>
-              <span className="text-[7px] font-black mt-0.5">
-                <MusicalNote value={formatPadDisplayKey(effectivePerformanceKey)} />
-              </span>
-            </div>
-          </button>
-
-          <button
-            onClick={toggleFullscreen}
-            aria-label={t("readerDesign.fullscreen")}
-            className="w-10 h-10 md:w-11 md:h-11 hidden md:flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all"
-          >
-            {isFullscreen ? (
-              <FullscreenExitIcon className="w-4 h-4 md:w-5 md:h-5" />
-            ) : (
-              <FullscreenIcon className="w-4 h-4 md:w-5 md:h-5" />
-            )}
-          </button>
-
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-white">
-                  {t("premiumV2.performance.textSize")}
-                </span>
-                <div className="flex items-center gap-1 bg-black/40 rounded-full p-1 border border-white/5">
-                  <button
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 font-bold transition-colors"
-                    onClick={() =>
-                      handleSettingsChange({
-                        fontSize: Math.max(12, settings.fontSize - 1),
-                      })
-                    }
-                  >
-                    A-
-                  </button>
-                  <span className="w-8 text-center font-bold text-sm text-white">
-                    {settings.fontSize}
-                  </span>
-                  <button
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 font-bold transition-colors"
-                    onClick={() =>
-                      handleSettingsChange({
-                        fontSize: Math.min(48, settings.fontSize + 1),
-                      })
-                    }
-                  >
-                    A+
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex bg-black/40 p-1 rounded-2xl border border-white/5">
-                {fontFamilies.map((f) => (
-                  <button
-                    key={f.class}
-                    className={`flex-1 py-2 text-sm font-medium rounded-xl transition-colors ${settings.fontFamily === f.class ? "bg-[#2C2C2E] text-white shadow-md shadow-black/50" : "text-white/50 hover:text-white/80"}`}
-                    onClick={() =>
-                      handleSettingsChange({ fontFamily: f.class })
-                    }
-                  >
-                    {f.name}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-white">
-                  {t("premiumV2.performance.transpose")}
-                </span>
-                <div className="flex items-center gap-1 bg-black/40 rounded-full p-1 border border-white/5">
-                  <button
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 font-bold transition-colors"
-                    onClick={() => setTranspose(t => t - 1)}
-                  >
-                    -
-                  </button>
-                  <span className="w-8 text-center font-bold text-sm text-white">
-                    {transpose > 0 ? `+${transpose}` : transpose}
-                  </span>
-                  <button
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 font-bold transition-colors"
-                    onClick={() => setTranspose(t => t + 1)}
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-4 pt-4 border-t border-white/5">
-                <ColorPicker
-                  label={t("premiumV2.performance.lyricsColor")}
-                  colors={lyricsPalette}
-                  selectedColor={activeLyricsColor}
-                  onSelect={(c) =>
-                    handleSettingsChange({
-                      lyricsColorIndex: lyricsPalette.indexOf(c) || 0,
-                    })
-                  }
-                />
-                <ColorPicker
-                  label={t("premiumV2.performance.chordsColor")}
-                  colors={chordsPalette}
-                  selectedColor={activeChordsColor}
-                  onSelect={(c) =>
-                    handleSettingsChange({
-                      chordsColorIndex: chordsPalette.indexOf(c) || 0,
-                    })
-                  }
-                />
-              </div>
-
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-white">
-                <input type="checkbox" checked={showTabsByDefault}
-                  onChange={event => updateTablaturePreference(event.currentTarget.checked)}
-                  className="size-4 accent-violet-500" />
-                {t('technicalParts.expand_tabs_by_default')}
-              </label>
-              <Button onClick={() => { setIsAutoScrolling(false); setMaterialsOpen(true); }}>{t('materials.title')}</Button>
-
-              <div className="pt-2 flex flex-col gap-2 border-t border-white/5">
-                {canRepairChordKey && (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    className="w-full bg-indigo-600 hover:bg-indigo-500 text-white border-none transition-colors"
-                    onClick={openKeyReview}
-                  >
-                    {t("premiumV2.performance.adjustChordKey")}
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="w-full bg-white/5 hover:bg-white/10 text-white/90 border-none transition-colors"
-                  onClick={() => { handleSettingsChange(defaultSettings); updateTablaturePreference(false); }}
-                >
-                  {t("premiumV2.performance.resetDefaults")}
-                </Button>
-                {canManageChords && originalBackup?.songId === song.id && originalBackup.organizationId === effectiveOrganizationId && (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    className="w-full"
-                    onClick={async () => {
-                      if (window.confirm(t("premiumV2.performance.restoreOriginalConfirm"))) {
-                        try {
-                          await onSave({ songId: song.id, chords: originalBackup.chords });
-                          setOriginalBackup(null);
-                        } catch {
-                          toast({ type: 'error', message: t('premiumV2.performance.keySaveError') });
-                        }
-                      }
-                    }}
-                  >
-                    {t("premiumV2.performance.restoreOriginal")}
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </header>
 
@@ -1635,11 +1405,26 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         </div>
       )}
 
-      {!isEditing && isUIVisible && (onShowLyrics || needsKeyReview) && (
+      {!isEditing && isUIVisible && (
         <div data-testid="chord-reader-top-controls"
           className={`relative z-[37] shrink-0 bg-[#0A0A0C] border-b border-white/[0.06]`}>
-          <div className="flex w-full flex-wrap items-center justify-between gap-2 px-3 md:px-6 py-2">
+          <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 md:px-6">
             {onShowLyrics && <ReaderFormatSwitch format="chords" onSwitch={onShowLyrics} />}
+            <div className="ml-auto">
+              {scoreCount > 0 || canManageChords ? (
+                <button type="button" aria-haspopup="dialog" onClick={openMaterials}
+                  aria-label={scoreCount ? t("materials.scoreCount", { count: scoreCount }) : t("materials.addScore")}
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-violet-300 ${scoreCount ? "bg-violet-300/12 text-violet-100 hover:bg-violet-300/20" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}>
+                  <FileMusic size={17} aria-hidden="true" />
+                  {scoreCount ? t("materials.scoreCount", { count: scoreCount }) : t("materials.noScore")}
+                  {scoreCount > 0 ? <ChevronRight size={13} aria-hidden="true" /> : <Plus size={13} aria-hidden="true" />}
+                </button>
+              ) : (
+                <span className="inline-flex min-h-11 items-center gap-2 px-3 text-xs text-slate-400">
+                  <FileMusic size={17} aria-hidden="true" />{t("materials.noScore")}
+                </span>
+              )}
+            </div>
             {needsKeyReview && (
               <div data-testid="performance-key-actions" className="ml-auto" onClick={event => event.stopPropagation()}>
                 <button className="rounded-xl border border-white/10 bg-[#15151a]/95 px-3 py-2 text-sm text-amber-200 shadow-xl" onClick={canRepairChordKey ? openKeyReview : undefined} disabled={!canRepairChordKey}>
@@ -1892,7 +1677,119 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         )}
       </AnimatePresence>
 
-      {materialsOpen && <SongMaterials key={song.id} song={song} offlineScope={!isSupportMode&&user?.uid&&effectiveOrganizationId===song.organizationId?{userId:user.uid,organizationId:song.organizationId,songId:song.id}:undefined} performanceKey={effectivePerformanceKey} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
+      <Modal isOpen={activeTab === "font"} title={t("readerDesign.tools")} onClose={() => { setActiveTab("none"); markControlsActivity(); }} maxWidth="max-w-md" zIndexClass="z-[165]">
+        <div className="space-y-3.5 text-white">
+          {!isEditing && (
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-2">
+              {canManageChords && <button type="button" className={toolTile} onClick={() => {
+                setActiveTab("none");
+                setEditedChords(canonicalPerformanceSong?.chords || song.chords);
+                setIsEditing(true);
+                setIsUIVisible(true);
+              }}>
+                <Pencil size={18} className="text-violet-300" aria-hidden="true" />
+                {t("premiumV2.performance.edit")}
+              </button>}
+              <button type="button" className={toolTile} aria-pressed={isStageMetronomeOpen}
+                aria-label={t("metronome.stage_open", "Abrir metrônomo de palco")}
+                onClick={() => { setActiveTab("none"); setIsStagePadOpen(false); setIsStageMetronomeOpen(!isStageMetronomeOpen); }}>
+                <Timer size={18} className="text-sky-300" aria-hidden="true" />
+                <span>{t("readerDesign.metronome")}</span>
+                {!!song.bpm && <span className="text-[11px] text-slate-400">{song.bpm} BPM</span>}
+              </button>
+              <button type="button" className={toolTile} aria-pressed={isStagePadOpen}
+                aria-label={t("pad.stage_open", "Abrir Pad de palco")}
+                onClick={() => { setActiveTab("none"); setIsStageMetronomeOpen(false); setIsStagePadOpen(!isStagePadOpen); }}>
+                <AudioLines size={18} className="text-violet-300" aria-hidden="true" />
+                <span className="flex gap-1.5">Pad <MusicalNote value={formatPadDisplayKey(effectivePerformanceKey)} className="text-slate-400" /></span>
+              </button>
+              {!!document.documentElement.requestFullscreen && (
+                <button type="button" className={toolTile + " hidden md:flex"} aria-pressed={isFullscreen} onClick={toggleFullscreen}>
+                  {isFullscreen ? <FullscreenExitIcon className="size-[18px] text-sky-300" /> : <FullscreenIcon className="size-[18px] text-sky-300" />}
+                  {t("readerDesign.fullscreen")}
+                </button>
+              )}
+            </div>
+          )}
+          <div className="rounded-xl border border-white/10 bg-[#101019] px-3 py-1">
+            <div className="flex min-h-12 items-center justify-between gap-2">
+              <span className="text-sm font-medium">{t("stageDock.key")}</span>
+              <div className="flex items-center">
+                <button type="button" className={stepButton} aria-label={t("readerDesign.lowerKey")} onClick={() => setTranspose(value => value - 1)}>−</button>
+                <span className="min-w-12 text-center font-semibold text-sky-200" aria-live="polite"><MusicalNote value={effectivePerformanceKey || "–"} /></span>
+                <button type="button" className={stepButton} aria-label={t("readerDesign.raiseKey")} onClick={() => setTranspose(value => value + 1)}>+</button>
+              </div>
+            </div>
+            <div className="flex min-h-12 items-center justify-between gap-2 border-t border-white/[0.08]">
+              <span className="text-sm font-medium">{t("premiumV2.performance.textSize")}</span>
+              <div className="flex items-center">
+                <button type="button" className={stepButton} disabled={settings.fontSize <= 12} aria-label={t("readerDesign.smallerText")} onClick={() => handleSettingsChange({ fontSize: Math.max(12, settings.fontSize - 1) })}>−</button>
+                <span className="min-w-12 text-center text-sm font-semibold tabular-nums" aria-live="polite">{settings.fontSize}</span>
+                <button type="button" className={stepButton} disabled={settings.fontSize >= 48} aria-label={t("readerDesign.largerText")} onClick={() => handleSettingsChange({ fontSize: Math.min(48, settings.fontSize + 1) })}>+</button>
+              </div>
+            </div>
+          </div>
+          <details className="group rounded-xl border border-white/10 bg-white/[0.035] px-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+              {t("readerDesign.appearance")}
+              <ChevronRight size={16} className="text-slate-400 transition-transform group-open:rotate-90" aria-hidden="true" />
+            </summary>
+            <div className="space-y-2 pb-2">
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#0c0c14] p-1">
+                {fontFamilies.map(f => (
+                  <button type="button" key={f.class} aria-pressed={settings.fontFamily === f.class}
+                    className={`min-h-11 rounded-lg px-1 text-xs focus-visible:outline-2 focus-visible:outline-violet-300 ${f.class} ${settings.fontFamily === f.class ? "bg-violet-300/15 text-violet-100" : "text-slate-400 hover:text-white"}`}
+                    onClick={() => handleSettingsChange({ fontFamily: f.class })}>
+                    {t("readerDesign.font" + f.name)}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <ColorPicker label={t("premiumV2.performance.lyricsColor")} colors={lyricsPalette} selectedColor={activeLyricsColor}
+                  onSelect={color => handleSettingsChange({ lyricsColorIndex: lyricsPalette.indexOf(color) })} />
+                <ColorPicker label={t("premiumV2.performance.chordsColor")} colors={chordsPalette} selectedColor={activeChordsColor}
+                  onSelect={color => handleSettingsChange({ chordsColorIndex: chordsPalette.indexOf(color) })} />
+              </div>
+              <button type="button" className="min-h-11 text-xs text-slate-400 hover:text-white"
+                onClick={() => { handleSettingsChange(defaultSettings); updateTablaturePreference(false); }}>
+                {t("premiumV2.performance.resetDefaults")}
+              </button>
+            </div>
+          </details>
+          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-1 text-sm text-slate-200">
+            {t("technicalParts.expand_tabs_by_default")}
+            <input type="checkbox" checked={showTabsByDefault}
+              onChange={event => updateTablaturePreference(event.currentTarget.checked)}
+              className="size-5 shrink-0 accent-violet-500" />
+          </label>
+          <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2">
+            <button type="button" onClick={openMaterials} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-medium text-violet-200 hover:bg-violet-300/10">
+              <FileMusic size={17} aria-hidden="true" />{t("materials.title")}
+            </button>
+            {canRepairChordKey && <Button size="sm" variant="secondary" onClick={openKeyReview}>{t("premiumV2.performance.adjustChordKey")}</Button>}
+            {canManageChords && originalBackup?.songId === song.id && originalBackup.organizationId === effectiveOrganizationId && (
+              <Button
+                size="sm"
+                variant="danger"
+                className="w-full"
+                onClick={async () => {
+                  if (window.confirm(t("premiumV2.performance.restoreOriginalConfirm"))) {
+                    try {
+                      await onSave({ songId: song.id, chords: originalBackup.chords });
+                      setOriginalBackup(null);
+                    } catch {
+                      toast({ type: 'error', message: t('premiumV2.performance.keySaveError') });
+                    }
+                  }
+                }}
+              >
+                {t("premiumV2.performance.restoreOriginal")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </Modal>
+      {materialsOpen && <SongMaterials key={operationScope} song={materialSong} onScoresChange={handleScoresChange} offlineScope={!isSupportMode&&user?.uid&&effectiveOrganizationId===song.organizationId?{userId:user.uid,organizationId:song.organizationId,songId:song.id}:undefined} performanceKey={effectivePerformanceKey} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
         onTab={tab => onSongUpdate?.({...song, tabs: mergeTabDescriptors(song.tabs || [], tab)})} />}
       {scaleContext && (
         <Modal isOpen={songOrderOpen} onClose={() => setSongOrderOpen(false)} title={t("stageDock.order")} maxWidth="max-w-md" zIndexClass="z-[180]">
