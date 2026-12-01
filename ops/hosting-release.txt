@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.13 — 2026-12-01
+Modo Performance (#607): títulos das músicas anterior e próxima com truncamento responsivo; navegação de retorno e fechamento no Pad e metrônomo, preservação do Pad ao retornar às ferramentas; editor compacto, correção de tradução PT/EN/ES e regressões de navegação. Publicar somente após integração da #607 em main, QA integral da candidata, validação do Firebase Hosting e smoke da versão. Sem alteração de backend, dados, permissões, Rules, IAM ou cobrança.
+
 MusicScale 0.11.3-beta.12 — 2026-12-01
 Base do solo e ferramentas de leitura (#603, #604), acesso e visualização de partituras (#604), revisão de tablaturas (#600) e acesso à música alterada no ensaio (#602).
 
