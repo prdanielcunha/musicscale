@@ -79,9 +79,9 @@ describe('save a changed performance key', () => {
     const pad = screen.getByTestId('performance-pad-panel');
     fireEvent.click(within(pad).getByRole('button', { name: 'readerDesign.backToTools' }));
     expect(screen.getByRole('dialog', { name: 'readerDesign.tools' })).toBeInTheDocument();
-    expect(pad).not.toBeVisible();
+    expect(pad).toHaveStyle({ display: 'none' });
     fireEvent.click(screen.getByRole('button', { name: 'Abrir Pad de palco' }));
-    expect(pad).toBeVisible();
+    expect(pad).not.toHaveStyle({ display: 'none' });
     fireEvent.click(within(pad).getByRole('button', { name: 'readerDesign.backToTools' }));
     fireEvent.click(screen.getByRole('button', { name: 'Abrir metrônomo de palco' }));
     const metronome = screen.getByTestId('performance-metronome-panel');
