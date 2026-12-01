@@ -1,7 +1,11 @@
 {
   "stageDock": {"previous": "Previous song", "exit": "Exit set", "order": "Set order", "scale": "Set", "next": "Next song", "finish": "Finish set", "pause": "Pause scrolling", "play": "Start scrolling", "slower": "Decrease speed", "faster": "Increase speed", "key": "Key", "speed": "Speed"},
-  "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome"},
+  "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome", "appearance": "Appearance", "fontMono": "Mono", "fontModern": "Modern", "fontEditorial": "Editorial", "lowerKey": "Lower key", "raiseKey": "Raise key", "smallerText": "Decrease text size", "largerText": "Increase text size"},
   "materials": {
+    "noScore": "No score",
+    "addScore": "Add score",
+    "scoreCount_one": "{{count}} score",
+    "scoreCount_other": "{{count}} scores",
     "prepareOffline": "Prepare offline",
     "removeOffline": "Remove local copy",
     "refreshOffline": "Refresh copy",

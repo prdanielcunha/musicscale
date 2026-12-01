@@ -45,6 +45,27 @@ describe('optional solo passages', () => {
     fireEvent.click(screen.getByText('technicalParts.hide_tab'));
     expect(details.open).toBe(false);
   });
+  it('keeps the inline progression and multipart accompaniment outside collapsed tablature', () => {
+    const content = `[Solo 1] C7M  G/B  Am7\n\nParte 1 de 3\n  C7M\n${tab}\nParte 2 de 3\n  G/B\n${tab}\nParte 3 de 3\n  Am7`;
+    const { container } = render(<TechnicalPassage content={content} color="#60a5fa" />);
+    const details = container.querySelector('details')!;
+    expect(details.open).toBe(false);
+    expect(details.previousElementSibling).toHaveTextContent('C7M G/B Am7');
+    expect(details.previousElementSibling).toHaveTextContent('Parte 3 de 3');
+    expect(details.previousElementSibling).not.toHaveTextContent('E|--0');
+    fireEvent.click(details.querySelector('summary')!);
+    expect(details.querySelector('pre')?.textContent).toBe(content);
+    fireEvent.click(details.querySelector('summary')!);
+    expect(details.open).toBe(false);
+    expect(details.previousElementSibling).toHaveTextContent('Am7');
+  });
+
+  it('renders a chord-only solo directly without an empty tablature control', () => {
+    const { container } = render(<TechnicalPassage content={'[Solo] Am G F E'} color="#60a5fa" />);
+    expect(container.querySelector('details')).toBeNull();
+    expect(container).toHaveTextContent('Am G F E');
+  });
+
   it('opens tablature by preference and preserves leading columns', () => {
     const content = `  ${tab}  `;
     const { container } = render(<TechnicalPassage content={content} color="#60a5fa" showByDefault />);
