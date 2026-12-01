@@ -134,7 +134,7 @@ const fontFamilies = [
   { name: "Editorial", class: "font-serif" },
 ];
 
-const toolTile = "flex min-h-[68px] flex-col items-start justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2 text-left text-xs font-medium text-slate-100 transition-colors hover:border-violet-300/35 hover:bg-violet-300/10 focus-visible:outline-2 focus-visible:outline-violet-300";
+const toolTile = "flex min-h-[82px] min-w-0 flex-col items-start justify-center gap-2 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.07] to-white/[0.025] px-3 py-3 text-left text-xs font-medium text-slate-100 transition-colors hover:border-violet-300/35 hover:bg-violet-300/10 focus-visible:outline-2 focus-visible:outline-violet-300";
 const stepButton = "grid size-11 place-items-center rounded-lg text-lg text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-violet-300";
 
 const defaultSettings = {
@@ -589,7 +589,15 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (materialsOpen || songOrderOpen) return;
+      if (materialsOpen || songOrderOpen || activeTab !== "none") return;
+      if (isStagePadOpen || isStageMetronomeOpen) {
+        if (e.key === "Escape") {
+          setIsStagePadOpen(false);
+          setIsStageMetronomeOpen(false);
+          markControlsActivity();
+        }
+        return;
+      }
       if (
         isEditing ||
         isKeySaveOpen ||
@@ -655,7 +663,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isEditing, isKeySaveOpen, scaleContext, onNavigate, materialsOpen, songOrderOpen]);
+  }, [isOpen, isEditing, isKeySaveOpen, scaleContext, onNavigate, materialsOpen, songOrderOpen, activeTab, isStagePadOpen, isStageMetronomeOpen, markControlsActivity]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1281,9 +1289,28 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     markControlsActivity();
     setMaterialsOpen(true);
   };
-  const canGoPrevious = scaleContext && scaleContext.currentIndex > 0;
-  const canGoNext =
-    scaleContext && scaleContext.currentIndex < scaleContext.songs.length - 1;
+  const previousSong = scaleContext?.songs[scaleContext.currentIndex - 1];
+  const nextSong = scaleContext?.songs[scaleContext.currentIndex + 1];
+  const canGoPrevious = Boolean(previousSong);
+  const canGoNext = Boolean(nextSong);
+  const closeStageTool = () => {
+    setIsStagePadOpen(false);
+    setIsStageMetronomeOpen(false);
+    markControlsActivity();
+  };
+  const openReaderTools = () => {
+    closeStageTool();
+    setActiveTab("font");
+  };
+  const renderStageToolHeader = (title: string) => (
+    <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-3 py-2">
+      <button type="button" onClick={openReaderTools} aria-label={t("readerDesign.backToTools")} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-violet-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300">
+        <ChevronLeft size={19} aria-hidden="true" />{t("readerDesign.tools")}
+      </button>
+      <h3 className="min-w-0 flex-1 truncate text-center text-sm font-semibold text-white">{title}</h3>
+      <button type="button" onClick={closeStageTool} aria-label={t("common.close")} className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/5 text-slate-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300"><X size={19} aria-hidden="true" /></button>
+    </div>
+  );
 
   return createPortal(
     <div
@@ -1311,7 +1338,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
           </div>
           {(isStagePadOpen || isStageMetronomeOpen) && (
             <button type="button" className="min-h-11 rounded-xl bg-violet-300/15 px-2.5 text-xs font-semibold text-violet-100"
-              onClick={() => { setIsStagePadOpen(false); setIsStageMetronomeOpen(false); }}>
+              onClick={closeStageTool} aria-label={t("readerDesign.closeStageTool")}>
               {isStagePadOpen ? 'PAD' : t('readerDesign.metronome')} <span aria-hidden="true">×</span>
             </button>
           )}
@@ -1319,7 +1346,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             type="button"
             aria-expanded={activeTab === "font"}
             aria-haspopup="dialog"
-            onClick={() => { markControlsActivity(); setActiveTab("font"); }}
+            onClick={openReaderTools}
             className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-violet-300/20 bg-violet-300/10 px-2.5 text-xs font-semibold text-violet-100 hover:bg-violet-300/20 focus-visible:outline-2 focus-visible:outline-violet-300"
           >
             <SlidersHorizontal size={16} aria-hidden="true" />
@@ -1490,14 +1517,21 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
           >
             {isEditing ? (
               <div
-                className="w-full max-w-4xl mx-auto pt-24 pb-32 px-5 cursor-default mt-4"
+                className="mx-auto w-full max-w-4xl cursor-default px-3 py-4 sm:px-6"
                 onClick={(e) => e.stopPropagation()}
               >
-                <p className="mb-3 text-sm text-slate-400">{t('premiumV2.performance.editingRepertoire', { key: editorSourceKey })}</p>
+                <div className="mb-3 flex items-start gap-3 rounded-2xl border border-violet-300/15 bg-violet-300/[0.06] p-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-violet-300/10 text-violet-200"><Pencil size={18} aria-hidden="true" /></span>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold text-white">{t("premiumV2.performance.edit")}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-300">{t('premiumV2.performance.editingRepertoire', { key: editorSourceKey })}</p>
+                  </div>
+                </div>
                 <textarea
                   value={editedChords}
                   onChange={(e) => setEditedChords(e.target.value)}
-                  className="input-base !h-[65vh] font-mono text-[15px] !rounded-[32px] p-6 resize-none"
+                  aria-label={t("readerDesign.chartText")} spellCheck={false} autoCorrect="off" autoCapitalize="off"
+                  className="block min-h-[16rem] h-[55dvh] w-full resize-y rounded-2xl border border-white/10 bg-[#15151d] p-3 font-mono text-[15px] leading-relaxed text-white outline-none focus:border-violet-300/60 focus:ring-2 focus:ring-violet-300/15 sm:p-5"
                   placeholder={t("premiumV2.performance.editorPlaceholder")}
                 />
               </div>
@@ -1654,10 +1688,14 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="fixed left-3 right-3 md:left-1/2 md:right-auto md:-translate-x-1/2 bottom-28 md:bottom-32 z-[145] md:w-[520px] rounded-[24px] border border-violet-200/[0.09] bg-[#0D0D11]/[0.95] backdrop-blur-3xl shadow-[0_24px_80px_rgba(0,0,0,0.52)] p-4 md:p-5"
+            role="region" aria-label={t("pad.label")} data-testid="performance-pad-panel"
+            className="fixed left-3 right-3 bottom-[calc(8rem+env(safe-area-inset-bottom))] md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-24 z-[145] md:w-[520px] flex max-h-[calc(100dvh-13rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden rounded-[24px] border border-violet-200/15 bg-[#101018] shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <StagePadPlayer songKey={effectivePerformanceKey} />
+            {renderStageToolHeader(t("pad.label"))}
+            <div className="min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5">
+              <StagePadPlayer songKey={effectivePerformanceKey} />
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1669,10 +1707,14 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="fixed left-3 right-3 md:left-1/2 md:right-auto md:-translate-x-1/2 bottom-28 md:bottom-32 z-[145] md:w-[480px] rounded-[24px] border border-white/[0.08] bg-[#0D0D11]/[0.94] backdrop-blur-3xl shadow-[0_24px_80px_rgba(0,0,0,0.50)] p-4 md:p-5"
+            role="region" aria-label={t("readerDesign.metronome")} data-testid="performance-metronome-panel"
+            className="fixed left-3 right-3 bottom-[calc(8rem+env(safe-area-inset-bottom))] md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-24 z-[145] md:w-[480px] flex max-h-[calc(100dvh-13rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden rounded-[24px] border border-violet-200/15 bg-[#101018] shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
             onClick={(event) => event.stopPropagation()}
           >
-            <Metronome initialBpm={song.bpm || 72} />
+            {renderStageToolHeader(t("readerDesign.metronome"))}
+            <div className="min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5">
+              <Metronome initialBpm={song.bpm || 72} />
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1843,23 +1885,30 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
           {(isUIVisible || isAutoScrolling) && (
             <div className="flex w-full max-w-3xl flex-col items-stretch md:flex-row md:items-center">
               {scaleContext && isUIVisible && (
-                <div className="flex min-w-0 items-center border-b border-white/10 px-2 md:flex-1 md:border-b-0 md:border-r">
-                  <button type="button" aria-label={canGoPrevious ? t("stageDock.previous") : t("stageDock.exit")}
-                    className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-white/10"
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 border-b border-white/10 px-2 py-1 md:flex-1 md:border-b-0 md:border-r">
+                  <button type="button" aria-label={canGoPrevious ? t("stageDock.previous") + ": " + previousSong?.title : t("stageDock.exit")} title={previousSong?.title || t("stageDock.exit")} data-testid="performance-previous-song"
+                    className="flex min-h-11 min-w-0 items-center gap-1 rounded-xl px-1 text-left text-slate-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300"
                     onClick={() => canGoPrevious ? onNavigate("previous") : handleSafeClose()}>
-                    <ChevronLeft size={19} aria-hidden="true" />
+                    <ChevronLeft size={18} className="shrink-0 text-slate-400" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      {canGoPrevious && <span className="block truncate text-[10px] font-medium text-slate-400">{t("stageDock.previous")}</span>}
+                      <span className="block truncate text-xs font-semibold">{previousSong?.title || t("stageDock.exit")}</span>
+                    </span>
                   </button>
-                  <button type="button" aria-label={t("stageDock.order")} aria-haspopup="dialog"
-                    className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 text-xs font-semibold text-slate-200"
+                  <button type="button" aria-label={t("stageDock.order")} aria-haspopup="dialog" title={scaleContext.scaleTitle || t("stageDock.scale")}
+                    className="flex min-h-11 min-w-0 shrink-0 items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] px-2 text-xs font-semibold text-slate-200 hover:bg-violet-300/10 focus-visible:outline-2 focus-visible:outline-violet-300"
                     onClick={() => setSongOrderOpen(true)}>
-                    <ListMusic size={16} className="shrink-0 text-violet-300" aria-hidden="true" />
-                    <span className="truncate">{scaleContext.scaleTitle || t("stageDock.scale")}</span>
-                    <span className="shrink-0 tabular-nums text-slate-400">{scaleContext.currentIndex + 1}/{scaleContext.songs.length}</span>
+                    <ListMusic size={15} className="shrink-0 text-violet-300" aria-hidden="true" />
+                    <span className="shrink-0 tabular-nums">{scaleContext.currentIndex + 1}/{scaleContext.songs.length}</span>
                   </button>
-                  <button type="button" aria-label={canGoNext ? t("stageDock.next") : t("stageDock.finish")}
-                    className="grid size-11 shrink-0 place-items-center rounded-lg text-violet-200 hover:bg-white/10"
+                  <button type="button" aria-label={canGoNext ? t("stageDock.next") + ": " + nextSong?.title : t("stageDock.finish")} title={nextSong?.title || t("stageDock.finish")} data-testid="performance-next-song"
+                    className="flex min-h-11 min-w-0 items-center gap-1 rounded-xl bg-violet-300/[0.08] px-1 text-right text-violet-100 hover:bg-violet-300/15 focus-visible:outline-2 focus-visible:outline-violet-300"
                     onClick={() => canGoNext ? onNavigate("next") : handleSafeClose()}>
-                    <ChevronRight size={19} aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      {canGoNext && <span className="block truncate text-[10px] font-medium text-violet-200/70">{t("stageDock.next")}</span>}
+                      <span className="block truncate text-xs font-semibold">{nextSong?.title || t("stageDock.finish")}</span>
+                    </span>
+                    <ChevronRight size={18} className="shrink-0" aria-hidden="true" />
                   </button>
                 </div>
               )}
@@ -1958,7 +2007,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       )}
 
       {isEditing && (
-        <div className="absolute bottom-0 w-full pointer-events-auto bg-white/95 dark:bg-[#0A0A0C]/95 backdrop-blur-2xl p-4 border-t border-slate-200/50 dark:border-white/5 shadow-2xl flex flex-wrap gap-3 items-center justify-end z-50">
+        <div className="relative z-50 grid w-full shrink-0 grid-cols-2 gap-2 border-t border-white/10 bg-[#111119] px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex sm:flex-wrap sm:justify-end sm:px-5">
           <Button
             variant="secondary"
             onClick={() =>
@@ -1976,13 +2025,13 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
           </Button>
           <Button
             variant="outline"
-            className="border-indigo-500 text-indigo-500"
+            className="border-violet-300/30 text-violet-200"
             onClick={() => handleAIAjuste(true)}
             disabled={isFixingChords}
           >
             {isFixingChords ? <Spinner size="sm" /> : t("premiumV2.performance.aiAdjust")}
           </Button>
-          <div className="flex-1 min-w-0" />
+          <div className="hidden min-w-0 flex-1 sm:block" />
           <Button
             variant="secondary"
             onClick={() => setIsEditing(false)}
