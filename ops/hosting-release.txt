@@ -1,3 +1,18 @@
+MusicScale 0.11.3-beta.12 — 2026-12-01
+Base do solo e ferramentas de leitura (#603, #604), acesso e visualização de partituras (#604), revisão de tablaturas (#600) e acesso à música alterada no ensaio (#602).
+
+MusicScale 0.11.3-beta.11 — 2026-11-30
+Barra de palco e ordem da escala (#596), Biblioteca Viva (#597), verificação offline (#598) e foco do painel (#599).
+
+MusicScale 0.11.3-beta.10 — 2026-11-30
+Partituras offline por música (PR #590).
+
+MusicScale 0.11.3-beta.9 — 2026-11-30
+Redesign do leitor (#593), metadados de partituras (#589) e preservação de tablaturas na importação (#591).
+
+MusicScale 0.11.3-beta.8 — 2026-11-30
+Orientação contextual durante o trial (#586), sem cobrança automática. Preserva beta.7 (transposição de tablaturas). QA integral e Cloud Run/Hosting antes da certificação; sem migrações, IAM, Rules ou alterações de cobrança.
+
 MusicScale 0.11.3-beta.7 — 2026-11-30
 Transposição inteligente de tablaturas e tipografia musical (#585): cálculo determinístico de casas e realocação de notas, afinação configurável, capotraste, limite de casas, preservação do original, glifos musicais ♭ e ♯ sem alterar os valores de cálculo. Técnicas não suportadas preservam o original com aviso. Candidata sujeita à integração da #585 na main, QA integral do SHA exato, validação do deploy Cloud Run/Hosting e smoke. Sem migrações, alterações de IAM, Rules ou cobrança.
 
