@@ -1,5 +1,15 @@
 {
+  "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome"},
   "materials": {
+    "filterInstrument": "Filter by instrument",
+    "allInstruments": "All instruments",
+    "unspecified": "Not specified",
+    "noMatchingMaterials": "No materials match this filter.",
+    "instrument": "Instrument",
+    "writtenKey": "Written key",
+    "scoreMetadata": "Identify score (optional)",
+    "scoreMetadataHelp": "These details will be associated with the next uploaded file or pasted text. The original score remains unchanged.",
+    "scoreKeyDifference": "Score in {{written}}; performance in {{current}}. Check arrangement and capo.",
     "title": "Song materials",
     "previous": "Previous page",
     "next": "Next page",
@@ -2054,6 +2064,7 @@
     }
   },
   "aiImport": {
+    "protectedTabReview": "{{count}} tablature block(s). Review fingering and section before saving; blocks without a reliable position remain accessible without a section.",
     "decodedTitle": "Content normalized",
     "decodedMessage": "The pasted content was percent-encoded and has been converted to plain text.",
     "clipboardEmpty": "The clipboard is empty.",
