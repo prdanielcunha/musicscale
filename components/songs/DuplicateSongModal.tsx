@@ -26,8 +26,7 @@ interface DuplicateSongModalProps {
 }
 
 function tablatureSections(song: Partial<Song>): string[] {
-  const lines = (song.chords || '').replace(/\r\n?/g, '\n').split('
-');
+  const lines = (song.chords || '').replace(/\r\n?/g, '\n').split('\n');
   const embedded = extractTabs(lines.map((line, index) => classifyLine(line, index, lines))).tabs;
   const tabs = new Map<string, string>();
   for (const tab of [...(song.tabs || []), ...embedded]) {
