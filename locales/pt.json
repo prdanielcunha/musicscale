@@ -1,6 +1,6 @@
 {
   "stageDock": {"previous": "Música anterior", "exit": "Sair da escala", "order": "Ordem da escala", "scale": "Escala", "next": "Próxima música", "finish": "Concluir escala", "pause": "Pausar rolagem", "play": "Iniciar rolagem", "slower": "Diminuir velocidade", "faster": "Aumentar velocidade", "key": "Tom", "speed": "Vel."},
-  "readerDesign": {"tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo"},
+  "readerDesign": {"sheetMusic": "Partituras e materiais", "tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo"},
   "materials": {
     "prepareOffline": "Preparar offline",
     "removeOffline": "Remover cópia local",
@@ -634,6 +634,10 @@
         "songRemoved": "“{{song}}” foi removida.",
         "songKeyChanged": "“{{song}}”: tom {{from}} → {{to}}.",
         "songOrderChanged": "“{{song}}”: posição {{from}} → {{to}}.",
+        "songBpmChanged": "“{{song}}”: BPM {{from}} → {{to}}.",
+        "dateChanged": "Data: {{from}} → {{to}}.",
+        "eventChanged": "Evento: {{from}} → {{to}}.",
+        "durationChanged": "Duração: {{from}} min → {{to}} min.",
         "timeChanged": "Horário: {{from}} → {{to}}.",
         "locationChanged": "Local: {{from}} → {{to}}.",
         "roleChanged": "Sua função: {{from}} → {{to}}."

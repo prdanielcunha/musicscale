@@ -13,7 +13,7 @@ import { motion, AnimatePresence } from "motion/react";
 import type { PopulatedSong, ScaleSongNavigationContext } from "../../types";
 import Button from "../common/Button";
 import Modal from "../common/Modal";
-import { ChevronLeft, ChevronRight, ListMusic, Save, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileMusic, ListMusic, Save, SlidersHorizontal, X } from "lucide-react";
 import { useToast } from "../../contexts/ToastContext";
 import { requestChordRepair } from "../../services/chordRepairClient";
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
@@ -1324,10 +1324,21 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
           {activeTab === "font" && (
             <div
               id="chord-reader-tools"
-              className="popup-panel absolute right-3 top-full z-50 flex max-h-[70dvh] w-[min(360px,calc(100vw-1.5rem))] flex-col gap-5 overflow-y-auto rounded-2xl border border-white/15 bg-[#191923] p-4 shadow-2xl"
+              className="popup-panel absolute right-3 top-full z-50 flex max-h-[75dvh] w-[min(400px,calc(100vw-1.5rem))] flex-col gap-4 overflow-y-auto rounded-2xl border border-white/15 bg-[#191923] p-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-semibold text-white">{t("readerDesign.tools")}</h3>
+                <button type="button" className="grid size-11 place-items-center rounded-xl text-slate-300 hover:bg-white/10"
+                  aria-label={t("common.close")} onClick={() => setActiveTab("none")}><X size={18} aria-hidden="true" /></button>
+              </div>
+              <button type="button" className="flex min-h-14 items-center gap-3 rounded-xl border border-violet-300/20 bg-violet-400/10 px-3 text-left font-semibold text-violet-100 hover:bg-violet-400/20"
+                onClick={() => { setActiveTab("none"); setIsAutoScrolling(false); setMaterialsOpen(true); }}>
+                <FileMusic size={19} className="shrink-0" aria-hidden="true" />
+                <span className="flex-1">{t("readerDesign.sheetMusic")}</span>
+                <ChevronRight size={17} aria-hidden="true" />
+              </button>
+              <div className="grid grid-cols-2 gap-2 border-b border-white/10 pb-3">
           {liveSession?.mode === 'rehearsal' && (
             <div className="flex px-3 h-9 items-center gap-1.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs font-semibold tracking-wide">
                {t('songs.rehearsal_mode_active', 'Modo Ensaio Ativo')}
@@ -1342,7 +1353,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                 setEditedChords(librarySongs.find(item => item.id === song.id)?.chords || song.chords);
                 setIsUIVisible(true);
               }}
-              className="px-3 h-9 md:h-10 flex items-center gap-1.5 rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all text-[13px] font-semibold tracking-wide"
+              className="px-3 min-h-12 flex items-center gap-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all text-[13px] font-semibold tracking-wide"
             >
               <span className="inline">{t("premiumV2.performance.edit")}</span>
               <EditIcon className="w-4 h-4" />
@@ -1359,7 +1370,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                 return next;
               });
             }}
-            className={`w-10 h-10 md:w-11 md:h-11 flex items-center justify-center rounded-full border transition-all ${
+            className={`min-h-12 flex items-center justify-start gap-2 px-3 text-xs font-semibold rounded-xl border transition-all ${
               isStageMetronomeOpen
                 ? "bg-white text-black border-white"
                 : "bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5"
@@ -1367,7 +1378,8 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             aria-label={t("metronome.stage_open", "Abrir metrônomo de palco")}
             aria-pressed={isStageMetronomeOpen}
           >
-            <div className="flex flex-col items-center justify-center leading-none">
+            <span>{t("readerDesign.metronome")}</span>
+            <div className="ml-auto flex flex-col items-center justify-center leading-none">
               <BpmIcon className="w-3.5 h-3.5" />
               {song.bpm ? (
                 <span className="text-[7px] font-black mt-0.5">{song.bpm}</span>
@@ -1386,7 +1398,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                 return next;
               });
             }}
-            className={`w-10 h-10 md:w-11 md:h-11 flex items-center justify-center rounded-full border transition-all ${
+            className={`min-h-12 flex items-center justify-start gap-2 px-3 text-xs font-semibold rounded-xl border transition-all ${
               isStagePadOpen
                 ? "bg-violet-200 text-black border-violet-100"
                 : "bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5"
@@ -1394,9 +1406,9 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             aria-label={t("pad.stage_open", "Abrir Pad de palco")}
             aria-pressed={isStagePadOpen}
           >
-            <div className="flex flex-col items-center justify-center leading-none">
-              <span className="text-[9px] font-black tracking-[-0.02em]">PAD</span>
-              <span className="text-[7px] font-black mt-0.5">
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="text-xs font-semibold">Pad</span>
+              <span className="text-xs font-semibold text-violet-200">
                 <MusicalNote value={formatPadDisplayKey(effectivePerformanceKey)} />
               </span>
             </div>
@@ -1405,8 +1417,9 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
           <button
             onClick={toggleFullscreen}
             aria-label={t("readerDesign.fullscreen")}
-            className="w-10 h-10 md:w-11 md:h-11 hidden md:flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all"
+            className="min-h-12 hidden md:flex items-center justify-between gap-2 px-3 text-xs font-semibold rounded-xl bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all"
           >
+            <span>{t("readerDesign.fullscreen")}</span>
             {isFullscreen ? (
               <FullscreenExitIcon className="w-4 h-4 md:w-5 md:h-5" />
             ) : (
@@ -1512,7 +1525,6 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   className="size-4 accent-violet-500" />
                 {t('technicalParts.expand_tabs_by_default')}
               </label>
-              <Button onClick={() => { setIsAutoScrolling(false); setMaterialsOpen(true); }}>{t('materials.title')}</Button>
 
               <div className="pt-2 flex flex-col gap-2 border-t border-white/5">
                 {canRepairChordKey && (

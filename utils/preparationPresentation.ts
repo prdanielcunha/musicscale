@@ -5,6 +5,7 @@ export function describePreparationChange(
   change: PreparationChange,
   t: TFunction
 ): string {
+  const values = { from: change.from ?? "—", to: change.to ?? "—" };
   switch (change.code) {
     case 'song-added':
       return t(
@@ -38,6 +39,14 @@ export function describePreparationChange(
           to: change.to,
         }
       );
+    case 'song-bpm-changed':
+      return t('dashboard.preparation.changes.songBpmChanged', { ...values, song: change.label });
+    case 'date-changed':
+      return t('dashboard.preparation.changes.dateChanged', values);
+    case 'event-title-changed':
+      return t('dashboard.preparation.changes.eventChanged', values);
+    case 'duration-changed':
+      return t('dashboard.preparation.changes.durationChanged', values);
     case 'time-changed':
       return t(
         'dashboard.preparation.changes.timeChanged',

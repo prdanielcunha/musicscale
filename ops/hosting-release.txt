@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.12 — 2026-12-01
+Base do solo e ferramentas de leitura (#603), revisão de tablaturas (#600) e acesso à música alterada no ensaio (#602).
+
 MusicScale 0.11.3-beta.11 — 2026-11-30
 Barra de palco e ordem da escala (#596), Biblioteca Viva (#597), verificação offline (#598) e foco do painel (#599).
 

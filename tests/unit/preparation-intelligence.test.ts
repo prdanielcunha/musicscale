@@ -6,6 +6,7 @@ import {
   diffPreparationSnapshots,
   getPersonalPreparationEvents,
   getPersonalPreparationMode,
+  getPreparationReviewSongId,
   requiresRepertoirePreparation,
 } from '../../utils/preparationIntelligence';
 
@@ -186,4 +187,21 @@ describe('Preparation Intelligence', () => {
       userFunctionCategories: ['vocal'],
     }))).toBe(true);
   });
+});
+
+
+it('opens the first changed song that still belongs to the set', () => {
+  const event = baseEvent();
+  const view = {
+    event,
+    snapshot: createPreparationSnapshot(event),
+    status: 'needs-review' as const,
+    changes: [
+      { code: 'song-removed' as const, entityId: 'removed', label: 'Old song' },
+      { code: 'song-key-changed' as const, entityId: 'song-2', label: 'Second song' },
+      { code: 'song-order-changed' as const, entityId: 'song-1', label: 'First song' },
+    ],
+  };
+  expect(getPreparationReviewSongId(view)).toBe('song-2');
+  expect(getPreparationReviewSongId({ ...view, changes: view.changes.slice(0, 1) })).toBeUndefined();
 });

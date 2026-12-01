@@ -1,6 +1,6 @@
 {
   "stageDock": {"previous": "Previous song", "exit": "Exit set", "order": "Set order", "scale": "Set", "next": "Next song", "finish": "Finish set", "pause": "Pause scrolling", "play": "Start scrolling", "slower": "Decrease speed", "faster": "Increase speed", "key": "Key", "speed": "Speed"},
-  "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome"},
+  "readerDesign": {"sheetMusic": "Sheet music and materials", "tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome"},
   "materials": {
     "prepareOffline": "Prepare offline",
     "removeOffline": "Remove local copy",
@@ -634,6 +634,10 @@
         "songRemoved": "“{{song}}” was removed.",
         "songKeyChanged": "“{{song}}”: key {{from}} → {{to}}.",
         "songOrderChanged": "“{{song}}”: position {{from}} → {{to}}.",
+        "songBpmChanged": "“{{song}}”: BPM {{from}} → {{to}}.",
+        "dateChanged": "Date: {{from}} → {{to}}.",
+        "eventChanged": "Event: {{from}} → {{to}}.",
+        "durationChanged": "Duration: {{from}} min → {{to}} min.",
         "timeChanged": "Time: {{from}} → {{to}}.",
         "locationChanged": "Location: {{from}} → {{to}}.",
         "roleChanged": "Your role: {{from}} → {{to}}."

@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useMusic } from '../contexts/MusicDataContext';
 import { useHomeExperience } from '../hooks/useHomeExperience';
 import { usePreparationIntelligence } from '../hooks/usePreparationIntelligence';
-import { getPersonalPreparationMode } from '../utils/preparationIntelligence';
+import { getPersonalPreparationMode, getPreparationReviewSongId } from '../utils/preparationIntelligence';
 import { buildPersonalPracticeSummary } from '../components/songs/personalPractice';
 import { buildTeamAttentionEntries } from '../utils/teamAttention';
 import { useCapability } from '../hooks/useCapability';
@@ -327,7 +327,7 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
-  const handleOpenPreparation = (eventSummary: HomeEventSummary) => {
+  const handleOpenPreparation = (eventSummary: HomeEventSummary, changedSongId?: string) => {
     if (eventSummary.type !== 'music') {
       handleOpenEvent(eventSummary);
       return;
@@ -349,7 +349,8 @@ export const DashboardPage: React.FC = () => {
     const focusSongIndex = practiceSummary?.firstSongId
       ? scale.songs.findIndex(song => song.id === practiceSummary.firstSongId)
       : -1;
-    const currentIndex = focusSongIndex >= 0 ? focusSongIndex : 0;
+    const changedSongIndex = changedSongId ? scale.songs.findIndex(song => song.id === changedSongId) : -1;
+    const currentIndex = changedSongIndex >= 0 ? changedSongIndex : Math.max(0, focusSongIndex);
 
     openSongDetail(scale.songs[currentIndex], {
       scaleContext: {
@@ -365,8 +366,9 @@ export const DashboardPage: React.FC = () => {
 
   const handleReviewPreparationChanges = async (eventSummary: HomeEventSummary) => {
     try {
+      const changedSongId = getPreparationReviewSongId(preparation.viewsByEventId.get(eventSummary.id));
       await preparation.acknowledgeChanges(eventSummary);
-      handleOpenPreparation(eventSummary);
+      handleOpenPreparation(eventSummary, changedSongId);
       toast({
         type: 'success',
         message: t(
