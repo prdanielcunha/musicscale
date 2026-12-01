@@ -1299,7 +1299,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     markControlsActivity();
   };
   const openReaderTools = () => {
-    closeStageTool();
+    markControlsActivity();
     setActiveTab("font");
   };
   const renderStageToolHeader = (title: string) => (
@@ -1689,6 +1689,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             role="region" aria-label={t("pad.label")} data-testid="performance-pad-panel"
+            style={{ display: activeTab === "font" ? "none" : undefined }}
             className="fixed left-3 right-3 bottom-[calc(8rem+env(safe-area-inset-bottom))] md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-24 z-[145] md:w-[520px] flex max-h-[calc(100dvh-13rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden rounded-[24px] border border-violet-200/15 bg-[#101018] shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
             onClick={(event) => event.stopPropagation()}
           >
@@ -1708,6 +1709,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             role="region" aria-label={t("readerDesign.metronome")} data-testid="performance-metronome-panel"
+            style={{ display: activeTab === "font" ? "none" : undefined }}
             className="fixed left-3 right-3 bottom-[calc(8rem+env(safe-area-inset-bottom))] md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-24 z-[145] md:w-[480px] flex max-h-[calc(100dvh-13rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden rounded-[24px] border border-violet-200/15 bg-[#101018] shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
             onClick={(event) => event.stopPropagation()}
           >
@@ -1726,6 +1728,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               {canManageChords && <button type="button" className={toolTile} onClick={() => {
                 setActiveTab("none");
                 setEditedChords(canonicalPerformanceSong?.chords || song.chords);
+                closeStageTool();
                 setIsEditing(true);
                 setIsUIVisible(true);
               }}>
@@ -1734,14 +1737,14 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               </button>}
               <button type="button" className={toolTile} aria-pressed={isStageMetronomeOpen}
                 aria-label={t("metronome.stage_open", "Abrir metrônomo de palco")}
-                onClick={() => { setActiveTab("none"); setIsStagePadOpen(false); setIsStageMetronomeOpen(!isStageMetronomeOpen); }}>
+                onClick={() => { setActiveTab("none"); setIsStagePadOpen(false); setIsStageMetronomeOpen(true); }}>
                 <Timer size={18} className="text-sky-300" aria-hidden="true" />
                 <span>{t("readerDesign.metronome")}</span>
                 {!!song.bpm && <span className="text-[11px] text-slate-400">{song.bpm} BPM</span>}
               </button>
               <button type="button" className={toolTile} aria-pressed={isStagePadOpen}
                 aria-label={t("pad.stage_open", "Abrir Pad de palco")}
-                onClick={() => { setActiveTab("none"); setIsStageMetronomeOpen(false); setIsStagePadOpen(!isStagePadOpen); }}>
+                onClick={() => { setActiveTab("none"); setIsStageMetronomeOpen(false); setIsStagePadOpen(true); }}>
                 <AudioLines size={18} className="text-violet-300" aria-hidden="true" />
                 <span className="flex gap-1.5">Pad <MusicalNote value={formatPadDisplayKey(effectivePerformanceKey)} className="text-slate-400" /></span>
               </button>
