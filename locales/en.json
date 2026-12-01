@@ -1,4 +1,5 @@
 {
+  "stageDock": {"previous": "Previous song", "exit": "Exit set", "order": "Set order", "scale": "Set", "next": "Next song", "finish": "Finish set", "pause": "Pause scrolling", "play": "Start scrolling", "slower": "Decrease speed", "faster": "Increase speed", "key": "Key", "speed": "Speed"},
   "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome"},
   "materials": {
     "prepareOffline": "Prepare offline",
@@ -1517,6 +1518,7 @@
     }
   },
   "library": {
+    "screen_title": "Living Library",
     "title": "MusicScale Living Library",
     "description": "A premium, continuously updated collection for your team to import, rehearse, and lead with excellence. Less time searching. More time worshiping.",
     "import_file": "Import File",
@@ -2180,6 +2182,8 @@
     }
   },
   "stage_tools": {
+    "offline_check_error": "Could not verify offline copies.",
+    "offline_download_error": "Could not save the offline copy. Try again.",
     "eyebrow": "Stage",
     "title": "Stage Tools",
     "subtitle": "Essential tools for rehearsal, soundcheck and worship without requiring an open chord chart.",

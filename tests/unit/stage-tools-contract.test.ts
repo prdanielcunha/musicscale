@@ -55,8 +55,8 @@ describe('Stage Tools contract', () => {
     const manager = read('services/offline/resourcePackManager.ts');
     const database = read('services/offline/database.ts');
     expect(page).toContain('<OfflineResourcesPanel />');
-    expect(manager).toContain("libraryPack?.songRevisions?.[song.id] !== getOfflineSongRevision(song)");
-    expect(manager).toContain('reusedSongs: songs.length - missingFromLibrary.length');
+    expect(manager).toContain("getOfflineSongRevision(row.data) !== songRevisions[song.id]");
+    expect(manager).toContain('reusedSongs: songs.length - downloadedSongs');
     expect(database).toContain('offlineResourcePacks');
     expect(database).toContain('customPadAssets');
   });
