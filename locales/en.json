@@ -1,6 +1,11 @@
 {
   "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome"},
   "materials": {
+    "prepareOffline": "Prepare offline",
+    "removeOffline": "Remove local copy",
+    "refreshOffline": "Refresh copy",
+    "offlineSaved": "Verified local copy (up to 7 days)",
+    "offlineReaderUnavailable": "The PDF reader is not yet cached on this device. Reopen the updated app and try again.",
     "filterInstrument": "Filter by instrument",
     "allInstruments": "All instruments",
     "unspecified": "Not specified",

@@ -11,6 +11,7 @@ import Modal from '../common/Modal';
 import Button from '../common/Button';
 import { buildSongSectionNavigatorItems, parseChordsAndLyrics } from './ChordsRenderer';
 import { mergeScoreDescriptors } from './scoreDescriptors';
+import type { ScoreScope } from '../../services/offline/scoreStorage';
 
 const ScoreReader = lazy(() => import('./ScoreReader'));
 const StaticScoreReader = lazy(() => import('./StaticScoreReader'));
@@ -26,12 +27,17 @@ function fileMime(file: File): ScoreMime | undefined {
 }
 
 interface MaterialsProps {
-  song: Pick<Song, 'id' | 'organizationId' | 'chords'>; performanceKey?: string; canEdit: boolean; close: () => void;
+  song: Pick<Song, 'id' | 'organizationId' | 'chords' | 'scores'>; offlineScope?: ScoreScope; performanceKey?: string; canEdit: boolean; close: () => void;
   onTab: (tab: {section: string; content: string; referenceKey?: string; setup?: TablatureSetup}) => void;
 }
-const SongMaterials: React.FC<MaterialsProps> = ({song, performanceKey, canEdit, close, onTab}) => {
+const SongMaterials: React.FC<MaterialsProps> = ({song, offlineScope, performanceKey, canEdit, close, onTab}) => {
   const {t} = useTranslation();
   const [scores, setScores] = useState<Score[]>([]);
+  const [offlineIds,setOfflineIds]=useState<string[]>([]);
+  const scopeValid=!!offlineScope&&offlineScope.songId===song.id&&offlineScope.organizationId===song.organizationId&&offlineScope.userId===auth.currentUser?.uid;
+  const scopeRef=React.useRef(offlineScope);
+  scopeRef.current=scopeValid?offlineScope:undefined;
+  const activeScope=scopeValid?offlineScope:undefined;
   const [instrumentFilter,setInstrumentFilter]=useState('');
   const [scoreInstrument,setScoreInstrument]=useState<ScoreInstrument|''>('');
   const [writtenKey,setWrittenKey]=useState('');
@@ -68,6 +74,16 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, performanceKey, canEdit,
     }).catch(() => { if (active) setMessage('error'); });
     return () => { active = false; };
   }, [song.id, song.organizationId]);
+  useEffect(()=>{
+    let active=true;
+    setOfflineIds([]);
+    setReader(undefined);
+    if(activeScope)void import('../../services/offline/scoreStorage').then(async storage=>{
+      const ids=await storage.listOfflineScoreIds(activeScope);
+      if(active){setOfflineIds(ids);if(!navigator.onLine){setScores(current=>mergeScoreDescriptors((song.scores||[]).filter(score=>ids.includes(score.id)),current));setReady(true);}}
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[activeScope?.userId,activeScope?.organizationId,activeScope?.songId]);
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true); setMessage('');
@@ -79,6 +95,50 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, performanceKey, canEdit,
     const response = await fetch(url, {...options, headers: {authorization: 'Bearer ' + token, ...options?.headers}});
     if (!response.ok) throw new Error('score');
     return response;
+  }
+  function sameScope(scope:ScoreScope):boolean {
+    const now=scopeRef.current;
+    return !!now&&now.userId===scope.userId&&now.organizationId===scope.organizationId&&now.songId===scope.songId&&auth.currentUser?.uid===scope.userId;
+  }
+  async function fetchScore(score:Score) {
+    const res=await request(endpoint+'/'+score.id);
+    const bytes=await res.blob();
+    const mime=allowedTypes.find(type=>type===bytes.type.split(';')[0]);
+    if(!mime)throw Error('unsupported score');
+    return {bytes:bytes.slice(0,bytes.size,mime),mime};
+  }
+  async function openScore(score:Score) {
+    // Online reads must reauthorize; never fall back to disk after an HTTP denial.
+    if(navigator.onLine){
+      const {bytes,mime}=await fetchScore(score);
+      setReader({name:score.name,bytes,mime,descriptor:score});
+      return;
+    }
+    const scope=activeScope;
+    if(!scope||!sameScope(scope)||!(song.scores||[]).some(item=>scoreIdentity(item)===scoreIdentity(score)))throw Error('offline scope');
+    const storage=await import('../../services/offline/scoreStorage');
+    const bytes=await storage.readOfflineScore(scope,score.id);
+    const mime=allowedTypes.find(type=>type===bytes?.type);
+    if(!bytes||!mime||!sameScope(scope))throw Error('offline unavailable');
+    setReader({name:score.name,bytes,mime,descriptor:score});
+  }
+  async function prepareOffline(score:Score) {
+    const scope=activeScope;
+    if(!scope||!sameScope(scope)||!navigator.onLine)throw Error('offline scope');
+    const {bytes,mime}=await fetchScore(score);
+    if(!sameScope(scope))throw Error('offline scope');
+    if(mime==='application/pdf'){
+      const reader=await import('./ScoreReader');
+      if(!await reader.prepareScoreReaderOffline()){setMessage('offlineReaderUnavailable');return;}
+    }else{
+      const reader=await import('./StaticScoreReader');
+      if(!await reader.prepareStaticReaderOffline()){setMessage('offlineReaderUnavailable');return;}
+    }
+    const storage=await import('../../services/offline/scoreStorage');
+    if(!sameScope(scope))throw Error('offline scope');
+    await storage.saveOfflineScore(scope,score.id,bytes);
+    if(!sameScope(scope)){await storage.removeOfflineScore(scope,score.id);throw Error('offline scope');}
+    setOfflineIds(await storage.listOfflineScoreIds(scope));setMessage('offlineSaved');
   }
   async function upload(file: File): Promise<boolean> {
     const mime = fileMime(file);
@@ -128,13 +188,19 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, performanceKey, canEdit,
         </select></label>}
         {ready && scores.length>0 && visibleScores.length===0 && <p>{t('materials.noMatchingMaterials')}</p>}
         {visibleScores.map(score => <div key={scoreIdentity(score)} className="rounded-xl border border-current/10 p-3 space-y-2">
-          <Button disabled={busy} onClick={() => run(async () => {
-          const res = await request(endpoint + '/' + score.id);
-          const bytes = await res.blob();
-          const mime = allowedTypes.find(type => type === bytes.type.split(';')[0]);
-          if (!mime) throw new Error('unsupported score');
-          setReader({name: score.name, bytes, mime, descriptor:score});
-        })}>{score.name}</Button>
+          <Button disabled={busy} onClick={() => run(()=>openScore(score))}>{score.name}</Button>
+          {activeScope && <div className="flex flex-wrap items-center gap-2">
+            {offlineIds.includes(score.id)?<>
+              <span className="text-sm">{t('materials.offlineSaved')}</span>
+              <Button disabled={busy} onClick={()=>run(async()=>{
+                const scope=activeScope;
+                const storage=await import('../../services/offline/scoreStorage');
+                await storage.removeOfflineScore(scope,score.id);
+                if(sameScope(scope))setOfflineIds(await storage.listOfflineScoreIds(scope));
+              })}>{t('materials.removeOffline')}</Button>
+              <Button disabled={busy||!navigator.onLine} onClick={()=>run(()=>prepareOffline(score))}>{t('materials.refreshOffline')}</Button>
+            </>:<Button disabled={busy||!navigator.onLine} onClick={()=>run(()=>prepareOffline(score))}>{t('materials.prepareOffline')}</Button>}
+          </div>}
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm opacity-80">
             <span>{score.instrument?t('technicalParts.instrument.'+score.instrument):t('materials.unspecified')}</span>
             {score.writtenKey && <span>{t('materials.writtenKey')}: <MusicalNote value={score.writtenKey}/></span>}

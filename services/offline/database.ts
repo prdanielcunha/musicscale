@@ -48,7 +48,19 @@ export interface CustomPadAssetRow {
   updatedAt: number;
 }
 
+export interface OfflineScoreRow {
+  id:string;
+  userId:string;
+  organizationId:string;
+  songId:string;
+  scoreId:string;
+  mime:string;
+  bytes:Blob;
+  size:number;
+  verifiedAt:number;
+}
 export class MusicScaleDatabase extends Dexie {
+  offlineScores!: Table<OfflineScoreRow,string>;
   // Legacy inert storage. Existing records are deliberately preserved for
   // backwards safety, but P3.2 exposes no producer or processor that can replay
   // these unscoped operations to Firestore.
@@ -87,6 +99,7 @@ export class MusicScaleDatabase extends Dexie {
       offlineResourcePacks: 'id, userId, organizationId, kind, targetId, updatedAt',
       customPadAssets: 'id, userId, organizationId, updatedAt'
     });
+    this.version(3).stores({offlineScores:'id, [userId+organizationId], [userId+organizationId+songId], verifiedAt'});
   }
 }
 
