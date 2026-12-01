@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Copy, Edit2, FileMusic, PlusCircle, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Copy, Download, Edit2, FileMusic, PlusCircle, RefreshCw } from 'lucide-react';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
+import { downloadSongContentBackup } from '../../services/backupService';
+import { classifyLine, extractTabs } from '../../utils/chordEngine';
+import type { Song } from '../../types';
 
 export interface DuplicateMatch {
   song: any;
@@ -20,6 +23,19 @@ interface DuplicateSongModalProps {
   onEditExisting?: (song: any) => void;
   onReplaceExisting?: (song: any) => void;
   isLoading?: boolean;
+}
+
+function tablatureSections(song: Partial<Song>): string[] {
+  const lines = (song.chords || '').replace(/\r\n?/g, '\n').split('
+');
+  const embedded = extractTabs(lines.map((line, index) => classifyLine(line, index, lines))).tabs;
+  const tabs = new Map<string, string>();
+  for (const tab of [...(song.tabs || []), ...embedded]) {
+    if (tab.content?.trim()) {
+      tabs.set(JSON.stringify([tab.section || '', tab.content.trim()]), tab.section?.trim() || '');
+    }
+  }
+  return [...tabs.values()];
 }
 
 export const DuplicateSongModal: React.FC<DuplicateSongModalProps> = ({
@@ -46,6 +62,8 @@ export const DuplicateSongModal: React.FC<DuplicateSongModalProps> = ({
   if (!candidateSong) return null;
 
   if (replacementTarget) {
+    const previousTabs = tablatureSections(replacementTarget.song);
+    const candidateTabs = tablatureSections(candidateSong);
     return (
       <Modal
         isOpen={isOpen}
@@ -78,6 +96,26 @@ export const DuplicateSongModal: React.FC<DuplicateSongModalProps> = ({
               </p>
               <p className="mt-2">{t('songDuplicate.replaceContent')}</p>
             </div>
+            <dl className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 p-3 dark:border-white/10">
+              <div>
+                <dt>{t('songDuplicate.currentTabs')}</dt>
+                <dd className="text-lg font-semibold tabular-nums">{previousTabs.length}</dd>
+              </div>
+              <div>
+                <dt>{t('songDuplicate.incomingTabs')}</dt>
+                <dd className="text-lg font-semibold tabular-nums">{candidateTabs.length}</dd>
+              </div>
+            </dl>
+            {previousTabs.length > 0 && candidateTabs.length === 0 && (
+              <p className="font-medium text-amber-700 dark:text-amber-400">{t('songDuplicate.tabsWillBeRemoved')}</p>
+            )}
+            {candidateTabs.includes('') && (
+              <p>{t('songDuplicate.unplacedTabs')}</p>
+            )}
+            <Button variant="outline" onClick={() => downloadSongContentBackup(replacementTarget.song)} disabled={isLoading}>
+              <Download size={16} className="mr-2" aria-hidden="true" />
+              {t('songDuplicate.downloadCurrent')}
+            </Button>
             <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
               {t('songDuplicate.irreversible')}
             </p>

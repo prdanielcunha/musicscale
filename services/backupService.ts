@@ -1,4 +1,6 @@
 import { logger } from "../lib/logger";
+import type { Song } from "../types";
+import { buildSongContentReplacementPatch } from "../utils/songReplacement";
 
 import {
   collection,
@@ -41,6 +43,24 @@ const downloadJSON = (data: object, filename: string) => {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 };
+
+export function downloadSongContentBackup(song: Song) {
+  const exportDate = new Date().toISOString();
+  const backup: BackupData = {
+    metadata: {
+      version: "1.2",
+      exportDate,
+      appVersion: "1.0",
+      totalCollections: 1,
+      organizationId: song.organizationId,
+      isGlobal: false,
+    },
+    collections: {
+      songs: [{ id: song.id, organizationId: song.organizationId, ...buildSongContentReplacementPatch(song) }],
+    },
+  };
+  downloadJSON(backup, `musicscale-song-${song.id}-${exportDate.slice(0, 10)}.json`);
+}
 
 export interface ExportOptions {
   collectionsToBackup: string[];
