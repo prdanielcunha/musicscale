@@ -1,5 +1,14 @@
 {
   "materials": {
+    "filterInstrument": "Filtrar por instrumento",
+    "allInstruments": "Todos os instrumentos",
+    "unspecified": "Não informado",
+    "noMatchingMaterials": "Nenhum material para este filtro.",
+    "instrument": "Instrumento",
+    "writtenKey": "Tom escrito",
+    "scoreMetadata": "Identificar a partitura (opcional)",
+    "scoreMetadataHelp": "As informações serão associadas ao próximo arquivo ou texto enviado. A partitura original não será alterada.",
+    "scoreKeyDifference": "Partitura em {{written}}; execução em {{current}}. Confira o arranjo e o capotraste.",
     "title": "Materiais da música",
     "previous": "Página anterior",
     "next": "Próxima página",

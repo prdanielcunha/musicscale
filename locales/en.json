@@ -1,5 +1,14 @@
 {
   "materials": {
+    "filterInstrument": "Filter by instrument",
+    "allInstruments": "All instruments",
+    "unspecified": "Not specified",
+    "noMatchingMaterials": "No materials match this filter.",
+    "instrument": "Instrument",
+    "writtenKey": "Written key",
+    "scoreMetadata": "Identify score (optional)",
+    "scoreMetadataHelp": "These details will be associated with the next uploaded file or pasted text. The original score remains unchanged.",
+    "scoreKeyDifference": "Score in {{written}}; performance in {{current}}. Check arrangement and capo.",
     "title": "Song materials",
     "previous": "Previous page",
     "next": "Next page",

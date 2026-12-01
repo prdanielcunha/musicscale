@@ -870,7 +870,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   return (
     <>
       {createPortal(renderContent(), document.body)}
-      {song && materialsOpen && <SongMaterials key={song.id} song={song}
+      {song && materialsOpen && <SongMaterials key={song.id} song={song} performanceKey={getEffectiveKey(song)}
         canEdit={canManageSongs || hasCapability('musicscale.chords.edit')} close={() => setMaterialsOpen(false)}
         onTab={tab => setSong(prev => prev?.id === song.id ? {...prev, tabs: mergeTabDescriptors(prev.tabs || [], tab)} : prev)} />}
 
