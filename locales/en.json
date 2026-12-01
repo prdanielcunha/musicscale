@@ -1,4 +1,5 @@
 {
+  "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome"},
   "materials": {
     "title": "Song materials",
     "previous": "Previous page",

@@ -1,4 +1,5 @@
 {
+  "readerDesign": {"tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo"},
   "materials": {
     "title": "Materiais da música",
     "previous": "Página anterior",
