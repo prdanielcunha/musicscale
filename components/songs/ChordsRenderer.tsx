@@ -358,6 +358,23 @@ export const parseChordsAndLyrics = (
   return parsed;
 };
 
+function splitTechnicalAccompaniment(content: string) {
+  const accompaniment: string[] = [];
+  const detail: string[] = [];
+  const lines = content.split('\n');
+  for (const [index, line] of lines.entries()) {
+    const section = splitSongSectionPrefix(line);
+    const chordLine = section ? section.remainder : line;
+    if (chordLine && classifyLine(line, index, lines).type !== LineType.TAB_LINE && isChordLine(chordLine)) {
+      accompaniment.push(chordLine);
+      if (section) detail.push(`[${section.label}]`);
+    } else {
+      detail.push(line);
+    }
+  }
+  return { accompaniment, detail: detail.join('\n') };
+}
+
 export const TechnicalPassage: React.FC<{
   content: string;
   color: string;
@@ -371,20 +388,28 @@ export const TechnicalPassage: React.FC<{
   setup?: TablatureSetup;
 }> = ({ content, color, showByDefault, section, unplaced, referenceKey, performanceKey, baseKey, transpose, setup }) => {
   const { t } = useTranslation();
-  const lines = content.split('\n');
-  const isTab = lines.some((line, index) => classifyLine(line, index, lines).type === LineType.TAB_LINE) || (!!setup?.tuning && hasAsciiTabRows(content));
+  const { accompaniment, detail } = React.useMemo(() => splitTechnicalAccompaniment(content), [content]);
+  const lines = detail.split('\n');
+  const isTab = lines.some((line, index) => classifyLine(line, index, lines).type === LineType.TAB_LINE) || (!!setup?.tuning && hasAsciiTabRows(detail));
   const hasReference = !!referenceKey && isValidKey(referenceKey);
   const semitones = hasReference && referenceKey
     ? baseKey && isValidKey(baseKey) && transpose !== undefined
       ? getSignedSemitones(referenceKey,baseKey).signedSemitones + transpose
       : performanceKey && isValidKey(performanceKey) ? getSignedSemitones(referenceKey,performanceKey).signedSemitones : transpose ?? 0
     : transpose ?? 0;
-  const result = React.useMemo(()=>isTab ? transposeAsciiTab(content,semitones,setup) : null,[isTab,content,semitones,setup]);
+  const result = React.useMemo(()=>isTab ? transposeAsciiTab(detail,semitones,setup) : null,[isTab,detail,semitones,setup]);
   const [original,setOriginal]=React.useState(false);
   const converted=result?.status==='transposed';
   const unavailable=result?.status==='unsupported'||result?.status==='unplayable';
+  const hasDetail = detail.split('\n').some(line => line.trim() && !splitSongSectionPrefix(line));
   return (
-    <details open={isTab && showByDefault} className="group my-2 min-w-0 max-w-full rounded-lg border border-current/15 px-3 text-sm" style={{ color }} onClick={event => event.stopPropagation()}>
+    <>
+    {accompaniment.map((line, index) => (
+      <div key={index} className="font-mono font-bold tracking-normal" style={{ color }}>
+        <MusicalChordLine value={line} />
+      </div>
+    ))}
+    {(isTab || hasDetail || accompaniment.length === 0) && <details open={isTab && showByDefault} className="group my-2 min-w-0 max-w-full rounded-lg border border-current/15 px-3 text-sm" style={{ color }} onClick={event => event.stopPropagation()}>
       <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
         <span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
         <span className="group-open:hidden">
@@ -412,9 +437,10 @@ export const TechnicalPassage: React.FC<{
         </div>
       )}
       <pre className="overflow-x-auto whitespace-pre py-2 font-mono text-[0.95em] leading-relaxed" tabIndex={0}>
-        {(converted && !original ? result.content : content).replace(/^\n+|\n+$/g, '')}
+        {(converted && !original ? result.content : detail).replace(/^\n+|\n+$/g, '')}
       </pre>
-    </details>
+    </details>}
+    </>
   );
 };
 
