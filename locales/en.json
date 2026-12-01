@@ -2180,6 +2180,8 @@
     }
   },
   "stage_tools": {
+    "offline_check_error": "Could not verify offline copies.",
+    "offline_download_error": "Could not save the offline copy. Try again.",
     "eyebrow": "Stage",
     "title": "Stage Tools",
     "subtitle": "Essential tools for rehearsal, soundcheck and worship without requiring an open chord chart.",

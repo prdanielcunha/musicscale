@@ -2180,6 +2180,8 @@
     }
   },
   "stage_tools": {
+    "offline_check_error": "Não foi possível conferir as cópias offline.",
+    "offline_download_error": "Não foi possível salvar a cópia offline. Tente novamente.",
     "eyebrow": "Palco",
     "title": "Ferramentas de Palco",
     "subtitle": "Recursos essenciais para ensaio, passagem de som e culto, sem depender de uma cifra aberta.",

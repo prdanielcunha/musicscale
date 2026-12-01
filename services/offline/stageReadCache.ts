@@ -135,7 +135,7 @@ function isValidTimestamp(updatedAt: unknown, now: number): updatedAt is number 
   );
 }
 
-function isValidSongRow(
+export function isValidSongRow(
   row: StageCacheRow<PopulatedSong>,
   userId: string,
   organizationId: string,
@@ -153,7 +153,7 @@ function isValidSongRow(
   );
 }
 
-function isValidScaleRow(
+export function isValidScaleRow(
   row: StageCacheRow<PopulatedScale>,
   userId: string,
   organizationId: string,

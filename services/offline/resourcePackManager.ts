@@ -1,5 +1,6 @@
 import type { PopulatedScale, PopulatedSong } from '../../types';
-import { sanitizeStageScale, sanitizeStageSong } from './stageReadCache';
+import { isValidScaleRow, isValidSongRow, sanitizeStageScale, sanitizeStageSong } from './stageReadCache';
+import { medleySourceRevision } from '../../utils/medleyModel';
 import { offlineDB, type OfflineResourcePack } from './database';
 
 const STAGE_CACHE_VERSION = 1;
@@ -34,9 +35,23 @@ export function getOfflineSongRevision(song: PopulatedSong): string {
     timestampRevision(data.updatedAt),
     song.key || '',
     String(song.bpm ?? ''),
-    String(song.chords?.length || 0),
-    String(song.lyrics?.length || 0),
+    medleySourceRevision(song),
   ].join('|');
+}
+
+export function getOfflineScaleRevision(scale: PopulatedScale): string {
+  return JSON.stringify([
+    scale.publishRevision ?? null,
+    timestampRevision(scale.lastModifiedAt),
+    scale.date,
+    scale.time,
+    scale.status,
+    scale.eventName?.name || scale.eventType?.name,
+    scale.location?.name,
+    scale.observations,
+    scale.songs.map(song => [song.id, scale.songSettings?.[song.id]?.key, scale.songSettings?.[song.id]?.bpm]),
+    scale.medleys || [],
+  ]);
 }
 
 function buildSongRow(userId: string, organizationId: string, song: PopulatedSong, updatedAt: number) {
@@ -136,13 +151,7 @@ export async function downloadScalePack(params: {
   if (!scaleBelongsToOrganization(scale, organizationId)) throw new Error('OFFLINE_SCALE_SCOPE_MISMATCH');
 
   const updatedAt = Date.now();
-  const libraryPack = await offlineDB.offlineResourcePacks.get(
-    packKey(userId, organizationId, 'library'),
-  );
   const songs = scopedSongs(scale.songs || [], organizationId);
-  const missingFromLibrary = songs.filter(
-    (song) => libraryPack?.songRevisions?.[song.id] !== getOfflineSongRevision(song),
-  );
   const songRevisions = Object.fromEntries(songs.map((song) => [song.id, getOfflineSongRevision(song)]));
   const pack: OfflineResourcePack = {
     id: packKey(userId, organizationId, 'scale', scale.id),
@@ -153,16 +162,23 @@ export async function downloadScalePack(params: {
     songIds: songs.map((song) => song.id),
     songRevisions,
     scaleIds: [scale.id],
+    scaleRevision: getOfflineScaleRevision(scale),
     updatedAt,
     label: `${scale.eventName?.name || scale.eventType?.name || 'Scale'} · ${scale.date}`,
   };
 
-  await offlineDB.transaction(
+  const downloadedSongs = await offlineDB.transaction(
     'rw',
     offlineDB.cachedSongs,
     offlineDB.cachedScales,
     offlineDB.offlineResourcePacks,
     async () => {
+      const cachedSongs = await offlineDB.cachedSongs.bulkGet(songs.map(song => scopedEntityKey(userId, organizationId, song.id)));
+      const missingFromLibrary = songs.filter((song, index) => {
+        const row = cachedSongs[index];
+        return !isValidSongRow(row, userId, organizationId, updatedAt) ||
+          getOfflineSongRevision(row.data) !== songRevisions[song.id];
+      });
       if (missingFromLibrary.length > 0) {
         await offlineDB.cachedSongs.bulkPut(
           missingFromLibrary.map((song) => buildSongRow(userId, organizationId, song, updatedAt)),
@@ -170,22 +186,38 @@ export async function downloadScalePack(params: {
       }
       await offlineDB.cachedScales.put(buildScaleRow(userId, organizationId, scale, updatedAt));
       await offlineDB.offlineResourcePacks.put(pack);
+      return missingFromLibrary.length;
     },
   );
 
   return {
     pack,
-    downloadedSongs: missingFromLibrary.length,
-    reusedSongs: songs.length - missingFromLibrary.length,
+    downloadedSongs,
+    reusedSongs: songs.length - downloadedSongs,
   };
 }
 
 export async function listOfflineResourcePacks(userId: string, organizationId: string) {
   if (!userId || !organizationId) return [] as OfflineResourcePack[];
-  const rows = await offlineDB.offlineResourcePacks.toArray();
-  return rows
-    .filter((row) => row.userId === userId && row.organizationId === organizationId)
-    .sort((a, b) => b.updatedAt - a.updatedAt);
+  return offlineDB.transaction('r', offlineDB.offlineResourcePacks, offlineDB.cachedSongs, offlineDB.cachedScales, async () => {
+    const packs = (await offlineDB.offlineResourcePacks.toArray())
+      .filter(row => row.userId === userId && row.organizationId === organizationId);
+    const ids = [...new Set(packs.flatMap(pack => pack.songIds))];
+    const now = Date.now();
+    const songRows = await offlineDB.cachedSongs.bulkGet(ids.map(id => scopedEntityKey(userId, organizationId, id)));
+    const songRevisions = Object.fromEntries(songRows.filter(row => isValidSongRow(row, userId, organizationId, now))
+      .map(row => [row.entityId, getOfflineSongRevision(row.data)]));
+    const scalePacks = await Promise.all(packs.map(async pack => {
+      if (pack.kind === 'library') return pack;
+      if (!pack.targetId || !pack.scaleRevision) return null;
+      const row = await offlineDB.cachedScales.get(scopedEntityKey(userId, organizationId, pack.targetId));
+      return isValidScaleRow(row, userId, organizationId, now) &&
+        getOfflineScaleRevision(row.data) === pack.scaleRevision ? pack : null;
+    }));
+    return scalePacks
+      .filter((pack): pack is OfflineResourcePack => !!pack && pack.songIds.every(id => !!songRevisions[id] && songRevisions[id] === pack.songRevisions?.[id]))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  });
 }
 
 export async function removeOfflineResourcePack(
