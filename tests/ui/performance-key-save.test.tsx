@@ -20,6 +20,14 @@ vi.mock('../../components/songs/ScaleSongNavigation', () => ({ ScaleSongNavigati
 vi.mock('../../components/common/Metronome', () => ({ default: () => null }));
 vi.mock('../../components/songs/StagePadPlayer', () => ({ default: () => null }));
 vi.mock('../../services/chordRepairClient', () => ({ requestChordRepair: vi.fn() }));
+vi.mock('../../components/songs/SongMaterials', () => ({
+  default: ({ close, song }: { close: () => void; song: { scores?: { name: string }[] } }) => (
+    <div role="dialog" aria-label="materials.title">
+      {song.scores?.map(score => <span key={score.name}>{score.name}</span>)}
+      <button onClick={close}>Close materials</button>
+    </div>
+  ),
+}));
 import ChordsViewerModal from '../../components/songs/ChordsViewerModal';
 import LyricsViewerModal from '../../components/songs/LyricsViewerModal';
 function mount(onShowLyrics?: () => void) {
@@ -67,6 +75,19 @@ describe('save a changed performance key', () => {
     expect(screen.queryByText('premiumV2.performance.saveKey')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'rehearsalClip.lyrics' }));
     expect(switchToLyrics).toHaveBeenCalledOnce();
+  });
+
+  it('exposes the score from the chord toolbar and closes tools when opening materials', () => {
+    const song = { ...fixture.song, scores: [{ id: 'p1', name: 'Teclado.pdf' }] };
+    render(<ChordsViewerModal isOpen onClose={vi.fn()} song={song as any} onSave={vi.fn()} isSubmitting={false} onNavigate={vi.fn()} />);
+    const shortcut = screen.getByTestId('chord-reader-top-controls').querySelector('button[aria-haspopup="dialog"]')!;
+    fireEvent.click(shortcut);
+    expect(screen.getByRole('dialog', { name: 'materials.title' })).toHaveTextContent('Teclado.pdf');
+    fireEvent.click(screen.getByText('Close materials'));
+    fireEvent.click(screen.getByRole('button', { name: 'readerDesign.tools' }));
+    fireEvent.click(screen.getByRole('button', { name: 'materials.title' }));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'materials.title' })).toBeInTheDocument();
   });
 
   it('keeps the format switch outside the scrolling lyrics too', () => {
