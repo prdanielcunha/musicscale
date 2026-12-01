@@ -1,4 +1,5 @@
 {
+  "stageDock": {"previous": "Previous song", "exit": "Exit set", "order": "Set order", "scale": "Set", "next": "Next song", "finish": "Finish set", "pause": "Pause scrolling", "play": "Start scrolling", "slower": "Decrease speed", "faster": "Increase speed", "key": "Key", "speed": "Speed"},
   "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome"},
   "materials": {
     "prepareOffline": "Prepare offline",

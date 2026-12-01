@@ -34,6 +34,23 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('save a changed performance key', () => {
+  it('shows the order in the dock and jumps to the chosen song', () => {
+    const onNavigate = vi.fn();
+    const songs = [fixture.song, { ...fixture.song, id: 's2', title: 'Second chart' }];
+    render(<ChordsViewerModal isOpen onClose={vi.fn()} song={fixture.song as any}
+      onSave={vi.fn()} isSubmitting={false}
+      scaleContext={{ scaleId: 'scale1', currentIndex: 0, songs: songs as any }}
+      onNavigate={onNavigate} />);
+    const footer = screen.getByTestId('chord-reader-footer');
+    const order = screen.getByRole('button', { name: 'stageDock.order' });
+    expect(footer).toContainElement(order);
+    expect(footer).toContainElement(screen.getByRole('button', { name: 'stageDock.play' }));
+    fireEvent.click(order);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Second chart/ }));
+    expect(onNavigate).toHaveBeenCalledWith(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
   it('keeps format switching and pending save outside the scrolling chart', () => {
     const switchToLyrics = vi.fn();
     mount(switchToLyrics);

@@ -1,4 +1,5 @@
 {
+  "stageDock": {"previous": "Música anterior", "exit": "Sair da escala", "order": "Ordem da escala", "scale": "Escala", "next": "Próxima música", "finish": "Concluir escala", "pause": "Pausar rolagem", "play": "Iniciar rolagem", "slower": "Diminuir velocidade", "faster": "Aumentar velocidade", "key": "Tom", "speed": "Vel."},
   "readerDesign": {"tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo"},
   "materials": {
     "prepareOffline": "Preparar offline",
