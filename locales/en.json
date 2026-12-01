@@ -1518,6 +1518,7 @@
     }
   },
   "library": {
+    "screen_title": "Living Library",
     "title": "MusicScale Living Library",
     "description": "A premium, continuously updated collection for your team to import, rehearse, and lead with excellence. Less time searching. More time worshiping.",
     "import_file": "Import File",

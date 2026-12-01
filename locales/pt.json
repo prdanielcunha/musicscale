@@ -1518,6 +1518,7 @@
     }
   },
   "library": {
+    "screen_title": "Biblioteca Viva",
     "title": "Biblioteca Viva MusicScale",
     "description": "Um acervo premium e atualizado para sua equipe importar, ensaiar e ministrar com excelência. Menos tempo procurando. Mais tempo adorando.",
     "import_file": "Importar Arquivo",
