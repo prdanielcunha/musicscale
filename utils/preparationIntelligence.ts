@@ -66,6 +66,13 @@ export interface EventPreparationView {
   changes: PreparationChange[];
 }
 
+export function getPreparationReviewSongId(view: EventPreparationView | undefined): string | undefined {
+  if (!view) return undefined;
+  const available = new Set((view.event.songs || []).map(song => song.id));
+  return view.changes.find(change => change.code.startsWith('song-') &&
+    change.code !== 'song-removed' && !!change.entityId && available.has(change.entityId))?.entityId;
+}
+
 export function getEffectivePreparationKey(song: HomeEventSongSummary): string {
   return (
     song.localKey ||

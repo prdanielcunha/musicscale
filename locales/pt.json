@@ -634,6 +634,10 @@
         "songRemoved": "“{{song}}” foi removida.",
         "songKeyChanged": "“{{song}}”: tom {{from}} → {{to}}.",
         "songOrderChanged": "“{{song}}”: posição {{from}} → {{to}}.",
+        "songBpmChanged": "“{{song}}”: BPM {{from}} → {{to}}.",
+        "dateChanged": "Data: {{from}} → {{to}}.",
+        "eventChanged": "Evento: {{from}} → {{to}}.",
+        "durationChanged": "Duração: {{from}} min → {{to}} min.",
         "timeChanged": "Horário: {{from}} → {{to}}.",
         "locationChanged": "Local: {{from}} → {{to}}.",
         "roleChanged": "Sua função: {{from}} → {{to}}."
