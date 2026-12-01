@@ -13,7 +13,7 @@ import { motion, AnimatePresence } from "motion/react";
 import type { PopulatedSong, ScaleSongNavigationContext } from "../../types";
 import Button from "../common/Button";
 import Modal from "../common/Modal";
-import { Save, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListMusic, Save, SlidersHorizontal, X } from "lucide-react";
 import { useToast } from "../../contexts/ToastContext";
 import { requestChordRepair } from "../../services/chordRepairClient";
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
@@ -41,7 +41,6 @@ import { AiContextualSuggestions } from "../scales/AiContextualSuggestions";
 import { LiveWorshipDirector } from "./LiveWorshipDirector";
 import { useLiveWorshipSession } from "../../hooks/useLiveWorshipSession";
 import { useLiveDirectionFollow } from "../../hooks/useLiveDirectionFollow";
-import { ScaleSongNavigation, ScaleSongNavigationMobile } from "./ScaleSongNavigation";
 import Metronome from "../common/Metronome";
 import StagePadPlayer from "./StagePadPlayer";
 import { formatPadDisplayKey } from "../../services/stagePadEngine";
@@ -273,6 +272,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     ...defaultSettings,
     ...(userProfile?.chordViewerSettings || {}),
   }));
+  const [songOrderOpen, setSongOrderOpen] = useState(false);
   const [materialsOpen, setMaterialsOpen] = useState(false);
   const [showTabsByDefault, setShowTabsByDefault] = useState(false);
   const tablaturePreferenceKey = user?.uid ? `musicScale.tablatureExpanded.${user.uid}` : null;
@@ -598,7 +598,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (materialsOpen) return;
+      if (materialsOpen || songOrderOpen) return;
       if (
         isEditing ||
         isKeySaveOpen ||
@@ -656,7 +656,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         return;
       }
 
-      if (e.key === " ") {
+      if (e.key === " " && !(e.target instanceof HTMLButtonElement)) {
           e.preventDefault();
           setIsAutoScrolling((prev) => !prev);
       }
@@ -664,7 +664,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isEditing, isKeySaveOpen, scaleContext, onNavigate, materialsOpen]);
+  }, [isOpen, isEditing, isKeySaveOpen, scaleContext, onNavigate, materialsOpen, songOrderOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -863,6 +863,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     setIsUIVisible(true);
     setActiveTab("none");
     setActiveSectionIndex(null);
+    setSongOrderOpen(false);
     void restoreState();
 
     return () => {
@@ -1893,6 +1894,22 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
 
       {materialsOpen && <SongMaterials key={song.id} song={song} offlineScope={!isSupportMode&&user?.uid&&effectiveOrganizationId===song.organizationId?{userId:user.uid,organizationId:song.organizationId,songId:song.id}:undefined} performanceKey={effectivePerformanceKey} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
         onTab={tab => onSongUpdate?.({...song, tabs: mergeTabDescriptors(song.tabs || [], tab)})} />}
+      {scaleContext && (
+        <Modal isOpen={songOrderOpen} onClose={() => setSongOrderOpen(false)} title={t("stageDock.order")} maxWidth="max-w-md" zIndexClass="z-[180]">
+          <ol className="space-y-1">
+            {scaleContext.songs.map((item, index) => (
+              <li key={`${index}:${item.id}`}>
+                <button type="button" aria-current={index === scaleContext.currentIndex ? "step" : undefined}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-white/10 aria-[current=step]:bg-violet-400/15"
+                  onClick={() => { setSongOrderOpen(false); if (index !== scaleContext.currentIndex) onNavigate(index); }}>
+                  <span className="min-w-5 text-xs tabular-nums text-violet-300">{index + 1}</span>
+                  <span className="break-words">{item.title}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </Modal>
+      )}
       <Modal isOpen={isKeySaveOpen} onClose={() => { if (!isSavingKey) setKeySaveOpen(false); }} title={t('premiumV2.performance.saveKeyTitle', { key: effectivePerformanceKey })} maxWidth="max-w-md" zIndexClass="z-[180]">
         <div className="space-y-3">
           {scaleContext?.scaleId && canSaveScaleKey && (
@@ -1926,29 +1943,34 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               </div>
             </div>
           )}
-          {scaleContext && isUIVisible && (
-            <>
-              <ScaleSongNavigation
-                scaleContext={scaleContext}
-                onNavigate={onNavigate}
-                onClose={handleSafeClose}
-                isWorshipFlow={isWorshipFlow}
-              />
-              <ScaleSongNavigationMobile
-                scaleContext={scaleContext}
-                onNavigate={onNavigate}
-                onClose={handleSafeClose}
-                isWorshipFlow={isWorshipFlow}
-              />
-            </>
-          )}
           {(isUIVisible || isAutoScrolling) && (
-            <div className="dock max-w-full">
-              <div className="flex items-center gap-1 p-1 sm:gap-2 sm:p-2 bg-[#0A0A0C]/85 backdrop-blur-3xl border border-white/[0.08] shadow-[0_16px_40px_rgba(0,0,0,0.6)] rounded-full isolate relative">
-                <div className="flex items-center bg-[#000000]/50 rounded-full ml-1 border border-white/[0.04] shadow-inner">
+            <div className="flex w-full max-w-3xl flex-col items-stretch md:flex-row md:items-center">
+              {scaleContext && isUIVisible && (
+                <div className="flex min-w-0 items-center border-b border-white/10 px-2 md:flex-1 md:border-b-0 md:border-r">
+                  <button type="button" aria-label={canGoPrevious ? t("stageDock.previous") : t("stageDock.exit")}
+                    className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-white/10"
+                    onClick={() => canGoPrevious ? onNavigate("previous") : handleSafeClose()}>
+                    <ChevronLeft size={19} aria-hidden="true" />
+                  </button>
+                  <button type="button" aria-label={t("stageDock.order")} aria-haspopup="dialog"
+                    className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 text-xs font-semibold text-slate-200"
+                    onClick={() => setSongOrderOpen(true)}>
+                    <ListMusic size={16} className="shrink-0 text-violet-300" aria-hidden="true" />
+                    <span className="truncate">{scaleContext.scaleTitle || t("stageDock.scale")}</span>
+                    <span className="shrink-0 tabular-nums text-slate-400">{scaleContext.currentIndex + 1}/{scaleContext.songs.length}</span>
+                  </button>
+                  <button type="button" aria-label={canGoNext ? t("stageDock.next") : t("stageDock.finish")}
+                    className="grid size-11 shrink-0 place-items-center rounded-lg text-violet-200 hover:bg-white/10"
+                    onClick={() => canGoNext ? onNavigate("next") : handleSafeClose()}>
+                    <ChevronRight size={19} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-2 py-1">
+                <div className="flex items-center bg-[#000000]/50 rounded-full border border-white/[0.04] shadow-inner">
                   <button
                     aria-label={t("technicalParts.transpose_down")}
-                    className="w-10 sm:w-12 h-11 sm:h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-l-full transition-colors font-medium text-lg px-2"
+                    className="size-11 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-l-full transition-colors font-medium text-lg px-2"
                     onClick={(e) => {
                       e.stopPropagation();
                       const newT = transpose - 1;
@@ -1960,9 +1982,9 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   >
                     -
                   </button>
-                  <div className="px-1 text-center min-w-[3.5rem] select-none flex flex-col items-center justify-center">
+                  <div className="px-1 text-center min-w-8 select-none flex flex-col items-center justify-center">
                     <span className="text-[8px] font-bold uppercase tracking-widest text-white/40 mb-[1px]">
-                      Tom
+                      {t("stageDock.key")}
                     </span>
                     <span className="text-[18px] font-semibold text-sky-300 leading-none" data-testid="chords-viewer-transposed-key">
                       <MusicalNote value={song ? effectivePerformanceKey : ""} />
@@ -1970,7 +1992,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   </div>
                   <button
                     aria-label={t("technicalParts.transpose_up")}
-                    className="w-10 sm:w-12 h-11 sm:h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-r-full transition-colors font-medium text-lg px-2"
+                    className="size-11 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-r-full transition-colors font-medium text-lg px-2"
                     onClick={(e) => {
                       e.stopPropagation();
                       const newT = transpose + 1;
@@ -1984,11 +2006,10 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   </button>
                 </div>
 
-                {!scaleContext && (
-                   <div className="w-1" />
-                )}
                 <button
-                  className={`w-10 sm:w-12 h-11 sm:h-12 md:w-14 md:h-14 mx-1 flex items-center justify-center rounded-full transition-all duration-300 ease-out shadow-sm ${isAutoScrolling ? "bg-[#34d399] text-black hover:bg-[#10b981] scale-105" : "bg-white text-black hover:bg-slate-200"}`}
+                  aria-label={isAutoScrolling ? t("stageDock.pause") : t("stageDock.play")}
+                  aria-pressed={isAutoScrolling}
+                  className={`size-11 flex items-center justify-center rounded-full transition-all duration-300 ease-out shadow-sm ${isAutoScrolling ? "bg-[#34d399] text-black hover:bg-[#10b981] scale-105" : "bg-white text-black hover:bg-slate-200"}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     if (speedLevel === 0) setSpeedLevel(3);
@@ -2002,9 +2023,10 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   )}
                 </button>
 
-                <div className="flex items-center bg-[#000000]/50 rounded-full border border-white/[0.04] shadow-inner mr-1">
+                <div className="flex items-center bg-[#000000]/50 rounded-full border border-white/[0.04] shadow-inner">
                   <button
-                    className="w-10 sm:w-12 h-11 sm:h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-l-full transition-colors font-medium text-lg px-2"
+                    aria-label={t("stageDock.slower")}
+                    className="size-11 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-l-full transition-colors font-medium text-lg px-2"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSpeedLevel(Math.max(0, speedLevel - 1));
@@ -2012,16 +2034,17 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   >
                     -
                   </button>
-                  <div className="px-1 text-center min-w-[2.5rem] select-none flex flex-col items-center justify-center">
+                  <div className="px-1 text-center min-w-6 select-none flex flex-col items-center justify-center">
                     <span className="text-[8px] font-bold uppercase tracking-[0.1em] text-white/40 mb-[1px]">
-                      Vel
+                      {t("stageDock.speed")}
                     </span>
                     <span className="text-[15px] font-bold text-white font-mono leading-none">
                       {speedLevel}
                     </span>
                   </div>
                   <button
-                    className="w-10 sm:w-12 h-11 sm:h-12 md:w-14 md:h-14 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-r-full transition-colors font-medium text-lg px-2"
+                    aria-label={t("stageDock.faster")}
+                    className="size-11 flex items-center justify-center text-white/50 hover:text-white hover:bg-white/10 rounded-r-full transition-colors font-medium text-lg px-2"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSpeedLevel(Math.min(5, speedLevel + 1));

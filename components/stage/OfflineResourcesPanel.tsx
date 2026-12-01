@@ -8,6 +8,7 @@ import {
   downloadLibraryPack,
   downloadScalePack,
   getOfflineSongRevision,
+  getOfflineScaleRevision,
   getOfflineStorageEstimate,
   listOfflineResourcePacks,
   type OfflinePackWriteResult,
@@ -36,7 +37,7 @@ function packMatchesSongs(pack: OfflineResourcePack | undefined, songIds: string
 }
 
 const OfflineResourcesPanel: React.FC = () => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const copy = getStageToolsV2Copy(i18n.resolvedLanguage || i18n.language);
   const locale = (i18n.resolvedLanguage || i18n.language || 'pt-BR').replace('_', '-');
   const { user, effectiveOrganizationId } = useAuth();
@@ -77,10 +78,18 @@ const OfflineResourcesPanel: React.FC = () => {
   };
 
   useEffect(() => {
-    void refreshState();
+    let active = true;
+    setPacks([]);
+    if (userId && organizationId) {
+      void Promise.all([listOfflineResourcePacks(userId, organizationId), getOfflineStorageEstimate()])
+        .then(([nextPacks, estimate]) => { if (active) { setPacks(nextPacks); setStorageUsage(estimate.usage); } })
+        .catch(() => { if (active) setFeedback(t("stage_tools.offline_check_error")); });
+    }
+    return () => { active = false; };
   }, [userId, organizationId]);
 
-  const libraryPack = packs.find((pack) => pack.kind === 'library');
+  const activePacks = packs.filter(pack => pack.userId === userId && pack.organizationId === organizationId);
+  const libraryPack = activePacks.find((pack) => pack.kind === 'library');
   const libraryRevisions = useMemo(
     () => Object.fromEntries(scopedSongs.map((song) => [song.id, getOfflineSongRevision(song)])),
     [scopedSongs],
@@ -93,9 +102,10 @@ const OfflineResourcesPanel: React.FC = () => {
 
   const scaleIsCurrent = (scale: PopulatedScale | null) => {
     if (!scale) return false;
-    const pack = packs.find((item) => item.kind === 'scale' && item.targetId === scale.id);
+    const pack = activePacks.find((item) => item.kind === 'scale' && item.targetId === scale.id);
     const revisions = Object.fromEntries(scale.songs.map((song) => [song.id, getOfflineSongRevision(song)]));
-    return packMatchesSongs(pack, scale.songs.map((song) => song.id), revisions);
+    return pack?.scaleRevision === getOfflineScaleRevision(scale) &&
+      packMatchesSongs(pack, scale.songs.map((song) => song.id), revisions);
   };
 
   const describeResult = (result: OfflinePackWriteResult) => {
@@ -112,6 +122,8 @@ const OfflineResourcesPanel: React.FC = () => {
       const result = await downloadLibraryPack({ userId, organizationId, songs: scopedSongs });
       setFeedback(describeResult(result));
       await refreshState();
+    } catch {
+      setFeedback(t("stage_tools.offline_download_error"));
     } finally {
       setBusy(null);
     }
@@ -125,6 +137,8 @@ const OfflineResourcesPanel: React.FC = () => {
       const result = await downloadScalePack({ userId, organizationId, scale });
       setFeedback(describeResult(result));
       await refreshState();
+    } catch {
+      setFeedback(t("stage_tools.offline_download_error"));
     } finally {
       setBusy(null);
     }

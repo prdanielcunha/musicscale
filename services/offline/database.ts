@@ -32,6 +32,7 @@ export interface OfflineResourcePack {
   songIds: string[];
   songRevisions: Record<string, string>;
   scaleIds: string[];
+  scaleRevision?: string;
   updatedAt: number;
   label?: string;
 }

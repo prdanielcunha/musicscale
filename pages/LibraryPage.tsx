@@ -42,8 +42,6 @@ import {
   LayoutGrid,
   List,
   Library,
-  Music,
-  FileText,
   ChevronDown,
   Check,
   Download,
@@ -208,7 +206,6 @@ export default function LibraryPage() {
     }
   }, [localSongs]);
 
-  const [isFocused, setIsFocused] = useState(false);
 
   // Pagination bounds
   const [lastVisible, setLastVisible] = useState<
@@ -803,33 +800,32 @@ export default function LibraryPage() {
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-slate-50 dark:bg-[#070709] pb-24 md:pb-0">
-      {/* Premium Hero */}
-      <div className="pt-24 pb-16 px-4 sm:px-6 lg:px-8 bg-white dark:bg-[#0A0A0C] border-b border-black/5 dark:border-white/[0.02] relative overflow-hidden">
-        {/* Subtle Ambient Glows */}
-        <div className="absolute top-[0%] left-[0%] w-[50%] h-[100%] bg-gradient-to-br from-indigo-500/5 via-purple-500/5 to-transparent rounded-full blur-[120px] pointer-events-none mix-blend-screen"></div>
-        <div className="absolute bottom-[0%] right-[0%] w-[40%] h-[80%] bg-gradient-to-tl from-blue-500/5 via-cyan-500/5 to-transparent rounded-full blur-[100px] pointer-events-none mix-blend-screen"></div>
-        
-        <div className="max-w-7xl mx-auto relative z-10 flex flex-col gap-10 lg:gap-12">
-          <div className="animate-fade-in-up w-full max-w-4xl">
-            <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-slate-900/5 dark:bg-white/[0.03] border border-black/10 dark:border-white/[0.08] shadow-[inset_0_1px_1px_rgba(255,255,255,0.05)] backdrop-blur-xl text-slate-800 dark:text-slate-200 font-bold uppercase tracking-[0.2em] text-[10px] mb-8 ring-1 ring-white/10 dark:ring-white/[0.05] relative overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/10 to-blue-500/10"></div>
-              <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 relative z-10" />
-              <span className="relative z-10">{t("library.premium_badge", "Acervo premium do MusicScale")}</span>
-            </div>
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-slate-900 dark:text-white tracking-tighter mb-6 leading-[1.05]">
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-500 to-blue-500 dark:from-indigo-400 dark:to-cyan-400">
-                Biblioteca Viva
-              </span>
-              <br className="hidden sm:block" />
-              <span className="text-slate-800 dark:text-[#f8f8f8]"> MusicScale</span>
+      <header className="border-b border-slate-200 bg-white dark:border-white/10 dark:bg-[#101017]">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+          <div>
+            <h1 className="text-[clamp(1.55rem,5vw,2.15rem)] font-semibold leading-tight tracking-tight text-slate-950 dark:text-white">
+              {t("library.screen_title", "Biblioteca Viva")}
             </h1>
-            <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-400 max-w-2xl font-medium leading-relaxed">
-              Um acervo premium e atualizado para sua equipe importar, ensaiar e ministrar com excelência.{' '}
-              <span className="text-slate-900 dark:text-white font-semibold">Menos tempo procurando. Mais tempo adorando.</span>
-            </p>
+            {!hasAccess && (
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                {t("library.premium_badge", "Acervo premium do MusicScale")}
+              </p>
+            )}
           </div>
-
-          {/* Admin / Actions */}
+        {hasAccess && (
+          <div className="flex max-w-4xl items-center gap-3 rounded-2xl border border-slate-300 bg-white px-4 focus-within:border-indigo-500 dark:border-white/15 dark:bg-[#14141b]">
+            <Search size={20} className="shrink-0 text-indigo-500 dark:text-indigo-300" aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              aria-label={t("library.search_placeholder", "Buscar por música, artista, trecho da letra, tom ou BPM...")}
+              placeholder={t("library.search_placeholder", "Buscar por música, artista, trecho da letra, tom ou BPM...")}
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              className="min-h-12 min-w-0 flex-1 bg-transparent text-base text-slate-900 outline-none placeholder:text-slate-500 dark:text-white dark:placeholder:text-slate-400"
+            />
+          </div>
+        )}
           {isEcosystemAdmin && (
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 animate-fade-in-up w-full">
               <div className="w-full sm:w-auto flex flex-col sm:flex-row bg-black/5 dark:bg-white/[0.03] p-1.5 rounded-[22px] sm:rounded-[20px] items-stretch sm:items-center gap-1 border border-black/10 dark:border-white/[0.08] backdrop-blur-xl">
@@ -875,16 +871,15 @@ export default function LibraryPage() {
             </div>
           )}
         </div>
-      </div>
+      </header>
 
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        
-        <div className="animate-fade-in-up space-y-4">
-          <h2 className="text-xs font-bold text-slate-500 dark:text-zinc-500 uppercase tracking-widest pl-1">
+      <div className="mx-auto max-w-7xl space-y-4 px-4 py-4 sm:px-6 lg:px-8">
+        <details open={!allowance?.completed || allowanceLoading || !!allowanceError} className="rounded-2xl border border-slate-200 px-4 dark:border-white/10">
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+            <ChevronDown size={16} aria-hidden="true" />
             {t('starterPackAllowance.accessOverviewTitle', 'SEUS ACESSOS')}
-          </h2>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+          </summary>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch pb-4">
             {(!allowance?.completed || allowanceLoading || allowanceError) && (
               <div className="flex flex-col h-full">
                 <StarterPackAllowanceCard 
@@ -901,77 +896,22 @@ export default function LibraryPage() {
               <LibraryUsageBanner />
             </div>
           </div>
-        </div>
+        </details>
 
-        {/* Quick Metrics */}
         {hasAccess && metrics.total > 0 && (
-          <div
-            className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 animate-fade-in-up"
-            style={{ animationDelay: "100ms" }}
-          >
-            <div className="relative overflow-hidden bg-white dark:bg-[#121214]/60 backdrop-blur-[32px] saturate-[180%] shadow-[0_8px_32px_-8px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.04)] border border-black/5 dark:border-white/[0.05] rounded-[24px] p-5 lg:p-6 flex flex-col gap-5 xl:gap-8 group transition-all duration-300 hover:border-black/10 dark:hover:bg-[#18181b]/70 md:hover:-translate-y-1">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-white/5 rounded-full blur-[30px] opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10 pointer-events-none" />
-              <div className="w-12 h-12 rounded-[16px] bg-slate-100 dark:bg-white/[0.04] shadow-none dark:shadow-[inset_0_1px_1px_rgba(255,255,255,0.05)] border border-black/5 dark:border-white/[0.04] flex items-center justify-center text-slate-800 dark:text-slate-300">
-                <Library className="w-6 h-6" />
+          <dl className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+            {([
+              [metrics.total, "library.songs_in_pool"],
+              [metrics.completa, "library.complete_metric"],
+              [metrics.cifra, "library.with_chords"],
+              [metrics.letra, "library.with_lyrics"],
+            ] as const).map(([count, label]) => count > 0 && (
+              <div key={label} className="flex items-baseline gap-1.5">
+                <dt className="order-2">{t(label)}</dt>
+                <dd className="order-1 font-semibold tabular-nums text-slate-900 dark:text-slate-200">{count}</dd>
               </div>
-              <div>
-                <p className="text-3xl lg:text-4xl font-black text-slate-900 dark:text-white tracking-tighter leading-none mb-1.5 transition-transform group-hover:scale-[1.02] origin-left">
-                  {metrics.total}
-                </p>
-                <p className="text-[12px] font-bold text-slate-500 uppercase tracking-widest opacity-80">
-                  {t("library.songs_in_pool", "Músicas no Acervo")}
-                </p>
-              </div>
-            </div>
-            {metrics.completa > 0 && (
-              <div className="relative overflow-hidden bg-white dark:bg-[#121214]/60 backdrop-blur-[32px] saturate-[180%] shadow-[0_8px_32px_-8px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.04)] border border-black/5 dark:border-white/[0.05] rounded-[24px] p-5 lg:p-6 flex flex-col gap-5 xl:gap-8 group transition-all duration-300 hover:border-black/10 dark:hover:bg-[#18181b]/70 md:hover:-translate-y-1">
-                <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/10 rounded-full blur-[30px] opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10 pointer-events-none" />
-                <div className="w-12 h-12 rounded-[16px] bg-indigo-50 dark:bg-indigo-500/10 shadow-none dark:shadow-[inset_0_1px_1px_rgba(255,255,255,0.05)] border border-indigo-100 dark:border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-                  <Check className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-3xl lg:text-4xl font-black text-slate-900 dark:text-white tracking-tighter leading-none mb-1.5 transition-transform group-hover:scale-[1.02] origin-left">
-                    {metrics.completa}
-                  </p>
-                  <p className="text-[12px] font-bold text-slate-500 uppercase tracking-widest opacity-80">
-                    {t("library.complete_metric", "Completas")}
-                  </p>
-                </div>
-              </div>
-            )}
-            {metrics.cifra > 0 && (
-              <div className="relative overflow-hidden bg-white dark:bg-[#121214]/60 backdrop-blur-[32px] saturate-[180%] shadow-[0_8px_32px_-8px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.04)] border border-black/5 dark:border-white/[0.05] rounded-[24px] p-5 lg:p-6 md:flex flex flex-col gap-5 xl:gap-8 hidden group transition-all duration-300 hover:border-black/10 dark:hover:bg-[#18181b]/70 md:hover:-translate-y-1">
-                <div className="absolute top-0 right-0 w-24 h-24 bg-sky-500/10 rounded-full blur-[30px] opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10 pointer-events-none" />
-                <div className="w-12 h-12 rounded-[16px] bg-sky-50 dark:bg-sky-500/10 shadow-none dark:shadow-[inset_0_1px_1px_rgba(255,255,255,0.05)] border border-sky-100 dark:border-sky-500/20 flex items-center justify-center text-sky-600 dark:text-sky-400">
-                  <Music className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-3xl lg:text-4xl font-black text-slate-900 dark:text-white tracking-tighter leading-none mb-1.5 transition-transform group-hover:scale-[1.02] origin-left">
-                    {metrics.cifra}
-                  </p>
-                  <p className="text-[12px] font-bold text-slate-500 uppercase tracking-widest opacity-80">
-                    {t("library.with_chords", "Com Cifra")}
-                  </p>
-                </div>
-              </div>
-            )}
-            {metrics.letra > 0 && (
-              <div className="relative overflow-hidden bg-white dark:bg-[#121214]/60 backdrop-blur-[32px] saturate-[180%] shadow-[0_8px_32px_-8px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.04)] border border-black/5 dark:border-white/[0.05] rounded-[24px] p-5 lg:p-6 md:flex flex flex-col gap-5 xl:gap-8 hidden group transition-all duration-300 hover:border-black/10 dark:hover:bg-[#18181b]/70 md:hover:-translate-y-1">
-                <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/10 rounded-full blur-[30px] opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10 pointer-events-none" />
-                <div className="w-12 h-12 rounded-[16px] bg-emerald-50 dark:bg-emerald-500/10 shadow-none dark:shadow-[inset_0_1px_1px_rgba(255,255,255,0.05)] border border-emerald-100 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                  <FileText className="w-6 h-6" />
-                </div>
-                <div>
-                  <p className="text-3xl lg:text-4xl font-black text-slate-900 dark:text-white tracking-tighter leading-none mb-1.5 transition-transform group-hover:scale-[1.02] origin-left">
-                    {metrics.letra}
-                  </p>
-                  <p className="text-[12px] font-bold text-slate-500 uppercase tracking-widest opacity-80">
-                    {t("library.with_lyrics", "Com Letra")}
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
+            ))}
+          </dl>
         )}
 
         {!hasAccess ? <div className="mt-8"><LockedLibraryPreview /></div> : (
@@ -981,31 +921,6 @@ export default function LibraryPage() {
           className="flex flex-col gap-4 animate-fade-in-up"
           style={{ animationDelay: "150ms" }}
         >
-          <div className="relative group max-w-4xl">
-            <div
-              className={`absolute -inset-1 bg-gradient-to-r from-slate-200 to-slate-100 dark:from-white/10 dark:to-transparent rounded-[32px] blur-md opacity-0 transition-opacity duration-700 ${isFocused ? "opacity-100" : ""}`}
-            ></div>
-            <div
-              className={`relative flex items-center bg-white dark:bg-[#121214]/80 backdrop-blur-2xl rounded-[28px] border transition-all duration-300 overflow-hidden shadow-[0_8px_32px_-8px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.04)] ${isFocused ? "border-slate-300 dark:border-white/20 ring-4 ring-black/5 dark:ring-white/5" : "border-black/5 dark:border-white/[0.08]"}`}
-            >
-              <div className="pl-6 pr-4 py-5 md:py-6">
-                <Search
-                  className={`w-6 h-6 transition-colors ${isFocused ? "text-slate-900 dark:text-white" : "text-slate-500"}`}
-                />
-              </div>
-              <input
-                ref={searchInputRef}
-                type="text"
-                placeholder={t("library.search_placeholder", "Buscar por música, artista, trecho da letra, tom ou BPM...")}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                onFocus={() => setIsFocused(true)}
-                onBlur={() => setIsFocused(false)}
-                className="flex-1 bg-transparent border-0 py-5 md:py-6 pr-6 lg:text-xl font-medium text-slate-900 dark:text-white placeholder:text-slate-500 focus:ring-0 outline-none"
-              />
-            </div>
-          </div>
-
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 lg:gap-6 w-full relative">
             {/* Filters (Scrollable on Mobile & Desktop) */}
             <div className="flex-1 min-w-0 w-full relative">

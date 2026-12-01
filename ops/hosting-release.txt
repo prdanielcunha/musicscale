@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.11 — 2026-11-30
+Barra de palco e ordem da escala (#596), Biblioteca Viva (#597), verificação offline (#598) e foco do painel (#599).
+
 MusicScale 0.11.3-beta.10 — 2026-11-30
 Partituras offline por música (PR #590).
 

@@ -1,4 +1,5 @@
 {
+  "stageDock": {"previous": "Música anterior", "exit": "Sair da escala", "order": "Ordem da escala", "scale": "Escala", "next": "Próxima música", "finish": "Concluir escala", "pause": "Pausar rolagem", "play": "Iniciar rolagem", "slower": "Diminuir velocidade", "faster": "Aumentar velocidade", "key": "Tom", "speed": "Vel."},
   "readerDesign": {"tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo"},
   "materials": {
     "prepareOffline": "Preparar offline",
@@ -1517,6 +1518,7 @@
     }
   },
   "library": {
+    "screen_title": "Biblioteca Viva",
     "title": "Biblioteca Viva MusicScale",
     "description": "Um acervo premium e atualizado para sua equipe importar, ensaiar e ministrar com excelência. Menos tempo procurando. Mais tempo adorando.",
     "import_file": "Importar Arquivo",
@@ -2180,6 +2182,8 @@
     }
   },
   "stage_tools": {
+    "offline_check_error": "Não foi possível conferir as cópias offline.",
+    "offline_download_error": "Não foi possível salvar a cópia offline. Tente novamente.",
     "eyebrow": "Palco",
     "title": "Ferramentas de Palco",
     "subtitle": "Recursos essenciais para ensaio, passagem de som e culto, sem depender de uma cifra aberta.",
