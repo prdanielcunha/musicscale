@@ -2,9 +2,11 @@ import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { arrayUnion, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { useTranslation } from 'react-i18next';
 import { auth, db } from '../../services/firebase';
-import type { Song, TablatureSetup } from '../../types';
+import type { Song, TablatureSetup, ScoreDescriptor, ScoreInstrument } from '../../types';
+import { SCORE_INSTRUMENTS, SCORE_KEYS, parseScoreMetadata, scoreIdentity } from '../../utils/scoreMetadata';
+import { MusicalNote, formatMusicalNote } from '../common/MusicalNote';
 import { parseTabTuning } from '../../utils/tablatureTranspose';
-import { isValidKey } from '../../utils/chordEngine';
+import { isValidKey, areKeysEnharmonicallyEquivalent } from '../../utils/chordEngine';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import { buildSongSectionNavigatorItems, parseChordsAndLyrics } from './ChordsRenderer';
@@ -13,7 +15,7 @@ import { mergeScoreDescriptors } from './scoreDescriptors';
 const ScoreReader = lazy(() => import('./ScoreReader'));
 const StaticScoreReader = lazy(() => import('./StaticScoreReader'));
 type ScoreMime = 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp' | 'text/plain';
-type Score = {id: string; name: string; mime?: ScoreMime};
+type Score = ScoreDescriptor;
 const supportedFiles: Record<string, ScoreMime> = {
   pdf:'application/pdf', png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp', txt:'text/plain',
 };
@@ -24,12 +26,17 @@ function fileMime(file: File): ScoreMime | undefined {
 }
 
 interface MaterialsProps {
-  song: Pick<Song, 'id' | 'organizationId' | 'chords'>; canEdit: boolean; close: () => void;
+  song: Pick<Song, 'id' | 'organizationId' | 'chords'>; performanceKey?: string; canEdit: boolean; close: () => void;
   onTab: (tab: {section: string; content: string; referenceKey?: string; setup?: TablatureSetup}) => void;
 }
-const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) => {
+const SongMaterials: React.FC<MaterialsProps> = ({song, performanceKey, canEdit, close, onTab}) => {
   const {t} = useTranslation();
   const [scores, setScores] = useState<Score[]>([]);
+  const [instrumentFilter,setInstrumentFilter]=useState('');
+  const [scoreInstrument,setScoreInstrument]=useState<ScoreInstrument|''>('');
+  const [writtenKey,setWrittenKey]=useState('');
+  const [scoreCapo,setScoreCapo]=useState('');
+  const visibleScores=scores.filter(score=>!instrumentFilter||score.instrument===instrumentFilter||(!score.instrument&&instrumentFilter==='unknown'));
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -42,7 +49,7 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) 
   const [maxFret,setMaxFret] = useState(24);
   const tuningInvalid=!!tuning.trim()&&!parseTabTuning(tuning);
   const [content, setContent] = useState('');
-  const [reader, setReader] = useState<{name: string; bytes: Blob; mime: ScoreMime}>();
+  const [reader, setReader] = useState<{name: string; bytes: Blob; mime: ScoreMime; descriptor:Score}>();
   const [textOpen,setTextOpen] = useState(false);
   const [textName,setTextName] = useState('');
   const [scoreText,setScoreText] = useState('');
@@ -83,10 +90,15 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) 
     }
     const name = file.name.trim().slice(0,140);
     if (!name) { setMessage('invalidFile'); return false; }
+    const metadata=parseScoreMetadata({instrument:scoreInstrument,writtenKey,capo:scoreCapo});
+    if(!metadata){setMessage('invalidFile');return false;}
     const params = new URLSearchParams({name});
+    if(metadata.instrument)params.set('instrument',metadata.instrument);
+    if(metadata.writtenKey)params.set('writtenKey',metadata.writtenKey);
+    if(metadata.capo!==undefined)params.set('capo',String(metadata.capo));
     const response = await request(endpoint + '?' + params, {method: 'POST', body: file, headers: {'content-type':mime}});
     const {id} = await response.json();
-    setScores(prev => mergeScoreDescriptors(prev, [{id, name, mime}])); setMessage('saved');
+    setScores(prev => mergeScoreDescriptors(prev, [{id, name, mime,...metadata}])); setMessage('saved');
     return true;
   }
   async function saveText() {
@@ -109,14 +121,48 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) 
     <Modal isOpen title={t('materials.title')} onClose={close} zIndexClass="z-[260]">
       <div className="space-y-4">
         {ready && scores.length === 0 && <p>{t('materials.empty')}</p>}
-        {scores.map(score => <Button key={score.id + score.name} disabled={busy} onClick={() => run(async () => {
+        {scores.length>0 && <label className="block">{t('materials.filterInstrument')}<select className="input-base" value={instrumentFilter} onChange={e=>setInstrumentFilter(e.target.value)}>
+          <option value="">{t('materials.allInstruments')}</option>
+          <option value="unknown">{t('materials.unspecified')}</option>
+          {SCORE_INSTRUMENTS.map(item=><option key={item} value={item}>{t('technicalParts.instrument.'+item)}</option>)}
+        </select></label>}
+        {ready && scores.length>0 && visibleScores.length===0 && <p>{t('materials.noMatchingMaterials')}</p>}
+        {visibleScores.map(score => <div key={scoreIdentity(score)} className="rounded-xl border border-current/10 p-3 space-y-2">
+          <Button disabled={busy} onClick={() => run(async () => {
           const res = await request(endpoint + '/' + score.id);
           const bytes = await res.blob();
           const mime = allowedTypes.find(type => type === bytes.type.split(';')[0]);
           if (!mime) throw new Error('unsupported score');
-          setReader({name: score.name, bytes, mime});
-        })}>{score.name}</Button>)}
+          setReader({name: score.name, bytes, mime, descriptor:score});
+        })}>{score.name}</Button>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm opacity-80">
+            <span>{score.instrument?t('technicalParts.instrument.'+score.instrument):t('materials.unspecified')}</span>
+            {score.writtenKey && <span>{t('materials.writtenKey')}: <MusicalNote value={score.writtenKey}/></span>}
+            {score.capo!==undefined && <span>{t('technicalParts.tab_capo')}: {score.capo}</span>}
+          </div>
+          {score.writtenKey && performanceKey && isValidKey(performanceKey) &&
+            !areKeysEnharmonicallyEquivalent(score.writtenKey,performanceKey) &&
+            <p className="text-sm font-medium">{t('materials.scoreKeyDifference',{written:formatMusicalNote(score.writtenKey),current:formatMusicalNote(performanceKey)})}</p>}
+        </div>)}
         {canEdit && <>
+          <details className="rounded-xl border border-current/10 p-3">
+            <summary className="min-h-11 cursor-pointer font-medium">{t('materials.scoreMetadata')}</summary>
+            <div className="space-y-3 pt-2">
+              <label className="block">{t('materials.instrument')}<select className="input-base" value={scoreInstrument} onChange={e=>setScoreInstrument(e.target.value as ScoreInstrument|'')}>
+                <option value="">{t('materials.unspecified')}</option>
+                {SCORE_INSTRUMENTS.map(item=><option key={item} value={item}>{t('technicalParts.instrument.'+item)}</option>)}
+              </select></label>
+              <label className="block">{t('materials.writtenKey')}<select className="input-base" value={writtenKey} onChange={e=>setWrittenKey(e.target.value)}>
+                <option value="">{t('materials.unspecified')}</option>
+                {SCORE_KEYS.map(key=><option key={key} value={key}>{formatMusicalNote(key)}</option>)}
+              </select></label>
+              <label className="block">{t('technicalParts.tab_capo')}<select className="input-base" value={scoreCapo} onChange={e=>setScoreCapo(e.target.value)}>
+                <option value="">{t('materials.unspecified')}</option>
+                {Array.from({length:13},(_,i)=><option key={i} value={i}>{i}</option>)}
+              </select></label>
+              <p className="text-sm opacity-75">{t('materials.scoreMetadataHelp')}</p>
+            </div>
+          </details>
           <label className="block">{t('materials.upload')}
             <input className="block w-full py-2" type="file" accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,.pdf,.png,.jpg,.jpeg,.webp,.txt" disabled={busy} onChange={e => {
               const file = e.target.files?.[0]; e.target.value = ''; if (file) void run(async () => { await upload(file); });
@@ -160,6 +206,7 @@ const SongMaterials: React.FC<MaterialsProps> = ({song, canEdit, close, onTab}) 
         : <StaticScoreReader {...reader} close={() => setReader(undefined)}
             onEditCopy={canEdit && reader.mime === 'text/plain' ? (value:string) => {
               setTextName(reader.name.replace(/\.txt$/i,'') + ' - ' + t('materials.copy'));
+              setScoreInstrument(reader.descriptor.instrument??''); setWrittenKey(reader.descriptor.writtenKey??''); setScoreCapo(reader.descriptor.capo===undefined?'':String(reader.descriptor.capo));
               setScoreText(value); setTextOpen(true); setReader(undefined);
             } : undefined} />}
     </Suspense>}

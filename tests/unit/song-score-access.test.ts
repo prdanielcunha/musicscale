@@ -89,3 +89,20 @@ it('serves published text as plain text with nosniff and no public URL',async()=
   expect(res.set).toHaveBeenCalledWith('X-Content-Type-Options','nosniff');
   expect(res.send).toHaveBeenCalledWith(body);
 });
+
+it('validates score metadata before storage and preserves legacy PDF object identity',async()=>{
+  fetchMock.mockResolvedValueOnce(readable()).mockResolvedValue(new Response(null,{status:200}));
+  const res=response();
+  await handler('post')({...req,query:{name:'Partitura',instrument:'keys',writtenKey:'Bb',capo:'0'}},res);
+  expect(res.json).toHaveBeenCalledWith({id});
+  const fields=JSON.parse(fetchMock.mock.calls[2][1].body).writes[0].transform.fieldTransforms[0].appendMissingElements.values[0].mapValue.fields;
+  expect(fields.instrument.stringValue).toBe('keys');
+  expect(fields.writtenKey.stringValue).toBe('Bb');
+  expect(fields.capo.integerValue).toBe('0');
+});
+it('rejects invalid or duplicate metadata without touching storage',async()=>{
+  for(const query of [{name:'Partitura',instrument:['keys','bass']},{name:'Partitura',writtenKey:'invalid'},{name:'Partitura',capo:'13'}]){
+    const res=response();await handler('post')({...req,query},res);expect(res.sendStatus).toHaveBeenCalledWith(400);
+  }
+  expect(fetchMock).not.toHaveBeenCalled();expect(save).not.toHaveBeenCalled();
+});

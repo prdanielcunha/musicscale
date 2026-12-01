@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.9
+Redesign do leitor (#593), metadados de partituras (#589) e preservação de tablaturas na importação (#591).
+
 MusicScale 0.11.3-beta.8 — 2026-11-30
 Orientação contextual durante o trial (#586), sem cobrança automática. Preserva beta.7 (transposição de tablaturas). QA integral e Cloud Run/Hosting antes da certificação; sem migrações, IAM, Rules ou alterações de cobrança.
 

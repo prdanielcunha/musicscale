@@ -13,7 +13,7 @@ import { motion, AnimatePresence } from "motion/react";
 import type { PopulatedSong, ScaleSongNavigationContext } from "../../types";
 import Button from "../common/Button";
 import Modal from "../common/Modal";
-import { Save, X } from "lucide-react";
+import { Save, SlidersHorizontal, X } from "lucide-react";
 import { useToast } from "../../contexts/ToastContext";
 import { requestChordRepair } from "../../services/chordRepairClient";
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
@@ -155,7 +155,7 @@ const fontFamilies = [
 ];
 
 const defaultSettings = {
-  fontSize: 24,
+  fontSize: 19,
   fontFamily: "font-sans",
   lyricsColorIndex: 0,
   chordsColorIndex: 0,
@@ -990,7 +990,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   const handleScreenClick = (e: React.MouseEvent) => {
     if (isEditing) return;
     if (
-      (e.target as HTMLElement).closest("button, .dock, .top-bar, .popup-panel")
+      (e.target as HTMLElement).closest("button, .dock, .reader-header, .popup-panel")
     )
       return;
 
@@ -1172,16 +1172,6 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     setSectionRailMode("focus");
   }, [song?.id, performanceAssignmentLabel]);
 
-  const activeSectionItem = useMemo(
-    () =>
-      activeSectionIndex === null
-        ? null
-        : sectionNavigatorItems.find(
-            (section) => section.index === activeSectionIndex,
-          ) || null,
-    [activeSectionIndex, sectionNavigatorItems],
-  );
-
   const scrollToSectionIndex = useCallback((sectionIndex: number, preserveAutoScroll = false) => {
     const container = scrollContainerRef.current;
     const target = sectionRefs.current.get(sectionIndex);
@@ -1295,47 +1285,50 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       data-performance-mode="true"
       className={`fixed inset-x-0 top-0 h-dvh z-[120] overflow-hidden flex flex-col font-sans transition-colors duration-300 ${isWorshipFlow ? "bg-[#0A0A0C]" : "bg-[#0A0A0C]"}`}
     >
-      <div
+      <header
         onPointerDown={markControlsActivity}
-        className={`top-bar absolute top-0 w-full z-40 px-4 md:px-6 h-20 md:h-24 bg-[#0A0A0C]/85 backdrop-blur-2xl border-b border-white/[0.04] shadow-sm flex items-center justify-between transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${isUIVisible || isEditing ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0"}`}
+        className="reader-header relative z-40 pt-[env(safe-area-inset-top)] shrink-0 border-b border-white/10 bg-[#12121a]"
+        hidden={!isUIVisible && !isEditing}
       >
-        <div className="flex-1">
+        <div className="mx-auto flex min-h-[62px] max-w-4xl items-center gap-2 px-3 md:px-6">
           <button
+            type="button"
             onClick={handleSafeClose}
             data-testid="close-chords-viewer"
-            className="w-10 h-10 md:w-11 md:h-11 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all shadow-sm"
+            aria-label={t("common.close")}
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl text-slate-300 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300"
           >
-            <CloseIcon className="w-5 h-5 md:w-6 md:h-6" />
+            <CloseIcon className="size-5" />
           </button>
-        </div>
-
-        <div
-          className="flex-[2] flex flex-col items-center justify-center text-center cursor-pointer"
-          onClick={() => setActiveTab(activeTab === "font" ? "none" : "font")}
-        >
-          <h2
-            className="text-lg md:text-xl font-bold tracking-tight text-white/95 truncate max-w-[200px] md:max-w-[400px]"
-          >
-            {song.title}
-          </h2>
-          <div className="flex items-center gap-2 mt-0.5">
-            <p className="text-[12px] md:text-[13px] font-medium text-white/60 truncate tracking-wide">
-              {song.artist}
-            </p>
-            {activeSectionItem && (
-              <>
-                <span className="text-white/20 text-[10px]">•</span>
-                <p className="text-[9px] md:text-[10px] font-bold uppercase tracking-[0.15em] text-[#34d399] bg-[#34d399]/10 px-2 py-0.5 rounded-full border border-[#34d399]/20 hidden sm:block">
-                  {activeSectionItem.displayLabel}
-                </p>
-              </>
-            )}
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[18px] font-semibold leading-tight tracking-tight text-white md:text-[21px]" title={song.title}>{song.title}</h2>
+            <p className="truncate text-[13px] leading-snug text-slate-400">{song.artist}</p>
           </div>
-        </div>
-
-        <div className="flex-1 flex justify-end items-center gap-2 relative">
+          {(isStagePadOpen || isStageMetronomeOpen) && (
+            <button type="button" className="min-h-11 rounded-xl bg-violet-300/15 px-2.5 text-xs font-semibold text-violet-100"
+              onClick={() => { setIsStagePadOpen(false); setIsStageMetronomeOpen(false); }}>
+              {isStagePadOpen ? 'PAD' : t('readerDesign.metronome')} <span aria-hidden="true">×</span>
+            </button>
+          )}
+          <button
+            type="button"
+            aria-expanded={activeTab === "font"}
+            aria-controls="chord-reader-tools"
+            onClick={() => setActiveTab(activeTab === "font" ? "none" : "font")}
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-violet-300/20 bg-violet-300/10 px-2.5 text-xs font-semibold text-violet-100 hover:bg-violet-300/20 focus-visible:outline-2 focus-visible:outline-violet-300"
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            {t("readerDesign.tools")}
+          </button>
+          {activeTab === "font" && (
+            <div
+              id="chord-reader-tools"
+              className="popup-panel absolute right-3 top-full z-50 flex max-h-[70dvh] w-[min(360px,calc(100vw-1.5rem))] flex-col gap-5 overflow-y-auto rounded-2xl border border-white/15 bg-[#191923] p-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
           {liveSession?.mode === 'rehearsal' && (
-            <div className="hidden lg:flex px-3 h-9 items-center gap-1.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs font-semibold tracking-wide">
+            <div className="flex px-3 h-9 items-center gap-1.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs font-semibold tracking-wide">
                {t('songs.rehearsal_mode_active', 'Modo Ensaio Ativo')}
             </div>
           )}
@@ -1343,13 +1336,14 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
           {canManageChords && !isEditing && (
             <button
               onClick={() => {
+                setActiveTab("none");
                 setIsEditing(true);
                 setEditedChords(librarySongs.find(item => item.id === song.id)?.chords || song.chords);
                 setIsUIVisible(true);
               }}
               className="px-3 h-9 md:h-10 flex items-center gap-1.5 rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all text-[13px] font-semibold tracking-wide"
             >
-              <span className="hidden md:inline">{t("premiumV2.performance.edit")}</span>
+              <span className="inline">{t("premiumV2.performance.edit")}</span>
               <EditIcon className="w-4 h-4" />
             </button>
           )}
@@ -1357,6 +1351,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             type="button"
             onClick={(event) => {
               event.stopPropagation();
+              setActiveTab("none");
               setIsStageMetronomeOpen((current) => {
                 const next = !current;
                 if (next) setIsStagePadOpen(false);
@@ -1368,7 +1363,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                 ? "bg-white text-black border-white"
                 : "bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5"
             }`}
-            title={t("metronome.stage_open", "Abrir metrônomo de palco")}
+            aria-label={t("metronome.stage_open", "Abrir metrônomo de palco")}
             aria-pressed={isStageMetronomeOpen}
           >
             <div className="flex flex-col items-center justify-center leading-none">
@@ -1383,6 +1378,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             type="button"
             onClick={(event) => {
               event.stopPropagation();
+              setActiveTab("none");
               setIsStagePadOpen((current) => {
                 const next = !current;
                 if (next) setIsStageMetronomeOpen(false);
@@ -1394,7 +1390,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                 ? "bg-violet-200 text-black border-violet-100"
                 : "bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5"
             }`}
-            title={t("pad.stage_open", "Abrir Pad de palco")}
+            aria-label={t("pad.stage_open", "Abrir Pad de palco")}
             aria-pressed={isStagePadOpen}
           >
             <div className="flex flex-col items-center justify-center leading-none">
@@ -1407,6 +1403,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
 
           <button
             onClick={toggleFullscreen}
+            aria-label={t("readerDesign.fullscreen")}
             className="w-10 h-10 md:w-11 md:h-11 hidden md:flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all"
           >
             {isFullscreen ? (
@@ -1416,25 +1413,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             )}
           </button>
 
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setActiveTab(activeTab === "font" ? "none" : "font");
-            }}
-            className={`w-10 h-10 md:w-11 md:h-11 flex items-center justify-center rounded-full transition-all border ${activeTab === "font" ? "bg-white text-black border-white shadow-md shadow-white/20" : "bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5"}`}
-          >
-            <span
-              className="font-serif font-bold text-[15px] md:text-[17px] leading-none mt-0.5"
-            >
-              Aa
-            </span>
-          </button>
-
-          {activeTab === "font" && (
-            <div
-              className="popup-panel absolute top-14 right-0 z-50 bg-[#0A0A0C]/90 backdrop-blur-3xl border border-white/[0.08] rounded-3xl p-5 shadow-[0_16px_40px_rgba(0,0,0,0.6)] flex flex-col gap-6 w-[320px] transition-all duration-300 transform origin-top-right animate-scale-in"
-              onClick={(e) => e.stopPropagation()}
-            >
+              </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold text-white">
                   {t("premiumV2.performance.textSize")}
@@ -1576,12 +1555,12 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             </div>
           )}
         </div>
-      </div>
+      </header>
 
       {!isEditing && isUIVisible && sectionNavigatorItems.length > 1 && (
-        <div className="fixed top-20 md:top-24 inset-x-0 z-[38] pointer-events-none">
-          <div className="mx-auto max-w-4xl px-3 md:px-6 pt-2">
-            <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto hide-scrollbar rounded-full border border-white/[0.07] bg-[#0A0A0C]/[0.82] backdrop-blur-2xl p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.24)]">
+        <div className="relative z-[38] shrink-0 border-b border-white/[0.06] bg-[#12121a]">
+          <div className="mx-auto max-w-4xl px-3 md:px-6">
+            <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar py-1">
               {hasPerformanceFocus && (
                 <div className="shrink-0 inline-flex items-center rounded-full border border-violet-300/10 bg-violet-400/[0.06] p-1">
                   <button
@@ -1633,16 +1612,17 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   <button
                     key={`${section.index}-${section.label}`}
                     type="button"
+                    aria-current={isActive ? "location" : undefined}
                     onClick={(event) => {
                       event.stopPropagation();
                       scrollToSectionIndex(section.index);
                     }}
-                    className={`shrink-0 h-8 px-3.5 rounded-full text-[9px] md:text-[10px] font-bold uppercase tracking-[0.11em] transition-all active:scale-[0.97] ${
+                    className={`shrink-0 min-h-11 px-3 rounded-lg text-xs font-medium transition-all active:scale-[0.97] ${
                       isActive
-                        ? "bg-white text-black shadow-[0_6px_18px_rgba(255,255,255,0.08)]"
+                        ? "bg-violet-300/15 text-violet-100"
                         : isFocused
                           ? "text-violet-200/80 bg-violet-400/[0.06] hover:bg-violet-400/[0.1]"
-                          : "text-white/45 hover:text-white/80 hover:bg-white/[0.055]"
+                          : "text-slate-300 hover:text-white hover:bg-white/[0.055]"
                     }`}
                   >
                     {section.displayLabel}
@@ -1654,9 +1634,9 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         </div>
       )}
 
-      {!isEditing && (onShowLyrics || needsKeyReview) && (
+      {!isEditing && isUIVisible && (onShowLyrics || needsKeyReview) && (
         <div data-testid="chord-reader-top-controls"
-          className={`relative z-[37] shrink-0 bg-[#0A0A0C] border-b border-white/[0.06] ${isUIVisible ? (sectionNavigatorItems.length > 1 ? 'mt-32 md:mt-36' : 'mt-20 md:mt-24') : 'mt-0'}`}>
+          className={`relative z-[37] shrink-0 bg-[#0A0A0C] border-b border-white/[0.06]`}>
           <div className="flex w-full flex-wrap items-center justify-between gap-2 px-3 md:px-6 py-2">
             {onShowLyrics && <ReaderFormatSwitch format="chords" onSwitch={onShowLyrics} />}
             {needsKeyReview && (
@@ -1737,7 +1717,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               </div>
             ) : (
               <div
-                className={`w-full max-w-4xl mx-auto ${onShowLyrics || needsKeyReview ? 'pt-4' : 'pt-32'} pb-8 px-5 md:px-12 select-none`}
+                className={`w-full max-w-4xl mx-auto pt-3 pb-8 px-4 md:px-10 select-none`}
                 style={{
                   fontFamily: fontFamilies.find(
                     (f) => f.class === settings.fontFamily,
@@ -1762,7 +1742,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   <div
                     className={`whitespace-pre-wrap ${settings.fontFamily}`}
                     style={{
-                      fontSize: `${isWorshipFlow ? settings.fontSize + 4 : settings.fontSize}px`,
+                      fontSize: `${settings.fontSize}px`,
                       lineHeight: isWorshipFlow ? 1.6 : 1.55,
                       letterSpacing: "-0.01em",
                       fontWeight: 600,
@@ -1791,10 +1771,10 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                               if (el) sectionRefs.current.set(index, el);
                               else sectionRefs.current.delete(index);
                             }}
-                            className={`inline-flex items-center gap-2 px-3 py-1.5 mt-8 mb-4 text-[0.75em] font-black tracking-[0.1em] uppercase rounded-xl border backdrop-blur-md shadow-sm transition-all ${
+                            className={`flex w-fit items-center gap-2 border-l-2 py-1 pl-2.5 mt-5 mb-1 font-sans text-[14px] font-semibold tracking-wide ${
                               isFocusedSection
-                                ? "border-violet-300/25 bg-violet-400/[0.08] shadow-[0_8px_24px_rgba(139,92,246,0.08)]"
-                                : "border-white/[0.08] dark:border-white/[0.08] bg-black-50/5 dark:bg-white/5"
+                                ? "border-violet-300 bg-violet-400/[0.08] pr-2"
+                                : "border-current/50"
                             }`}
                             style={{ color: activeChordsColor }}
                           >
@@ -1814,7 +1794,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                             style={{
                               color: activeChordsColor,
                               marginBottom: isNextLyric ? "-0.1em" : "0",
-                              marginTop: isPrevChord ? "0" : "1em",
+                              marginTop: isPrevChord ? "0" : "0.35em",
                               textShadow: "0 1px 2px rgba(0,0,0,0.1)",
                             }}
                           >
@@ -1845,7 +1825,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                             style={{
                               color: activeLyricsColor,
                               marginBottom:
-                                line.content.trim() === "" ? "1.2em" : "0",
+                                line.content.trim() === "" ? "0.45em" : "0",
                               paddingBottom: isNextLyric ? "0" : "0",
                             }}
                           >
@@ -1911,7 +1891,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         )}
       </AnimatePresence>
 
-      {materialsOpen && <SongMaterials key={song.id} song={song} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
+      {materialsOpen && <SongMaterials key={song.id} song={song} performanceKey={effectivePerformanceKey} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
         onTab={tab => onSongUpdate?.({...song, tabs: mergeTabDescriptors(song.tabs || [], tab)})} />}
       <Modal isOpen={isKeySaveOpen} onClose={() => { if (!isSavingKey) setKeySaveOpen(false); }} title={t('premiumV2.performance.saveKeyTitle', { key: effectivePerformanceKey })} maxWidth="max-w-md" zIndexClass="z-[180]">
         <div className="space-y-3">

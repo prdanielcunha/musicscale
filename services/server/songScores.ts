@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { admin, adminDb } from '../firebaseAdmin.js';
 import { canUseHubTrialMusicWorkspace } from './hubTrialWorkspaceGuard.js';
 import config from '../../firebase-applet-config.json';
+import {parseScoreMetadata} from '../../utils/scoreMetadata.js';
 
 const router = express.Router();
 const route = '/:song/scores';
@@ -60,9 +61,10 @@ router.use((req, res, next) => {
 router.post(route, express.raw({type: Object.keys(scoreExtensions), limit: 10 * 1024 * 1024}), async (req, res) => {
   const { song } = req.params;
   const name = req.query.name;
+  const metadata = parseScoreMetadata({instrument:req.query.instrument,writtenKey:req.query.writtenKey,capo:req.query.capo});
   const mime = req.headers['content-type']?.split(';')[0]?.trim();
   if (!validId.test(song) || typeof name !== 'string' || !name.trim() || name.length > 140 ||
-      !isScoreMime(mime) || !Buffer.isBuffer(req.body) || !validScoreBytes(req.body,mime)) return res.sendStatus(400);
+      !metadata || !isScoreMime(mime) || !Buffer.isBuffer(req.body) || !validScoreBytes(req.body,mime)) return res.sendStatus(400);
   const authorization = req.headers.authorization!;
   try {
     const result = await songAsUser(song, authorization);
@@ -76,7 +78,11 @@ router.post(route, express.raw({type: Object.keys(scoreExtensions), limit: 10 * 
     const id = hash.update(req.body).digest('hex');
     // Keep the legacy PDF descriptor and path compatible.
     const score = {mapValue:{fields:{id:{stringValue:id},name:{stringValue:name},
-      ...(mime === 'application/pdf' ? {} : {mime:{stringValue:mime}})}}};
+      ...(mime === 'application/pdf' ? {} : {mime:{stringValue:mime}}),
+      ...(metadata.instrument ? {instrument:{stringValue:metadata.instrument}} : {}),
+      ...(metadata.writtenKey ? {writtenKey:{stringValue:metadata.writtenKey}} : {}),
+      ...(metadata.capo !== undefined ? {capo:{integerValue:String(metadata.capo)}} : {})
+    }}};
     const commit = (fieldTransforms: object[]) => fetch(api + ':commit', {
       method:'POST', headers:{authorization, 'content-type':'application/json'},
       body: JSON.stringify({writes:[{transform:{document: database + '/documents/songs/' + song, fieldTransforms},
