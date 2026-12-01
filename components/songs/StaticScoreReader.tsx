@@ -3,6 +3,10 @@ import {useTranslation} from 'react-i18next';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 
+export async function prepareStaticReaderOffline():Promise<boolean>{
+  return typeof caches!=='undefined'&&!!navigator.serviceWorker?.controller&&!!await caches.match(import.meta.url);
+}
+
 export default function StaticScoreReader({bytes,name,mime,close,onEditCopy}:{
   bytes:Blob; name:string; mime:string; close:()=>void; onEditCopy?: (value:string)=>void;
 }) {

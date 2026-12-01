@@ -6,6 +6,16 @@ import Modal from '../common/Modal';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
+/** Warm only on explicit offline preparation; require evidence of persistent runtime cache. */
+export async function prepareScoreReaderOffline():Promise<boolean> {
+  if(typeof caches==='undefined'||!navigator.serviceWorker?.controller)return false;
+  const worker=await fetch(workerUrl);
+  if(!worker.ok)return false;
+  await worker.arrayBuffer();
+  const [moduleCached,workerCached]=await Promise.all([caches.match(import.meta.url),caches.match(workerUrl)]);
+  return !!moduleCached&&!!workerCached;
+}
+
 export default function ScoreReader({bytes, name, close}: {bytes: Blob; name: string; close: () => void}) {
   const { t } = useTranslation();
   const [pdf, setPdf] = useState<PDFDocumentProxy>();

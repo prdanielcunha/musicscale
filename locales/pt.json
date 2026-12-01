@@ -1,6 +1,11 @@
 {
   "readerDesign": {"tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo"},
   "materials": {
+    "prepareOffline": "Preparar offline",
+    "removeOffline": "Remover cópia local",
+    "refreshOffline": "Atualizar cópia",
+    "offlineSaved": "Cópia local verificada (até 7 dias)",
+    "offlineReaderUnavailable": "O leitor PDF ainda não está disponível no cache deste dispositivo. Reabra o app atualizado e tente novamente.",
     "filterInstrument": "Filtrar por instrumento",
     "allInstruments": "Todos os instrumentos",
     "unspecified": "Não informado",
