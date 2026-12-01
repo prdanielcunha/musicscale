@@ -1,4 +1,5 @@
 {
+  "readerDesign": {"tools": "Herramientas", "fullscreen": "Pantalla completa", "metronome": "Metrónomo"},
   "materials": {
     "filterInstrument": "Filtrar por instrumento",
     "allInstruments": "Todos los instrumentos",
