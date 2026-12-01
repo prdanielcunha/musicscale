@@ -1,6 +1,6 @@
 {
   "stageDock": {"previous": "Previous song", "exit": "Exit set", "order": "Set order", "scale": "Set", "next": "Next song", "finish": "Finish set", "pause": "Pause scrolling", "play": "Start scrolling", "slower": "Decrease speed", "faster": "Increase speed", "key": "Key", "speed": "Speed"},
-  "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome", "appearance": "Appearance", "fontMono": "Mono", "fontModern": "Modern", "fontEditorial": "Editorial", "lowerKey": "Lower key", "raiseKey": "Raise key", "smallerText": "Decrease text size", "largerText": "Increase text size"},
+  "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome", "appearance": "Appearance", "fontMono": "Mono", "fontModern": "Modern", "fontEditorial": "Editorial", "lowerKey": "Lower key", "raiseKey": "Raise key", "smallerText": "Decrease text size", "largerText": "Increase text size", "backToTools": "Back to tools", "closeStageTool": "Close tool", "chartText": "Chart text"},
   "materials": {
     "noScore": "No score",
     "addScore": "Add score",
@@ -1761,6 +1761,7 @@
     "staticExportNote": "Static export (will not automatically sync future changes)"
   },
   "common": {
+    "cancel": "Cancel",
     "close": "Close",
     "error": "Error",
     "code": "Code:",
