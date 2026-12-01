@@ -55,7 +55,7 @@ describe('save a changed performance key', () => {
     expect(footer).toContainElement(screen.getByRole('button', { name: 'stageDock.play' }));
     fireEvent.click(order);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Second chart/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Second chart/ }));
     expect(onNavigate).toHaveBeenCalledWith(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -75,11 +75,15 @@ describe('save a changed performance key', () => {
   it('returns from Pad to tools and closes the metronome and tools', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'readerDesign.tools' }));
-    fireEvent.click(screen.getByRole('button', { name: 'pad.stage_open' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Pad de palco' }));
     const pad = screen.getByTestId('performance-pad-panel');
     fireEvent.click(within(pad).getByRole('button', { name: 'readerDesign.backToTools' }));
     expect(screen.getByRole('dialog', { name: 'readerDesign.tools' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'metronome.stage_open' }));
+    expect(pad).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Pad de palco' }));
+    expect(pad).toBeVisible();
+    fireEvent.click(within(pad).getByRole('button', { name: 'readerDesign.backToTools' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir metrônomo de palco' }));
     const metronome = screen.getByTestId('performance-metronome-panel');
     fireEvent.click(within(metronome).getByRole('button', { name: 'common.close' }));
     fireEvent.click(screen.getByRole('button', { name: 'readerDesign.tools' }));
