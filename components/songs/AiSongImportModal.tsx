@@ -28,6 +28,8 @@ import { nestAiProtectedHeaders } from "../../services/nestAiBrowser";
 import { FeatureLockedCard } from "../premium/EntitlementGates";
 import { transposeChordDocument, validateChordContentKeyConsistency, isValidKey, normalizeKey, areKeysEnharmonicallyEquivalent, resolveChordContentSourceKey, resolveVerifiedChordOrigin } from "../../utils/chordEngine";
 import { buildSongParts } from "./songParts";
+import { splitSongSectionPrefix } from "./ChordsRenderer";
+import { protectImportTabs, restoreProtectedTabs } from "../../utils/protectedImportTabs";
 import { getMusicalKeyOptions } from "../../utils/musicalKeyOptions";
 
 type AiPreviewKeyValidationStatus =
@@ -420,13 +422,15 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
 
   const handleImport = async (e: React.FormEvent) => {
     e.preventDefault();
-    let textToSend = formData.rawText;
+    const originalText = formData.rawText;
+    const protectedImport = protectImportTabs(originalText,splitSongSectionPrefix);
+    let textToSend = protectedImport.text;
 
     if (textToSend && typeof textToSend === "string") {
       const { text: normalized, wasDecoded } = normalizePastedSongText(textToSend);
       if (wasDecoded) {
         textToSend = normalized;
-        setFormData(prev => ({ ...prev, rawText: normalized }));
+        if (!protectedImport.blocks.length) setFormData(prev => ({ ...prev, rawText: normalized }));
       }
     }
 
@@ -438,7 +442,7 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
       return;
     }
 
-    if (textToSend && textToSend.length > AI_IMPORT_RAW_TEXT_MAX_CHARS) {
+    if (originalText.length > AI_IMPORT_RAW_TEXT_MAX_CHARS || textToSend.length > AI_IMPORT_RAW_TEXT_MAX_CHARS) {
       setError("O texto colado é grande demais para a importação automática. Reduza o conteúdo ou cole apenas a letra/cifra principal.");
       return;
     }
@@ -461,6 +465,10 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
 
 
       const mergedPreview = mergeAiImportResponse(data) as any;
+      if(!mergedPreview)throw Error(t('common.errorSavingSong'));
+      if(protectedImport.blocks.length){
+        mergedPreview.tabs=restoreProtectedTabs(protectedImport,mergedPreview.chords||'',splitSongSectionPrefix);
+      }
       setPreviewData(mergedPreview);
       const claimedKey = resolveInitialPhysicalChordKey(mergedPreview);
       const verifiedOrigin = claimedKey ? resolveVerifiedChordOrigin(mergedPreview?.chords || '', claimedKey) : null;
@@ -1118,6 +1126,11 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
                    </label>
                  )}
                  
+                 {Array.isArray(previewData.tabs) && previewData.tabs.length>0 && (
+                   <p role="status" className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+                     {t('aiImport.protectedTabReview',{count:previewData.tabs.length})}
+                   </p>
+                 )}
                  {previewParts.length > 0 && (
                    <div className="mt-4 border border-violet-200/70 dark:border-violet-400/10 rounded-xl overflow-hidden">
                       <details className="group">
