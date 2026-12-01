@@ -39,7 +39,10 @@ export function getOfflineSongRevision(song: PopulatedSong): string {
   ].join('|');
 }
 
-export function getOfflineScaleRevision(scale: PopulatedScale): string {
+export function getOfflineScaleRevision(scale: Pick<PopulatedScale,
+  'publishRevision' | 'lastModifiedAt' | 'date' | 'time' | 'status' | 'eventName' | 'eventType' |
+  'location' | 'observations' | 'songs' | 'songSettings' | 'medleys'
+>): string {
   return JSON.stringify([
     scale.publishRevision ?? null,
     timestampRevision(scale.lastModifiedAt),

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { getOfflineScaleRevision, getOfflineSongRevision } from '../../services/offline/resourcePackManager';
-import type { PopulatedScale, PopulatedSong } from '../../types';
+import type { PopulatedSong } from '../../types';
 
 const songs = [{ id: 'intro', chords: 'C  G', lyrics: 'Texto' }, { id: 'ending' }] as PopulatedSong[];
-const scale = { songs, songSettings: { intro: { key: 'C', bpm: 100 } } } as PopulatedScale;
+const scale = {
+  songs, songSettings: { intro: { key: 'C', bpm: 100 } }, date: '2026-12-01', observations: '',
+  eventType: { id: 'event', name: 'Culto' }, location: { id: 'place', name: 'Igreja' },
+} satisfies Parameters<typeof getOfflineScaleRevision>[0];
 
 describe('offline package revisions', () => {
   it('detects set changes even when song membership and publish revision stay the same', () => {
