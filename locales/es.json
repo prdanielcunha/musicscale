@@ -2182,6 +2182,8 @@
     }
   },
   "stage_tools": {
+    "offline_check_error": "No se pudieron verificar las copias sin conexión.",
+    "offline_download_error": "No se pudo guardar la copia sin conexión. Vuelve a intentarlo.",
     "eyebrow": "Escenario",
     "title": "Herramientas de Escenario",
     "subtitle": "Herramientas esenciales para ensayo, prueba de sonido y culto sin depender de una cifra abierta.",
