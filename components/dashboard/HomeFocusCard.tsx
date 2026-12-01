@@ -229,7 +229,7 @@ export const HomeFocusCard: React.FC<HomeFocusCardProps> = ({
     return (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 relative">
         {/* Left Column: Event details */}
-        <div className="lg:col-span-8 flex flex-col gap-6">
+        <div className={`flex flex-col gap-6 ${attentionItems?.length ? "lg:col-span-8" : "lg:col-span-12"}`}>
           
           <div className="flex flex-col gap-4">
             {/* Eyebrow */}
@@ -400,6 +400,20 @@ export const HomeFocusCard: React.FC<HomeFocusCardProps> = ({
             </div>
           )}
 
+          {(hasRole || responseActions) && (
+            <section className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-3 dark:border-white/10">
+              <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                {t('dashboard.focus.myParticipation', 'Minha Participação')}
+              </h3>
+              {hasRole && (
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                  {targetEvent.userFunctionNames.join(', ')}
+                </p>
+              )}
+              {responseActions}
+            </section>
+          )}
+
           {/* Actions Button Bar */}
           <div className="flex flex-col sm:flex-row gap-3 pt-6 mt-auto">
             {currentMode === 'assigned-event' ? (
@@ -551,36 +565,13 @@ export const HomeFocusCard: React.FC<HomeFocusCardProps> = ({
           </div>
         </div>
 
-        {/* Right Column: Participation & Attention Items */}
-        {(hasRole || responseActions || (attentionItems && attentionItems.length > 0)) && (
+        {/* Right Column: Attention Items */}
+        {attentionItems && attentionItems.length > 0 && (
           <div className="lg:col-span-4 flex flex-col gap-6 lg:border-l lg:border-slate-100 lg:dark:border-slate-800/60 lg:pl-8 pt-6 lg:pt-0 border-t border-slate-100 dark:border-slate-800/60 lg:border-t-0">
             
-            {(hasRole || responseActions) && (
-              <div className="flex flex-col gap-4">
-                <h3 className="text-[11px] sm:text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
-                  {t('dashboard.focus.myParticipation', 'Minha Participação')}
-                </h3>
-                
-                {hasRole && (
-                  <div>
-                    <p className="text-base font-semibold text-slate-800 dark:text-slate-200">
-                      {targetEvent.userFunctionNames.join(', ')}
-                    </p>
-                  </div>
-                )}
-
-                {/* Response Actions Container */}
-                {responseActions && (
-                  <div className="-mx-1">
-                    {responseActions}
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Attention Items */}
             {attentionItems && attentionItems.length > 0 && (
-              <div className={`flex flex-col gap-3 ${(hasRole || responseActions) ? 'mt-auto pt-6' : ''}`}>
+              <div className="flex flex-col gap-3">
                 <h3 className="text-[11px] sm:text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
                   {t('dashboard.focus.attention', 'Atenção')}
                 </h3>
