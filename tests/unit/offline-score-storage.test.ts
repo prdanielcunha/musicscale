@@ -1,4 +1,4 @@
-// @vitest-environment node
+import { Blob } from "node:buffer";
 import {describe,it,expect,vi} from 'vitest';
 import {createHash,webcrypto} from 'node:crypto';
 vi.mock('../../services/offline/database',()=>({offlineDB:{}}));
