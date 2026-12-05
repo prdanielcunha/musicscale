@@ -1003,6 +1003,9 @@
     "add_songs_btn_other": "Agregar {{count}} canciones"
   },
   "auth": {
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
+    "resetFeedback": {"sent": "Si existe una cuenta para este correo, recibirás las instrucciones de recuperación. Revisa tu bandeja de entrada.", "error": "No se pudo solicitar la recuperación. Inténtalo de nuevo.", "missing": "Introduce un correo válido para recuperar tu contraseña."},
     "email": "Dirección de Correo",
     "password": "Contraseña",
     "login_btn": "Iniciar Sesión",
@@ -2138,6 +2141,7 @@
     }
   },
   "profile": {
+    "change_photo": "Cambiar foto de perfil",
     "invite_person": "Invitar persona"
   },
   "refinement": {

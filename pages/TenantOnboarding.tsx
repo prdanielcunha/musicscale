@@ -485,20 +485,21 @@ const TenantOnboarding: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              <label className="block text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] px-1">
+              <label htmlFor="tenant-org-name" className="block text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] px-1">
                 Nome da Organização
               </label>
               <input
                 type="text"
                 className="w-full px-5 py-[18px] bg-[#F5F5F7] dark:bg-[#2C2C2E] border-2 border-transparent focus:border-[#007AFF] rounded-[18px] outline-none transition-all text-[#1D1D1F] dark:text-white placeholder-[#86868B]"
                 placeholder="Ex: Igreja Central / Banda Viva"
+                id="tenant-org-name"
                 value={orgName}
                 onChange={handleNameChange}
               />
             </div>
             <div className="space-y-2">
               <div className="flex justify-between items-center px-1">
-                <label className="block text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                <label htmlFor="tenant-org-slug" className="block text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7]">
                   Link do Workspace (Slug)
                 </label>
                 <span className="text-[11px] font-bold text-[#007AFF] tracking-wider uppercase">
@@ -509,15 +510,17 @@ const TenantOnboarding: React.FC = () => {
                 <input
                   type="text"
                   className="w-full pl-5 pr-5 py-[18px] bg-[#F5F5F7] dark:bg-[#2C2C2E] border-2 border-transparent focus:border-[#007AFF] rounded-[18px] outline-none transition-all text-[#1D1D1F] dark:text-white"
+                  id="tenant-org-slug"
                   value={slug}
+                  aria-invalid={slugAvailable === false} aria-busy={slugChecking}
                   onChange={handleSlugChange}
                 />
                 {slug && slugChecking ? (
-                  <p className="text-[11px] text-[#86868B] mt-2 px-1">
+                  <p role="status" className="text-xs text-[#86868B] mt-2 px-1">
                     Verificando disponibilidade...
                   </p>
                 ) : slug && slugAvailable === false ? (
-                  <p className="text-[11px] text-red-500 mt-2 px-1 font-semibold">
+                  <p role="alert" className="text-xs text-red-500 mt-2 px-1 font-semibold">
                     Esse link já está em uso, tente outro.
                   </p>
                 ) : (
@@ -532,25 +535,27 @@ const TenantOnboarding: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="block text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] px-1">
+                <label htmlFor="tenant-org-city" className="block text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] px-1">
                   Cidade
                 </label>
                 <input
                   type="text"
                   className="w-full px-5 py-[18px] bg-[#F5F5F7] dark:bg-[#2C2C2E] border-2 border-transparent focus:border-[#007AFF] rounded-[18px] outline-none transition-all text-[#1D1D1F] dark:text-white"
                   placeholder="Ex: São Paulo"
+                  id="tenant-org-city"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                 />
               </div>
               <div className="space-y-2">
-                <label className="block text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] px-1">
+                <label htmlFor="tenant-org-state" className="block text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] px-1">
                   Estado
                 </label>
                 <input
                   type="text"
                   className="w-full px-5 py-[18px] bg-[#F5F5F7] dark:bg-[#2C2C2E] border-2 border-transparent focus:border-[#007AFF] rounded-[18px] outline-none transition-all text-[#1D1D1F] dark:text-white"
                   placeholder="UF"
+                  id="tenant-org-state"
                   value={state}
                   onChange={(e) => setState(e.target.value)}
                   maxLength={2}
@@ -576,7 +581,7 @@ const TenantOnboarding: React.FC = () => {
               {(!organization || (organization.slug && !needsProfileCompletion)) && (
                 <button
                   onClick={() => setMode("select")}
-                  className="w-full py-2 text-[15px] font-semibold text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white transition-colors"
+                  className="min-h-11 w-full py-2 text-[15px] font-semibold text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white transition-colors"
                 >
                   Voltar
                 </button>
@@ -588,7 +593,7 @@ const TenantOnboarding: React.FC = () => {
         {mode === "join" && (
           <div className="space-y-6">
             <div className="space-y-2">
-              <label className="block text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] px-1">
+              <label htmlFor="tenant-join-email" className="block text-[13px] font-bold text-[#1D1D1F] dark:text-[#F5F5F7] px-1">
                 Email do Proprietário
               </label>
               <p className="text-[13px] text-[#86868B] px-1 mb-4">
@@ -599,6 +604,7 @@ const TenantOnboarding: React.FC = () => {
                 type="email"
                 className="w-full px-5 py-[18px] bg-[#F5F5F7] dark:bg-[#2C2C2E] border-2 border-transparent focus:border-[#007AFF] rounded-[18px] outline-none transition-all text-[#1D1D1F] dark:text-white"
                 placeholder="email@exemplo.com"
+                id="tenant-join-email"
                 value={joinEmail}
                 onChange={(e) => setJoinEmail(e.target.value)}
               />
@@ -620,7 +626,7 @@ const TenantOnboarding: React.FC = () => {
               )}
               <button
                 onClick={() => setMode("select")}
-                className="w-full py-2 text-[15px] font-semibold text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white transition-colors"
+                className="min-h-11 w-full py-2 text-[15px] font-semibold text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white transition-colors"
               >
                 Voltar
               </button>

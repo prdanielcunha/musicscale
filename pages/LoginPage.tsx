@@ -1,6 +1,7 @@
 import { logger } from "../lib/logger";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { getFirebaseErrorMessage } from "../utils/firebaseAuthErrorMessage";
 import Spinner from "../components/common/Spinner";
 import Button from "../components/common/Button";
@@ -40,6 +41,9 @@ const withLoginTimeout = <T,>(promise: Promise<T>, label: string): Promise<T> =>
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { t } = useTranslation();
+  const [resetStatus, setResetStatus] = useState<"sent" | "error" | "missing" | null>(null);
+  const [resetPending, setResetPending] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<React.ReactNode>("");
 
@@ -166,6 +170,21 @@ export default function LoginPage() {
     }
   };
 
+  const handlePasswordReset = async () => {
+    const address = email.trim();
+    if (!address || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) { setResetStatus("missing"); return; }
+    if (resetPending || loading) return;
+    setResetPending(true);
+    setResetStatus(null);
+    try {
+      const { sendResetEmail } = await withLoginTimeout(import("../services/authService"), "RESET_MODULE");
+      await withLoginTimeout(sendResetEmail(address), "RESET_EMAIL");
+      setResetStatus("sent");
+    } catch (err: any) {
+      setResetStatus(err?.code === "auth/user-not-found" ? "sent" : "error");
+    } finally { setResetPending(false); }
+  };
+
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password || (isRegister && !displayName)) {
@@ -256,7 +275,7 @@ export default function LoginPage() {
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="relative z-10 bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/20 text-red-600 dark:text-red-400 p-4 rounded-2xl text-[14px] font-semibold text-center tracking-tight shadow-sm"
+                role="alert" className="relative z-10 bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/20 text-red-600 dark:text-red-400 p-4 rounded-2xl text-[14px] font-semibold text-center tracking-tight shadow-sm"
               >
                 {error}
               </motion.div>
@@ -380,7 +399,7 @@ export default function LoginPage() {
                       <input
                         id="login-password"
                         name="password"
-                        autoComplete="current-password"
+                        autoComplete={isRegister ? "new-password" : "current-password"}
                         type={showPassword ? "text" : "password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -391,8 +410,8 @@ export default function LoginPage() {
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                        className="absolute right-3 h-[40px] w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors outline-none cursor-pointer rounded-full hover:bg-slate-50 dark:hover:bg-white/5"
+                        aria-pressed={showPassword} aria-label={t(showPassword ? "auth.hidePassword" : "auth.showPassword")}
+                        className="absolute right-3 size-11 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors outline-none cursor-pointer rounded-full hover:bg-slate-50 dark:hover:bg-white/5"
                       >
                         {showPassword ? (
                           <EyeOff className="w-[20px] h-[20px]" />
@@ -408,11 +427,11 @@ export default function LoginPage() {
                       <div className="relative">
                         <input
                           type="checkbox"
-                          className="peer hidden"
+                          className="peer sr-only"
                           checked={rememberMe}
                           onChange={() => setRememberMe(!rememberMe)}
                         />
-                        <div className="w-[22px] h-[22px] border-2 border-slate-300 dark:border-[#333] rounded-md bg-white dark:bg-transparent peer-checked:bg-primary peer-checked:border-primary transition-all flex items-center justify-center">
+                        <div className="w-[22px] h-[22px] border-2 border-slate-300 dark:border-[#333] rounded-md bg-white dark:bg-transparent peer-checked:bg-primary peer-checked:border-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary transition-all flex items-center justify-center">
                           <CheckCircle2
                             className={`w-3.5 h-3.5 text-white transition-opacity ${rememberMe ? "opacity-100" : "opacity-0"}`}
                           />
@@ -423,14 +442,16 @@ export default function LoginPage() {
                       </span>
                     </label>
                     
-                    <button
-                      type="button"
-                      className="text-[13px] font-bold text-slate-500 hover:text-primary hover:underline transition-colors"
+                    {!isRegister && <button
+                      type="button" disabled={loading || resetPending} aria-busy={resetPending}
+                      onClick={() => void handlePasswordReset()}
+                      className="min-h-11 rounded-lg px-2 text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-primary hover:underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 disabled:opacity-50"
                     >
-                      Esqueceu a senha?
-                    </button>
+                      {t("auth.forgot_password")}
+                    </button>}
                   </div>
 
+                  {resetStatus && !isRegister && <p role={resetStatus === "sent" ? "status" : "alert"} className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t(`auth.resetFeedback.${resetStatus}`)}</p>}
                   <div className="pt-2 space-y-4">
                     <Button
                       type="submit"
@@ -450,7 +471,7 @@ export default function LoginPage() {
                         <button
                           type="button"
                           onClick={() => setIsRegister(!isRegister)}
-                          className="w-full flex items-center justify-center gap-1 py-2 text-[14px] font-semibold text-primary hover:text-primary/80 transition-colors"
+                          className="w-full min-h-11 flex items-center justify-center gap-1 py-2 text-[14px] font-semibold text-primary hover:text-primary/80 transition-colors"
                         >
                           {isRegister ? "Já tenho uma conta. Fazer Login" : "Não tem conta? Criar uma agora"}
                         </button>
@@ -458,7 +479,7 @@ export default function LoginPage() {
                         <button
                           type="button"
                           onClick={() => { setShowEmailForm(false); setIsRegister(false); }}
-                          className="w-full flex items-center justify-center gap-2 py-3 text-[14px] font-semibold text-slate-500 dark:text-[#888] hover:text-slate-900 dark:hover:text-white transition-colors"
+                          className="w-full min-h-11 flex items-center justify-center gap-2 py-3 text-[14px] font-semibold text-slate-500 dark:text-[#888] hover:text-slate-900 dark:hover:text-white transition-colors"
                         >
                           <ArrowLeft className="w-4 h-4" />
                           Voltar para opções

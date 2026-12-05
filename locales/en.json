@@ -1003,6 +1003,9 @@
     "add_songs_btn_other": "Add {{count}} songs"
   },
   "auth": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "resetFeedback": {"sent": "If an account exists for this email, you will receive password reset instructions. Check your inbox.", "error": "Could not request a reset right now. Please try again.", "missing": "Enter a valid email address to reset your password."},
     "email": "Email Address",
     "password": "Password",
     "login_btn": "Sign In to System",
@@ -2138,6 +2141,7 @@
     }
   },
   "profile": {
+    "change_photo": "Change profile photo",
     "invite_person": "Invite person"
   },
   "refinement": {
