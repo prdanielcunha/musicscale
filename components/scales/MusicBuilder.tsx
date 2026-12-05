@@ -300,15 +300,17 @@ const MusicBuilder = forwardRef<MusicBuilderHandle, MusicBuilderProps>(({
       <div className="md:hidden flex rounded-xl bg-slate-100 dark:bg-white/5 p-1 mb-4 flex-shrink-0">
         <button 
           type="button" 
+          aria-pressed={mobileTab === 'library'}
           onClick={() => setMobileTab("library")} 
-          className={`flex-1 py-2 text-[13px] font-bold tracking-wide rounded-lg transition-all ${mobileTab === 'library' ? 'bg-white dark:bg-[#2A2A2C] shadow-sm text-slate-800 dark:text-white' : 'text-slate-500'}`}
+          className={`flex-1 min-h-11 px-2 text-[13px] font-semibold tracking-wide rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${mobileTab === 'library' ? 'bg-white dark:bg-[#2A2A2C] shadow-sm text-slate-800 dark:text-white' : 'text-slate-500'}`}
         >
           {t('scaleModal.library', 'Biblioteca')}
         </button>
         <button 
           type="button" 
+          aria-pressed={mobileTab === 'setlist'}
           onClick={() => setMobileTab("setlist")} 
-          className={`flex-1 py-2 text-[13px] font-bold tracking-wide rounded-lg transition-all flex items-center justify-center gap-1.5 ${mobileTab === 'setlist' ? 'bg-white dark:bg-[#2A2A2C] shadow-sm text-slate-800 dark:text-white' : 'text-slate-500'}`}
+          className={`flex-1 min-h-11 px-2 text-[13px] font-semibold tracking-wide rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 flex items-center justify-center gap-1.5 ${mobileTab === 'setlist' ? 'bg-white dark:bg-[#2A2A2C] shadow-sm text-slate-800 dark:text-white' : 'text-slate-500'}`}
         >
           {t('scaleModal.repertoireTab', 'Repertório')} 
           <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${mobileTab === 'setlist' ? (selectedSongsList.length > 0 ? 'bg-primary text-white' : 'bg-primary/20 text-primary dark:text-primary-light') : (selectedSongsList.length > 0 ? 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300' : 'bg-transparent text-slate-400')}`}>{selectedSongsList.length}</span>
@@ -381,9 +383,9 @@ const MusicBuilder = forwardRef<MusicBuilderHandle, MusicBuilderProps>(({
                {['all', 'active', 'new'].map((status) => (
                  <button
                    key={status}
-                   type="button"
+                   type="button" aria-pressed={songStatusFilter === status}
                    onClick={() => setSongStatusFilter(status as any)}
-                   className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all ${
+                   className={`min-h-11 px-3 rounded-full text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${
                      songStatusFilter === status
                        ? "bg-primary text-white shadow-sm"
                        : "bg-slate-100 dark:bg-white/5 text-slate-500 hover:bg-slate-200 dark:hover:bg-white/10"
@@ -399,7 +401,7 @@ const MusicBuilder = forwardRef<MusicBuilderHandle, MusicBuilderProps>(({
                 {selectedFilterTags.map(tag => (
                   <span key={tag.id} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-primary/10 text-primary-dark dark:text-primary-light">
                     {tag.name}
-                    <button type="button" onClick={() => setSongTagFilterIds(prev => prev.filter(id => id !== tag.id))} className="hover:text-primary"><XCircleIcon className="w-3.5 h-3.5"/></button>
+                    <button type="button" onClick={() => setSongTagFilterIds(prev => prev.filter(id => id !== tag.id))} aria-label={t("premiumV2.musicWorkspace.removeTag", { name: tag.name })} className="grid size-11 place-items-center rounded-lg hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"><XCircleIcon className="w-3.5 h-3.5"/></button>
                   </span>
                 ))}
                 {availableFilterTags.length > 0 && (
