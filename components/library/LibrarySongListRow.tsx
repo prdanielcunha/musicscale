@@ -96,7 +96,7 @@ export const LibrarySongListRow: React.FC<LibrarySongListRowProps> = ({
       <div className={`absolute left-0 inset-y-0 w-1 transition-opacity duration-300 ${selected ? 'bg-blue-500 opacity-100' : 'bg-blue-500 opacity-0 group-hover:opacity-100'}`}></div>
 
       {selectable && (
-        <div className="mr-4" onClick={handleCheckboxClick}>
+        <button type="button" className="mr-2 grid size-11 shrink-0 place-items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" onClick={handleCheckboxClick} disabled={isImported} aria-pressed={selected} aria-label={`${t("library.select", "Selecionar")}: ${song.title}`}>
           <div className={`size-5 rounded flex items-center justify-center transition-all ${
             isImported 
               ? "bg-slate-100 dark:bg-white/10 border-slate-200 dark:border-white/20 opacity-50 cursor-not-allowed" 
@@ -110,7 +110,7 @@ export const LibrarySongListRow: React.FC<LibrarySongListRowProps> = ({
                <Check className="size-3 text-white" />
             ) : null}
           </div>
-        </div>
+        </button>
       )}
 
 
@@ -122,7 +122,7 @@ export const LibrarySongListRow: React.FC<LibrarySongListRowProps> = ({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <h3 className="text-[15px] font-bold text-slate-900 dark:text-white tracking-tight truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-200">
-              {song.title}
+              <button type="button" disabled={selectable && isImported} className="min-h-11 max-w-full truncate rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" title={song.title}>{song.title}</button>
             </h3>
             {song.language && song.language !== 'unknown' && song.language !== 'other' && (
              <span className="text-[10px] leading-none drop-shadow-sm bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5 p-0.5 px-1 rounded" title={`${t("library.language_prefix", "Idioma:")} ${song.language?.toUpperCase()}`}>
@@ -130,12 +130,12 @@ export const LibrarySongListRow: React.FC<LibrarySongListRowProps> = ({
              </span>
            )}
            {song.freshness?.status === 'new' && (
-             <span className="px-2 py-0.5 inline-flex items-center gap-1 text-[10px] tracking-wider font-bold rounded-md bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400" title="Música Nova">
+             <span className="px-2 py-0.5 inline-flex items-center gap-1 text-[10px] tracking-wider font-bold rounded-md bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400" title={t("songs.new_badge", "NOVA")}>
                {t("songs.new_badge", "NOVA")}
              </span>
            )}
            {song.freshness?.status === 'old' && (
-             <span className="px-2 py-0.5 inline-flex items-center gap-1 text-[10px] tracking-wider font-bold rounded-md bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400" title="Música Antiga">
+             <span className="px-2 py-0.5 inline-flex items-center gap-1 text-[10px] tracking-wider font-bold rounded-md bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400" title={t("songs.old_badge", "ANTIGA")}>
                {t("songs.old_badge", "ANTIGA")}
              </span>
            )}
@@ -157,7 +157,7 @@ export const LibrarySongListRow: React.FC<LibrarySongListRowProps> = ({
            </span>
            <div className="flex flex-col items-start gap-px">
              <div className="flex items-center gap-1.5 opacity-80" title={t("library.key_short", "Tom")}>
-               <span className="text-[8px] font-bold uppercase text-slate-400 w-6">{t("library.key_short", "Tom")}</span>
+               <span className="text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-300 min-w-7">{t("library.key_short", "Tom")}</span>
                {searchMatch?.matchOrigin === 'key' ? (
                  <span className="text-[11px] font-black text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 px-1 py-0.5 rounded border border-blue-100 dark:border-blue-500/20">{song.key || "—"}</span>
                ) : (
@@ -165,7 +165,7 @@ export const LibrarySongListRow: React.FC<LibrarySongListRowProps> = ({
                )}
              </div>
              <div className="flex items-center gap-1.5 opacity-80" title={t("library.bpm_short", "BPM")}>
-                <span className="text-[8px] font-bold uppercase text-slate-400 w-6">{t("library.bpm_short", "BPM")}</span>
+                <span className="text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-300 min-w-7">{t("library.bpm_short", "BPM")}</span>
                 <span className="text-[11px] font-black text-slate-700 dark:text-slate-300">{song.bpm || "—"}</span>
              </div>
           </div>
@@ -190,19 +190,21 @@ export const LibrarySongListRow: React.FC<LibrarySongListRowProps> = ({
         </div>
       </div>
 
-      <div className="ml-4 flex-shrink-0 flex items-center gap-2 relative z-10">
+      <div className="ml-2 flex-shrink-0 flex flex-wrap justify-end items-center gap-1 relative z-10 sm:ml-4">
         {isEcosystemAdmin && onDelete && onEdit && (
           <>
             <button
               onClick={(e) => { e.stopPropagation(); onEdit(song, e); }}
-              className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-lg transition-colors"
+              type="button"
+              className="grid size-11 place-items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-lg transition-colors"
               title={t("library.edit_global_title", "Editar Música Global")}
             >
               <Edit className="w-4 h-4" />
             </button>
             <button
               onClick={(e) => { e.stopPropagation(); onDelete(song, e); }}
-              className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
+              type="button"
+              className="grid size-11 place-items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
               title={t("library.delete_global_title", "Excluir Música Global")}
             >
               <Trash2 className="w-4 h-4" />
@@ -210,9 +212,11 @@ export const LibrarySongListRow: React.FC<LibrarySongListRowProps> = ({
           </>
         )}
         <button
-          onClick={(e) => onImport(song, e)}
+          type="button" onClick={(e) => { e.stopPropagation(); onImport(song, e); }}
+          aria-busy={isImporting}
+          aria-label={isImporting ? t("library.importing", "Importando...") : isImported ? t("library.imported_btn", "Adicionada") : t("library.import_btn", "Importar")}
           disabled={isImporting || isImported}
-          className={`relative h-8 px-4 rounded-full text-[11px] font-bold tracking-wide transition-all duration-300 active:scale-95 flex items-center justify-center border
+          className={`relative min-h-11 min-w-11 px-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-[11px] font-bold tracking-wide transition-all duration-300 motion-safe:active:scale-95 motion-reduce:transition-none flex items-center justify-center border
             ${isImported
               ? 'bg-slate-100 text-slate-400 border-transparent dark:bg-white/5 dark:text-slate-500 cursor-default shadow-none'
               : isImporting
