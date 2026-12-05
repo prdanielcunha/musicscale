@@ -658,7 +658,7 @@ const RoleCard: React.FC<RoleCardProps> = ({ role, count, onSelect }) => {
         </div>
         <div>
           <h3 className="text-[18px] font-bold text-slate-900 dark:text-white tracking-tight">
-            {role.name}
+            <button type="button" className="min-h-11 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400">{role.name}</button>
           </h3>
           <p className="text-[13px] text-slate-500 mt-1 leading-snug">
             {role.description}
@@ -748,19 +748,19 @@ const AddUsersToRoleModal: React.FC<{
               <p className="text-center text-slate-500 text-sm py-4">Nenhum outro usuário encontrado.</p>
             ) : (
               filteredUsers.map(u => (
-                <div key={u.uid} onClick={() => toggleUser(u.uid)} className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors ${selectedUids.includes(u.uid) ? 'bg-primary/10' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`}>
-                   <input type="checkbox" checked={selectedUids.includes(u.uid)} readOnly className="rounded border-slate-300 text-primary focus:ring-primary h-4 w-4" />
+                <label key={u.uid} className={`flex min-h-11 items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary ${selectedUids.includes(u.uid) ? 'bg-primary/10' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`}>
+                   <input type="checkbox" checked={selectedUids.includes(u.uid)} onChange={() => toggleUser(u.uid)} className="rounded border-slate-300 text-primary focus:ring-primary h-5 w-5 shrink-0" />
                    <div className="flex-1 min-w-0">
                      <p className="text-sm font-bold truncate text-slate-900 dark:text-white">{u.displayName}</p>
                      <p className="text-xs text-slate-500 truncate">{u.email}</p>
                    </div>
-                   <div className="text-xs text-slate-400 capitalize">{u.role || 'Sem função'}</div>
-                </div>
+                   <div className="text-xs text-slate-500 dark:text-slate-300 capitalize">{u.role || 'Sem função'}</div>
+                </label>
               ))
             )}
           </div>
           <div className="flex justify-between items-center mt-4 border-t border-slate-200 dark:border-white/10 pt-4">
-             <button onClick={() => setShowInvite(true)} className="text-sm font-bold text-primary hover:text-primary-dark transition-colors">
+             <button type="button" onClick={() => setShowInvite(true)} className="min-h-11 rounded-lg px-2 text-sm font-semibold text-primary hover:text-primary-dark transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400">
                 + Convidar nova pessoa
              </button>
              <div className="flex items-center gap-2">
@@ -1253,7 +1253,9 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({
                     <input
                       type="checkbox"
                       checked={selectedUserIds.includes(user.uid)}
-                      readOnly
+                      aria-label={`${t("library.select", "Selecionar")}: ${user.displayName || user.email}`}
+                      onClick={(event) => event.stopPropagation()}
+                      onChange={() => handleUserSelect(user.uid)}
                       className="h-5 w-5 rounded bg-slate-200 dark:bg-gray-700 border-slate-300 dark:border-gray-600 text-primary focus:ring-primary-dark"
                     />
                   )}
@@ -1271,7 +1273,7 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({
                   {/* Container de Infos do Membro */}
                   <div className="flex flex-col flex-1 min-w-0">
                     <span className="text-sm font-semibold text-slate-800 dark:text-white truncate flex items-center flex-wrap gap-1">
-                      {user.displayName || t("profile.user", "Usuário")} {user.uid === currentUser?.uid && <span className="text-slate-400 font-normal">{t("profile.you_label", "(Você)")}</span>}
+                      <button type="button" className="min-h-11 max-w-full truncate rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400">{user.displayName || t("profile.user", "Usuário")}</button> {user.uid === currentUser?.uid && <span className="text-slate-400 font-normal">{t("profile.you_label", "(Você)")}</span>}
                       
                       {/* Tag Visual do Cargo */}
                       {(() => {
@@ -1290,7 +1292,7 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({
                 </div>
                 {!isSelectionMode && (
                   <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <div className="opacity-0 group-hover:opacity-100 transition-opacity hidden sm:block">
+                    <div className="hidden sm:block">
                       <Tag className="!bg-primary/10 !text-primary !text-[10px] font-bold uppercase">
                         {t("users.view_details", "Ver Detalhes")}
                       </Tag>
@@ -1325,12 +1327,13 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({
                       return (
                         <div className="flex items-center gap-3">
                           <select
+                            aria-label={`${t("users.user_mgmt", "Gestão de Usuário")}: ${user.displayName || user.email}`}
                             value={getRoleKeyFromId(user.roleId || "", allRoles)}
                             onClick={(e) => e.stopPropagation()}
                             onChange={(e) =>
                               handleUpdateMemberRole(user.uid, e.target.value)
                             }
-                            className="bg-slate-50 border border-slate-200 dark:bg-white/5 dark:border-white/10 text-slate-700 dark:text-[#F5F7FA] text-xs rounded-lg px-2 py-1.5 outline-none focus:border-blue-500 dark:focus:border-blue-500 cursor-pointer"
+                            className="min-h-11 min-w-0 max-w-full bg-slate-50 border border-slate-200 dark:bg-white/5 dark:border-white/10 text-slate-700 dark:text-[#F5F7FA] text-sm rounded-lg px-2 py-1.5 focus:border-blue-500 dark:focus:border-blue-500 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                           >
                             <option value="owner">{t("roles.owner", "Dono")}</option>
                             <option value="admin">{t("roles.admin", "Administrador")}</option>
@@ -1345,7 +1348,7 @@ const UserManagementView: React.FC<UserManagementViewProps> = ({
                                 handleDeleteUser(user.uid);
                               }
                             }} 
-                            className="text-xs text-red-500 hover:text-red-400 font-medium whitespace-nowrap"
+                            type="button" className="min-h-11 rounded-lg px-2 text-xs text-red-600 dark:text-red-400 hover:text-red-500 font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                           >
                             {t("users.delete", "Excluir")}
                           </button>
