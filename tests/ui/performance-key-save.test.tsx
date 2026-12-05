@@ -130,6 +130,7 @@ describe('save a changed performance key', () => {
   });
 
   it('exposes localized reading settings with labeled controls and a close action', () => {
+    localStorage.removeItem('lyrics-viewer-settings');
     render(<LyricsViewerModal isOpen onClose={vi.fn()} song={fixture.song as any} />);
     const settings = screen.getByRole('button', { name: 'premiumV2.lyricsReader.settings' });
     expect(settings).toHaveAttribute('aria-expanded', 'false');

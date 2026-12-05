@@ -272,7 +272,10 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
           className="fixed inset-0 z-[120] flex h-dvh flex-col overflow-hidden bg-[#0A0A0C] isolate [--reader-header:calc(5rem+env(safe-area-inset-top))] md:[--reader-header:calc(6rem+env(safe-area-inset-top))]"
           onMouseMove={handleInteraction}
           onTouchStart={handleInteraction}
-          onFocusCapture={handleInteraction}
+          onFocusCapture={() => {
+            if (navTimeoutRef.current) clearTimeout(navTimeoutRef.current);
+            setIsNavVisible(true);
+          }}
         >
           {/* Header */}
           <motion.div
@@ -293,33 +296,30 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
             <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
               <button
                 onClick={() => setIsAutoScrolling(!isAutoScrolling)}
-                className={`size-11 shrink-0 rounded-full transition-all flex items-center justify-center border ${isAutoScrolling ? 'bg-[#34d399] text-black border-[#34d399] shadow-sm scale-105' : 'bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5 shadow-sm'}`}
+                className={`size-11 shrink-0 rounded-full transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-violet-300 flex items-center justify-center border ${isAutoScrolling ? 'bg-[#34d399] text-black border-[#34d399] shadow-sm scale-105' : 'bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5 shadow-sm'}`}
                 type="button" aria-pressed={isAutoScrolling}
                 aria-label={t(isAutoScrolling ? "stageDock.pause" : "stageDock.play")}
                 title={t(isAutoScrolling ? "stageDock.pause" : "stageDock.play")}
-                tabIndex={isNavVisible ? 0 : -1}
               >
                 {isAutoScrolling ? <Pause className="w-4 h-4 sm:w-5 sm:h-5" /> : <Play className="w-4 h-4 sm:w-5 sm:h-5 ml-0.5" />}
               </button>
               
               <button
                 onClick={() => setShowSettings(!showSettings)}
-                className={`size-11 shrink-0 rounded-full transition-all flex items-center justify-center border ${showSettings ? 'bg-white text-black border-white shadow-md shadow-white/20' : 'bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5 shadow-sm'}`}
+                className={`size-11 shrink-0 rounded-full transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-violet-300 flex items-center justify-center border ${showSettings ? 'bg-white text-black border-white shadow-md shadow-white/20' : 'bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5 shadow-sm'}`}
                 type="button" aria-expanded={showSettings} aria-controls="lyrics-reader-settings"
                 aria-label={t("premiumV2.lyricsReader.settings")}
                 title={t("premiumV2.lyricsReader.settings")}
-                tabIndex={isNavVisible ? 0 : -1}
               >
                 <Settings2 className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
 
               {canFullscreen && <button
                 onClick={toggleFullscreen}
-                className="hidden sm:flex size-11 shrink-0 items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all shadow-sm"
+                className="hidden sm:flex size-11 shrink-0 items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-violet-300 shadow-sm"
                 type="button" aria-pressed={isFullscreen}
                 aria-label={t(isFullscreen ? "premiumV2.lyricsReader.exitFullscreen" : "readerDesign.fullscreen")}
                 title={t(isFullscreen ? "premiumV2.lyricsReader.exitFullscreen" : "readerDesign.fullscreen")}
-                tabIndex={isNavVisible ? 0 : -1}
               >
                 {isFullscreen ? <Minimize className="w-4 h-4 md:w-5 md:h-5" /> : <Maximize className="w-4 h-4 md:w-5 md:h-5" />}
               </button>}
@@ -329,8 +329,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
               <button
                 onClick={onClose}
                 type="button" aria-label={t("rehearsalClip.closeReader")}
-                tabIndex={isNavVisible ? 0 : -1}
-                className="size-11 shrink-0 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all shadow-sm"
+                className="size-11 shrink-0 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-violet-300 shadow-sm"
               >
                 <X className="w-4 h-4 md:w-5 md:h-5" />
               </button>
@@ -347,7 +346,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
                       type="button"
                       onClick={() => scrollToSection(section.index)}
                       aria-current={activeSectionIndex === section.index ? "location" : undefined}
-                      className={`shrink-0 min-h-11 px-3 rounded-lg text-xs font-semibold transition-all active:scale-[0.97] ${
+                      className={`shrink-0 min-h-11 px-3 rounded-lg text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-violet-300 ${
                         activeSectionIndex === section.index
                           ? "bg-[#32304b] text-white"
                           : "text-slate-300 hover:text-white hover:bg-white/[0.055]"
@@ -445,7 +444,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
                   <div className="pt-2 border-t border-white/5">
                     <button 
                       type="button" disabled={!lyrics} onClick={handleCopy}
-                      className="w-full min-h-11 px-3 bg-white/5 hover:bg-white/10 text-white/90 text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-violet-300"
+                      className="w-full min-h-11 px-3 bg-white/5 hover:bg-white/10 text-white/90 text-sm font-semibold rounded-xl transition-colors disabled:opacity-40 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-violet-300"
                     >
                       <CopyIcon className="w-4 h-4" aria-hidden="true" /> {t("premiumV2.lyricsReader.copy")}
                     </button>
@@ -492,7 +491,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
             onScroll={updateActiveSection}
             onClick={() => showSettings && setShowSettings(false)}
           >
-            <div className={`max-w-4xl mx-auto transition-all duration-300`}>
+            <div className="max-w-4xl mx-auto">
               {song.videoUrl && <RehearsalReferenceCard key={song.id} videoUrl={song.videoUrl} />}
               <div 
                 className={`whitespace-pre-wrap font-sans text-white/95 font-semibold tracking-tight ${fontSizes[settings.lineSpacing]}`}
