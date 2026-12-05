@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.15 — 2026-12-05
+Ajustes visuais baseados nas capturas reais do QA beta.14 (#623): saudação mobile com largura própria, indicação de sincronização sem sobreposição e sem falso Salvo inicial, cabeçalho de notificações e evidências de biblioteca, detalhe e partituras. Publicar somente após QA integral da candidata #623 e da release, integração em main e revisão das novas capturas. Sem mudança de backend, permissões, cobrança ou motores musicais. Não constitui certificação estética e sonora integral.
+
 MusicScale 0.11.3-beta.14 — 2026-12-05
 Refinamento Premium: navegação/tablet, leitores de letras e partituras, painel, Biblioteca Viva, repertório, escalas, confirmação, ferramentas de palco, calendário, integrantes, convites, notificações, perfil, entrada e controles administrativos (#610–#620). Candidata: publicar exclusivamente após integração do conteúdo na main, QA completo do SHA exato, validação Firebase Hosting e smoke da versão. Não implica certificação estética/sonora integral. Sem mudança de backend, dados, regras de segurança, IAM ou autoridade de cobrança.
 
