@@ -68,11 +68,12 @@ export const HomeUpcomingEvents: React.FC<HomeUpcomingEventsProps> = ({ events, 
           return (
             <button
               key={event.id}
+              type="button"
               onClick={() => onOpenEvent(event)}
               className="ms-card ms-card-interactive group flex w-full items-center gap-3.5 p-3.5 text-left sm:gap-4 sm:p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
             >
               <div className="flex h-[58px] w-[54px] shrink-0 flex-col items-center justify-center rounded-[15px] border border-white/[0.07] bg-white/[0.035] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-                <span className="text-[9px] font-bold tracking-[0.1em] text-primary-light/80">{getMonthName(event.date)}</span>
+                <span className="text-[11px] font-semibold tracking-[0.06em] text-primary-light">{getMonthName(event.date)}</span>
                 <span className="mt-0.5 text-[22px] font-semibold leading-none tracking-[-0.04em] text-white">{getDay(event.date)}</span>
               </div>
 
@@ -86,7 +87,7 @@ export const HomeUpcomingEvents: React.FC<HomeUpcomingEventsProps> = ({ events, 
                   )}
                 </div>
 
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-white/40 sm:text-[12px]">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-300">
                   {event.time && (
                     <span className="flex items-center gap-1.5 whitespace-nowrap">
                       <Calendar className="h-3.5 w-3.5 text-white/30" />
@@ -112,7 +113,7 @@ export const HomeUpcomingEvents: React.FC<HomeUpcomingEventsProps> = ({ events, 
                 </div>
               </div>
 
-              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-white/18 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-white/45" aria-hidden="true" />
+              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-white/18 transition-transform duration-200 motion-reduce:transition-none motion-safe:group-hover:translate-x-0.5 group-hover:text-white/75" aria-hidden="true" />
             </button>
           );
         })}
