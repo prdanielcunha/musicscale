@@ -714,7 +714,7 @@ const SidebarContent: React.FC<SidebarContentProps> = ({ isCollapsed, onLinkClic
 
 interface SidebarProps {
   isCollapsed: boolean;
-  onToggle: () => void;
+  onToggle?: () => void;
   onLinkClick?: () => void;
 }
 
@@ -726,17 +726,17 @@ const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggle, onLinkClick })
       className={`relative z-[90] h-full transition-all duration-300 ease-in-out pointer-events-auto ${isCollapsed ? "w-20" : "w-64"}`}
     >
       <SidebarContent isCollapsed={isCollapsed} onLinkClick={onLinkClick} />
-      <button
+      {onToggle && <button
+        type="button"
         onClick={onToggle}
-        className="absolute top-10 -right-3 z-[100] bg-[#18181b]/90 hover:bg-[#27272a]/95 backdrop-blur-md border border-white/[0.08] shadow-[0_4px_12px_rgba(0,0,0,0.5)] rounded-full w-[26px] h-[26px] hidden md:flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 focus:outline-none"
+        className="absolute top-[31px] -right-[21px] z-[100] hidden size-11 items-center justify-center rounded-full md:flex group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
+        aria-expanded={!isCollapsed}
         aria-label={isCollapsed ? t("nav.expand_menu", "Expandir menu") : t("nav.collapse_menu", "Recolher menu")}
       >
-        {isCollapsed ? (
-          <ChevronRightIcon className="w-3.5 h-3.5 text-slate-300" />
-        ) : (
-          <ChevronLeftIcon className="w-3.5 h-3.5 text-slate-300" />
-        )}
-      </button>
+        <span className="grid size-[26px] place-items-center rounded-full border border-white/[0.08] bg-[#18181b]/90 shadow-[0_4px_12px_rgba(0,0,0,0.5)] transition-colors group-hover:bg-[#27272a]/95 motion-reduce:transition-none">
+          {isCollapsed ? <ChevronRightIcon className="size-3.5 text-slate-300" /> : <ChevronLeftIcon className="size-3.5 text-slate-300" />}
+        </span>
+      </button>}
     </div>
   );
 };

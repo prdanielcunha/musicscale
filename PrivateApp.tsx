@@ -190,7 +190,7 @@ const AppLayout: React.FC = () => {
                 <div className={`ms-sidebar-shell relative z-[90] h-full py-4 pl-4 ${isTabletViewport ? 'pr-1' : ''}`}>
                     <Sidebar
                         isCollapsed={isTabletViewport ? true : isSidebarCollapsed}
-                        onToggle={handleSidebarToggle}
+                        onToggle={isTabletViewport ? undefined : handleSidebarToggle}
                     />
                 </div>
             )}

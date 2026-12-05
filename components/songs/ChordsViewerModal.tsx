@@ -1671,7 +1671,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                       <AiContextualSuggestions
                         currentSongs={scaleContext.songs}
                         librarySongs={librarySongs}
-                        title="Quer continuar este fluxo?"
+                        title={t("readerDesign.continueFlow")}
                       />
                     </div>
                   )}

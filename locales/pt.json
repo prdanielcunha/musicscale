@@ -1,6 +1,7 @@
 {
   "stageDock": {"previous": "Música anterior", "exit": "Sair da escala", "order": "Ordem da escala", "scale": "Escala", "next": "Próxima música", "finish": "Concluir escala", "pause": "Pausar rolagem", "play": "Iniciar rolagem", "slower": "Diminuir velocidade", "faster": "Aumentar velocidade", "key": "Tom", "speed": "Vel."},
-  "readerDesign": {"tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo", "appearance": "Aparência", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Diminuir o tom", "raiseKey": "Subir o tom", "smallerText": "Diminuir o texto", "largerText": "Aumentar o texto", "backToTools": "Voltar às ferramentas", "closeStageTool": "Fechar ferramenta", "chartText": "Texto da cifra"},
+  "readerDesign": {"tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo", "appearance": "Aparência", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Diminuir o tom", "raiseKey": "Subir o tom", "smallerText": "Diminuir o texto", "largerText": "Aumentar o texto", "backToTools": "Voltar às ferramentas", "closeStageTool": "Fechar ferramenta", "chartText": "Texto da cifra",
+    "continueFlow": "Quer continuar este fluxo?"},
   "materials": {
     "noScore": "Sem partitura",
     "addScore": "Adicionar partitura",
