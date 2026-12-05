@@ -144,10 +144,10 @@ const SongCard: React.FC<SongCardProps> = ({
   const hasLyrics = !!song.lyrics?.trim();
   const hasChords = !!song.chords?.trim();
   
-  let contentStatus = { label: "Incompleta", color: "text-slate-500 bg-slate-100 dark:bg-white/5 dark:text-slate-400", icon: <FileText className="w-3 h-3" /> };
-  if (hasLyrics && hasChords) contentStatus = { label: "Completa", color: "text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-500/20", icon: <FileCheck className="w-3 h-3" /> };
-  else if (hasChords) contentStatus = { label: "Só Cifra", color: "text-indigo-700 bg-indigo-50 dark:bg-indigo-500/10 dark:text-indigo-400 border border-indigo-500/20", icon: <Music className="w-3 h-3" /> };
-  else if (hasLyrics) contentStatus = { label: "Só Letra", color: "text-amber-700 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400 border border-amber-500/20", icon: <FileText className="w-3 h-3" /> };
+  let contentStatus = { label: t("library.incomplete"), color: "text-slate-500 bg-slate-100 dark:bg-white/5 dark:text-slate-400", icon: <FileText className="w-3 h-3" /> };
+  if (hasLyrics && hasChords) contentStatus = { label: t("library.complete_badge"), color: "text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-500/20", icon: <FileCheck className="w-3 h-3" /> };
+  else if (hasChords) contentStatus = { label: t("library.only_chords"), color: "text-indigo-700 bg-indigo-50 dark:bg-indigo-500/10 dark:text-indigo-400 border border-indigo-500/20", icon: <Music className="w-3 h-3" /> };
+  else if (hasLyrics) contentStatus = { label: t("library.only_lyrics"), color: "text-amber-700 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400 border border-amber-500/20", icon: <FileText className="w-3 h-3" /> };
 
   let contextualInfo = null;
   if (song.lastPlayed) {
@@ -168,17 +168,13 @@ const SongCard: React.FC<SongCardProps> = ({
       <div className="absolute -inset-[80px] bg-gradient-to-br from-primary/10 dark:from-primary/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none -z-10 rounded-full blur-[80px]"></div>
       
       {isSelectionMode && (
-        <div
-          className="absolute top-4 right-4 z-10 p-1.5 bg-white/80 dark:bg-black/50 backdrop-blur-md rounded-full border border-black/5 dark:border-white/10"
+        <button type="button"
+          className="absolute top-3 right-3 z-10 grid size-11 place-items-center bg-white/80 dark:bg-black/50 rounded-full border border-black/5 dark:border-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+          aria-pressed={isSelected} aria-label={`${t("library.select")}: ${song.title}`}
           onClick={(e) => handleActionClick(e, () => onSelectToggle(song.id), `toggle-${song.id}`)}
         >
-          <input
-            type="checkbox"
-            checked={isSelected}
-            readOnly
-            className="h-5 w-5 rounded-full bg-slate-100 dark:bg-white/10 border-transparent text-primary focus:ring-0 cursor-pointer pointer-events-none"
-          />
-        </div>
+          <span aria-hidden="true" className={`grid size-5 place-items-center rounded-md border ${isSelected ? "bg-primary border-primary text-white" : "border-slate-400 dark:border-white/35"}`}>{isSelected && <Check size={14} />}</span>
+        </button>
       )}
 
       {/* Badges Row */}
@@ -228,7 +224,7 @@ const SongCard: React.FC<SongCardProps> = ({
           className="text-[19px] sm:text-[22px] font-bold text-slate-900 dark:text-white truncate tracking-tight group-hover:text-primary transition-colors duration-300 drop-shadow-sm dark:drop-shadow-none"
           title={song.title}
         >
-          {song.title}
+          <button type="button" className="min-h-11 max-w-full truncate rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400">{song.title}</button>
         </h3>
         <p
           className="text-[14px] font-medium text-slate-500 dark:text-white/60 truncate mt-0.5"
@@ -250,7 +246,7 @@ const SongCard: React.FC<SongCardProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
            <div className="flex items-center gap-2">
              <div className="flex flex-col">
-               <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-white/40 mb-0.5">{t('library.key_short', 'Tom')}</span>
+               <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-0.5">{t('library.key_short', 'Tom')}</span>
                {searchMatch?.matchOrigin === 'key' ? (
                  <span className="text-[13px] font-black text-primary leading-none bg-primary/10 px-1.5 py-0.5 rounded shadow-sm border border-primary/20">{song.selectedKey || song.key || song.originalKey || "—"}</span>
                ) : (
@@ -259,7 +255,7 @@ const SongCard: React.FC<SongCardProps> = ({
              </div>
              <div className="w-[1px] h-6 bg-slate-200 dark:bg-white/10 mx-2"></div>
              <div className="flex flex-col">
-               <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-white/40 mb-0.5">BPM</span>
+               <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-0.5">BPM</span>
                <span className="text-[13px] font-bold text-slate-800 dark:text-white/90 leading-none">{song.bpm || "—"}</span>
              </div>
            </div>
@@ -288,8 +284,8 @@ const SongCard: React.FC<SongCardProps> = ({
                   e.stopPropagation();
                   setIsMenuOpen(!isMenuOpen);
                 }}
-                className={`flex items-center justify-center w-11 h-11 md:w-9 md:h-9 rounded-full transition-all touch-manipulation ${isMenuOpen ? 'bg-slate-200 text-slate-900 dark:bg-white/20 dark:text-white' : 'text-slate-500 bg-slate-100 hover:bg-slate-200 hover:text-slate-900 dark:bg-white/5 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white'}`}
-                title="Opções"
+                className={`flex items-center justify-center size-11 rounded-full transition-colors touch-manipulation focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${isMenuOpen ? 'bg-slate-200 text-slate-900 dark:bg-white/20 dark:text-white' : 'text-slate-500 bg-slate-100 hover:bg-slate-200 hover:text-slate-900 dark:bg-white/5 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white'}`}
+                type="button" aria-expanded={isMenuOpen} aria-label={t("refinement.moreTools")} title={t("refinement.moreTools")}
               >
                 <MoreHorizontal className="w-5 h-5 md:w-4 md:h-4" />
               </button>

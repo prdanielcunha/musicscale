@@ -265,13 +265,13 @@ const ChordsPage: React.FC = () => {
             {selectedFilterTags.map((tag) => (
               <div
                 key={tag.id}
-                className="flex min-h-[32px] items-center gap-1.5 rounded-full border border-primary/15 bg-primary/[0.07] px-3 text-[11px] font-semibold text-primary-light"
+                className="flex min-h-11 items-center gap-1.5 rounded-full border border-primary/15 bg-primary/[0.07] px-3 text-[11px] font-semibold text-primary-light"
               >
                 <span>{tag.name}</span>
                 <button
                   type="button"
                   onClick={() => setTagFilterIds((prev) => prev.filter((id) => id !== tag.id))}
-                  className="premium-interactive flex h-8 w-8 items-center justify-center rounded-full hover:bg-primary/10"
+                  className="premium-interactive flex size-11 items-center justify-center rounded-full hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                   aria-label={t('premiumV2.musicWorkspace.removeTag', { name: tag.name })}
                 >
                   <XCircleIcon className="h-4 w-4" />

@@ -95,11 +95,12 @@ export function AccessProfileSelector({
           return (
             <button
               key={role.id}
+              type="button"
               role="radio"
               aria-checked={isSelected}
               onClick={() => onSelect(role.id)}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(role.id); } }}
-              className={`w-full text-left p-4 rounded-lg border transition-colors min-h-[44px]
+              className={`w-full text-left p-4 rounded-lg border transition-colors min-h-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400
                 ${isSelected 
                   ? 'bg-indigo-50 border-indigo-200 dark:bg-indigo-900/20 dark:border-indigo-800' 
                   : 'bg-white border-slate-200 hover:border-slate-300 dark:bg-slate-900 dark:border-slate-700 dark:hover:border-slate-600'

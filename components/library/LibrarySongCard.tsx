@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { GlobalSong } from '../../types';
 import { MusicNoteIcon } from '../icons/MusicNoteIcon';
 import { Download, Check, Loader2, Edit, Trash2, Library, Sparkles } from 'lucide-react';
@@ -83,6 +83,8 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
     }
   };
 
+  useEffect(() => () => { if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current); }, []);
+
   const resetGesture = () => {
     clearLongPress();
     pointerStartRef.current = null;
@@ -112,7 +114,8 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    if (selectable || e.pointerType === 'mouse' || (e.target as HTMLElement).closest('button, a, select, input')) return;
+    const control = (e.target as HTMLElement).closest('button, a, select, input');
+    if (selectable || e.pointerType === 'mouse' || (control && !control.hasAttribute('data-library-preview-trigger'))) return;
     pointerStartRef.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
     suppressClickRef.current = false;
     clearLongPress();
@@ -150,6 +153,7 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     const shouldImport =
+      !suppressClickRef.current &&
       !selectable &&
       !isImported &&
       !isImporting &&
@@ -204,10 +208,11 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
       {selectable && (
         <button
           type="button"
-          className="premium-interactive absolute right-4 top-4 z-10"
+          className="premium-interactive absolute right-2 top-2 z-10 grid size-11 place-items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
           onClick={handleCheckboxClick}
           disabled={isImported}
           aria-pressed={selected}
+          aria-label={`${t("library.select", "Selecionar")}: ${song.title}`}
         >
           <span className={`flex h-6 w-6 items-center justify-center rounded-[8px] border transition-colors ${
             isImported
@@ -261,9 +266,9 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
         </span>
         <div className="min-w-0 pt-0.5">
           <h3 className="line-clamp-2 break-words text-[17px] font-semibold leading-tight tracking-[-0.025em] text-white transition-colors duration-200 group-hover:text-primary-light motion-reduce:transition-none sm:text-[18px]">
-            {song.title}
+            <button type="button" data-library-preview-trigger disabled={selectable && isImported} className="min-h-11 text-left rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" title={song.title}>{song.title}</button>
           </h3>
-          <p className="mt-1 truncate text-[12px] font-medium text-white/42 sm:text-[13px]">
+          <p className="mt-1 truncate text-[13px] font-medium text-slate-300">
             {song.artist}
           </p>
         </div>
@@ -278,13 +283,13 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
 
       <div className="relative mt-5 grid grid-cols-2 overflow-hidden rounded-[13px] border border-white/[0.055] bg-black/[0.08]">
         <div className="px-3 py-2.5">
-          <span className="block text-[8px] font-bold uppercase tracking-[0.16em] text-white/26">{t('library.key_short', 'Tom')}</span>
+          <span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-300">{t('library.key_short', 'Tom')}</span>
           <span className={`mt-1 block truncate text-[13px] font-semibold ${searchMatch?.matchOrigin === 'key' ? 'text-primary-light' : 'text-white/72'}`}>
             {song.key || '—'}
           </span>
         </div>
         <div className="border-l border-white/[0.055] px-3 py-2.5">
-          <span className="block text-[8px] font-bold uppercase tracking-[0.16em] text-white/26">{t('library.bpm_short', 'BPM')}</span>
+          <span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-300">{t('library.bpm_short', 'BPM')}</span>
           <span className="mt-1 block truncate text-[13px] font-semibold tabular-nums text-white/72">{song.bpm || '—'}</span>
         </div>
       </div>
@@ -314,7 +319,7 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onEdit(song, e); }}
-                className="premium-interactive flex h-8 w-8 items-center justify-center rounded-[10px] text-white/30 hover:bg-white/[0.04] hover:text-primary-light"
+                className="premium-interactive flex size-11 items-center justify-center rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-white/30 hover:bg-white/[0.04] hover:text-primary-light"
                 title={t('library.edit_global_title', 'Editar Música Global')}
               >
                 <Edit className="h-3.5 w-3.5" />
@@ -322,7 +327,7 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onDelete(song, e); }}
-                className="premium-interactive flex h-8 w-8 items-center justify-center rounded-[10px] text-white/30 hover:bg-red-500/[0.08] hover:text-red-300"
+                className="premium-interactive flex size-11 items-center justify-center rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-white/30 hover:bg-red-500/[0.08] hover:text-red-300"
                 title={t('library.delete_global_title', 'Excluir Música Global')}
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -333,7 +338,9 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
 
         <button
           type="button"
-          onClick={(e) => onImport(song, e)}
+          onClick={(e) => { e.stopPropagation(); onImport(song, e); }}
+          aria-busy={isImporting}
+          aria-label={isImporting ? t("library.importing", "Importando...") : isImported ? t("library.imported_btn", "Adicionada") : t("library.import_btn", "Importar")}
           disabled={isImporting || isImported}
           className={`premium-interactive relative flex min-h-[44px] w-full items-center justify-center gap-2 overflow-hidden rounded-[13px] border px-4 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
             isImported
@@ -352,7 +359,7 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
           </span>
         </button>
 
-        <p className="mt-2 hidden text-center text-[9px] font-medium tracking-wide text-white/28 md:hidden supports-[touch-action:pan-y]:block">
+        <p className="mt-2 hidden text-center text-[11px] font-medium text-slate-400 md:hidden supports-[touch-action:pan-y]:block">
           {t('library.gesture_hint', 'Deslize para adicionar · segure para pré-visualizar')}
         </p>
       </div>

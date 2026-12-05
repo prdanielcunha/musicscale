@@ -229,12 +229,10 @@ const AssignmentResponseActions: React.FC<AssignmentResponseActionsProps> = ({
     if (showOnlyChange) {
       return (
         <button
-           onClick={() => {
-              // This is a UI trick to show all buttons again. We don't actually change status yet.
-           }}
+           type="button" onClick={() => setIsChanging(true)}
            disabled={submittingStatus !== null}
            data-testid="change-response"
-           className="inline-flex items-center justify-center gap-2 h-10 px-4 text-sm font-medium transition-all duration-300 ease-out bg-white/5 hover:bg-white/10 text-white rounded-xl border border-white/10 mt-1"
+           className="inline-flex items-center justify-center gap-2 min-h-11 px-4 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 bg-white/5 hover:bg-white/10 text-white rounded-xl border border-white/10 mt-1"
         >
            <RefreshCw className="w-4 h-4 text-slate-400" />
            {t('responses.changeResponse', 'Alterar resposta')}
@@ -245,6 +243,7 @@ const AssignmentResponseActions: React.FC<AssignmentResponseActionsProps> = ({
     return (
       <div className="flex flex-col gap-2 mt-3">
         <button
+          type="button" aria-pressed={currentStatus === 'accepted'} aria-busy={submittingStatus === 'accepted'}
           onClick={() => handleRespond('accepted')}
           disabled={submittingStatus !== null}
           data-testid="response-accepted"
@@ -259,6 +258,7 @@ const AssignmentResponseActions: React.FC<AssignmentResponseActionsProps> = ({
         </button>
 
         <button
+          type="button" aria-pressed={currentStatus === 'maybe'} aria-busy={submittingStatus === 'maybe'}
           onClick={() => handleRespond('maybe')}
           disabled={submittingStatus !== null}
           data-testid="response-maybe"
@@ -273,6 +273,7 @@ const AssignmentResponseActions: React.FC<AssignmentResponseActionsProps> = ({
         </button>
 
         <button
+          type="button" aria-pressed={currentStatus === 'declined'} aria-busy={submittingStatus === 'declined'}
           onClick={() => setIsDeclineModalOpen(true)}
           disabled={submittingStatus !== null}
           data-testid="response-declined"
@@ -308,7 +309,7 @@ const AssignmentResponseActions: React.FC<AssignmentResponseActionsProps> = ({
                <button
                  onClick={() => handleRespond('accepted')}
                  disabled={submittingStatus !== null}
-                 className="inline-flex items-center justify-center gap-2 h-10 px-4 text-sm font-medium transition-all duration-300 ease-out bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-xl"
+                 className="inline-flex items-center justify-center gap-2 min-h-11 px-4 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-xl"
                >
                  {submittingStatus === 'accepted' ? <Spinner className="w-4 h-4" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                  {t('responses.nowICan', 'Agora posso participar')}
@@ -318,7 +319,7 @@ const AssignmentResponseActions: React.FC<AssignmentResponseActionsProps> = ({
                onClick={() => setIsChanging(true)}
                disabled={submittingStatus !== null}
                data-testid="change-response"
-               className="inline-flex items-center justify-center gap-2 h-10 px-4 text-sm font-medium transition-all duration-300 ease-out bg-slate-50 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-300 rounded-xl"
+               className="inline-flex items-center justify-center gap-2 min-h-11 px-4 text-sm font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 bg-slate-50 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-300 rounded-xl"
             >
                <RefreshCw className="w-4 h-4 text-slate-400" />
                {t('responses.changeResponse', 'Alterar resposta')}

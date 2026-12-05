@@ -52,19 +52,19 @@ export default function PlanUsagePage() {
                 Gerencie seus limites, acompanhe o consumo da organização e descubra os recursos disponíveis para impulsionar seu ministério.
               </p>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
               {plan !== 'pro' && (
                 <button
-                  onClick={handleManageBilling}
-                  className="px-6 py-3 rounded-2xl text-[13px] font-black uppercase tracking-widest text-white bg-indigo-600 hover:bg-indigo-500 shadow-xl shadow-indigo-600/20 transition-all flex items-center gap-2"
+                  type="button" onClick={handleManageBilling}
+                  className="min-h-11 px-4 py-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-[13px] font-black uppercase tracking-widest text-white bg-indigo-600 hover:bg-indigo-500 shadow-xl shadow-indigo-600/20 transition-all flex items-center gap-2"
                 >
                   <ArrowUpCircle className="w-4 h-4" />
                   Fazer Upgrade
                 </button>
               )}
               <button
-                onClick={handleManageBilling}
-                className="px-6 py-3 rounded-2xl text-[13px] font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 dark:bg-[#1A1A1C] dark:text-slate-300 dark:border-white/[0.08] dark:hover:bg-white/10 transition-all"
+                type="button" onClick={handleManageBilling}
+                className="min-h-11 px-4 py-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-[13px] font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 dark:bg-[#1A1A1C] dark:text-slate-300 dark:border-white/[0.08] dark:hover:bg-white/10 transition-all"
               >
                 Gerenciar Assinatura
               </button>

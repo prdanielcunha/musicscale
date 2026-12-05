@@ -17,6 +17,8 @@ const AddToCalendarButton: React.FC<AddToCalendarButtonProps> = ({ scale, classN
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionsId = React.useId();
 
   const eventData = convertScaleToCalendarEvent(scale);
   const googleCalendarUrl = eventData ? generateGoogleCalendarUrl(eventData) : null;
@@ -28,11 +30,20 @@ const AddToCalendarButton: React.FC<AddToCalendarButtonProps> = ({ scale, classN
         setIsOpen(false);
       }
     };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && dropdownRef.current?.contains(document.activeElement)) {
+        event.stopPropagation();
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
     if (isOpen) {
       document.addEventListener("mousedown", handleClickOutside);
+      dropdownRef.current?.addEventListener("keydown", handleEscape);
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      dropdownRef.current?.removeEventListener("keydown", handleEscape);
     };
   }, [isOpen]);
 
@@ -53,22 +64,26 @@ const AddToCalendarButton: React.FC<AddToCalendarButtonProps> = ({ scale, classN
     <div className="relative inline-block text-left" ref={dropdownRef}>
       {iconOnly ? (
         <button
+          type="button" ref={triggerRef} aria-expanded={isOpen} aria-controls={optionsId}
+          aria-label={t("calendar.addToCalendar", "Adicionar à Agenda")}
           onClick={(e) => {
             e.stopPropagation();
             setIsOpen(!isOpen);
           }}
-          className={className || "p-2 text-slate-400 hover:text-indigo-400 hover:bg-indigo-400/10 rounded-lg transition-colors"}
+          className={`${className || "p-2 text-slate-400 hover:text-indigo-400 hover:bg-indigo-400/10 rounded-lg transition-colors"} min-h-11 min-w-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300`}
           title={t('calendar.addToCalendar', 'Adicionar à Agenda')}
         >
           <CalendarPlus className={className ? "w-5 h-5 sm:w-4 sm:h-4" : "w-4 h-4"} />
         </button>
       ) : (
         <button
+          type="button" ref={triggerRef} aria-expanded={isOpen} aria-controls={optionsId}
+          aria-label={t("calendar.addToCalendar", "Adicionar à Agenda")}
           onClick={(e) => {
             e.stopPropagation();
             setIsOpen(!isOpen);
           }}
-          className={className || `flex items-center gap-2 px-3 py-1.5 bg-[#18181b]/60 border border-white/[0.06] hover:border-white/10 text-slate-300 hover:text-white rounded-lg text-xs font-medium transition-all shadow-[inset_0_1px_1px_rgba(255,255,255,0.02)] backdrop-blur-md`}
+          className={`${className || "flex items-center gap-2 px-3 py-1.5 bg-[#18181b]/60 border border-white/[0.06] hover:border-white/10 text-slate-300 hover:text-white rounded-lg text-xs font-medium transition-colors"} min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300`}
         >
           {children ? children : (
             <>
@@ -80,7 +95,7 @@ const AddToCalendarButton: React.FC<AddToCalendarButtonProps> = ({ scale, classN
       )}
 
       {isOpen && (
-        <div className={`absolute right-0 ${alignY === "top" ? "bottom-full mb-2" : "mt-2"} w-56 rounded-xl bg-[#18181b]/95 border border-white/[0.08] shadow-2xl backdrop-blur-md z-50 py-1 overflow-hidden animate-in fade-in ${alignY === "top" ? "slide-in-from-bottom-1" : "slide-in-from-top-1"} duration-100`}>
+        <div id={optionsId} className={`absolute right-0 ${alignY === "top" ? "bottom-full mb-2" : "mt-2"} w-60 max-w-[calc(100vw-2rem)] rounded-xl bg-[#18181b]/95 border border-white/[0.08] shadow-2xl backdrop-blur-md z-50 py-1 overflow-hidden animate-in fade-in ${alignY === "top" ? "slide-in-from-bottom-1" : "slide-in-from-top-1"} duration-100`}>
           <a
             href={googleCalendarUrl}
             target="_blank"
@@ -89,14 +104,14 @@ const AddToCalendarButton: React.FC<AddToCalendarButtonProps> = ({ scale, classN
               e.stopPropagation();
               handleGoogleCalendarOpen();
             }}
-            className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-all"
+            className="min-h-11 w-full flex items-center gap-3 px-4 py-2.5 text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-all"
           >
             <Calendar className="w-4 h-4 text-amber-400" />
             <span>{t('calendar.googleCalendar', 'Google Agenda')}</span>
           </a>
           <button
-            onClick={handleIcsDownload}
-            className="w-full flex items-center gap-3 px-4 py-2.5 text-left text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-all border-t border-white/[0.03]"
+            type="button" onClick={(event) => { event.stopPropagation(); handleIcsDownload(); triggerRef.current?.focus(); }}
+            className="min-h-11 w-full flex items-center gap-3 px-4 py-2.5 text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-all border-t border-white/[0.03]"
           >
             <Download className="w-4 h-4 text-indigo-400" />
             <span>{t('calendar.appleOutlookCalendar', 'Calendário Apple / Outlook (.ics)')}</span>

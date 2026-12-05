@@ -156,7 +156,7 @@ export const ScaleReviewRepertoire: React.FC<ScaleReviewRepertoireProps> = ({
             </div>
           </div>
           {songIds && songIds.length >= 2 && (
-            <p className="mt-3 max-w-xl text-[12px] font-medium leading-relaxed text-white/38">
+            <p className="mt-3 max-w-xl text-[13px] font-medium leading-relaxed text-slate-300">
               {t('scaleModal.reviewInstruction', 'Arraste as músicas ou use as setas para definir a ordem do culto.')}
             </p>
           )}
@@ -164,7 +164,8 @@ export const ScaleReviewRepertoire: React.FC<ScaleReviewRepertoireProps> = ({
         <button
           type="button"
           onClick={() => goToStep('build')}
-          className="premium-interactive inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-[12px] border border-primary/20 bg-primary/[0.08] px-3 py-2 text-[11px] font-semibold text-primary-light hover:bg-primary/[0.13]"
+          aria-label={t("scaleModal.editRepertoire")}
+          className="premium-interactive inline-flex min-h-11 min-w-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 shrink-0 items-center gap-2 rounded-[12px] border border-primary/20 bg-primary/[0.08] px-3 py-2 text-[11px] font-semibold text-primary-light hover:bg-primary/[0.13]"
         >
           <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="hidden min-[390px]:inline">{t('scaleModal.editRepertoire', 'Editar Repertório')}</span>
@@ -185,7 +186,7 @@ export const ScaleReviewRepertoire: React.FC<ScaleReviewRepertoireProps> = ({
               <span className="text-xs font-bold uppercase tracking-widest text-primary-light">{index + 1}. {t('medley.title')}</span>
               <p className="mt-1 font-semibold">{medley.steps.map(step => step.title).join(' → ')}</p>
               <p className="mt-1 text-xs text-white/50">{medley.steps.length} {t('medley.excerpt')}</p>
-              <button type="button" className="mt-2 text-xs font-bold text-primary-light underline" onClick={() => goToStep('build')}>{t('medley.edit')}</button>
+              <button type="button" className="mt-2 min-h-11 rounded-lg px-2 text-xs font-semibold text-primary-light underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" onClick={() => goToStep('build')}>{t('medley.edit')}</button>
             </div>;
             if (groupedSongIds.has(id)) return null;
             const song = songs.find(s => s.id === id);
@@ -237,7 +238,7 @@ export const ScaleReviewRepertoire: React.FC<ScaleReviewRepertoireProps> = ({
           <button
             type="button"
             onClick={() => goToStep('build')}
-            className="ms-btn-primary min-h-[40px] px-4 text-[12px]"
+            className="ms-btn-primary min-h-11 px-4 text-[12px]"
           >
             {t('scaleModal.addMoreSongs', 'Adicionar músicas')}
           </button>

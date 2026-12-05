@@ -357,8 +357,6 @@ const ModernDataManager = <T extends { id: string; name: string }>({
             return (
               <div
                 key={item.id}
-                role="button"
-                tabIndex={0}
                 onClick={() => handleSelect(item.id)}
                 className={`
                                     relative flex items-center justify-between px-4 py-3 rounded-2xl border text-sm font-bold transition-all duration-200 select-none w-full text-left group cursor-pointer
@@ -369,21 +367,21 @@ const ModernDataManager = <T extends { id: string; name: string }>({
                                     }
                                 `}
               >
-                <span className="truncate pr-6">{item.name}</span>
+                <button type="button" aria-pressed={isSelected} className="min-h-11 min-w-0 flex-1 truncate rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" title={item.name}>{item.name}</button>
 
                 {isSelected ? (
                   <div className="absolute -top-2 -right-2 bg-white text-primary rounded-full p-0.5 shadow-sm border border-slate-100 animate-scale-in">
                     <CheckIcon className="w-3 h-3 stroke-[3]" />
                   </div>
                 ) : (
-                  <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 z-10">
+                  <div className="flex shrink-0 items-center gap-1 z-10">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleStartEdit(item);
                       }}
-                      className="p-2 rounded-lg text-slate-400 hover:text-primary hover:bg-slate-100 dark:hover:bg-gray-700 transition-all"
+                      aria-label={t("common.edit", "Editar")} className="grid size-11 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-slate-400 hover:text-primary hover:bg-slate-100 dark:hover:bg-gray-700 transition-all"
                     >
                       <EditIcon className="w-4 h-4" />
                     </button>
@@ -393,7 +391,7 @@ const ModernDataManager = <T extends { id: string; name: string }>({
                         e.stopPropagation();
                         setItemToDelete(item);
                       }}
-                      className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all"
+                      aria-label={t("common.delete", "Excluir")} className="grid size-11 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all"
                     >
                       <TrashIcon className="w-4 h-4" />
                     </button>
@@ -657,8 +655,6 @@ const SpecialtiesManager: React.FC<{
           return (
             <div
               key={item.id}
-              role="button"
-              tabIndex={0}
               onClick={() => handleSelect(item.id)}
               className={`
                             relative flex items-center justify-center px-4 py-3 rounded-2xl border text-sm font-bold transition-all duration-200 select-none group cursor-pointer
@@ -669,21 +665,21 @@ const SpecialtiesManager: React.FC<{
                             }
                         `}
             >
-              <span className="truncate">{formatSpecialtyName(item.name)}</span>
+              <button type="button" aria-pressed={isSelected} className="min-h-11 min-w-0 flex-1 truncate rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" title={formatSpecialtyName(item.name)}>{formatSpecialtyName(item.name)}</button>
 
               {isSelected ? (
                 <div className="absolute -top-2 -right-2 bg-white text-primary rounded-full p-0.5 shadow-sm border border-slate-100 animate-scale-in">
                   <CheckIcon className="w-3 h-3 stroke-[3]" />
                 </div>
               ) : (
-                <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-0 z-10">
+                <div className="flex shrink-0 items-center gap-0 z-10">
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       handleStartEdit(item);
                     }}
-                    className="p-1.5 rounded-md text-slate-400 hover:text-primary hover:bg-slate-100 dark:hover:bg-gray-700 transition-all"
+                    aria-label={t("common.edit", "Editar")} className="grid size-11 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-slate-400 hover:text-primary hover:bg-slate-100 dark:hover:bg-gray-700 transition-all"
                   >
                     <EditIcon className="w-3.5 h-3.5" />
                   </button>
@@ -693,7 +689,7 @@ const SpecialtiesManager: React.FC<{
                       e.stopPropagation();
                       setItemToDelete(item);
                     }}
-                    className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all"
+                    aria-label={t("common.delete", "Excluir")} className="grid size-11 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 transition-all"
                   >
                     <TrashIcon className="w-3.5 h-3.5" />
                   </button>

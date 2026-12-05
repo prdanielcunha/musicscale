@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useMemo, useEffect, useRef, useId } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { X, Mail, Trash2, RefreshCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -19,6 +19,30 @@ interface Props {
 
 export const ScaleNotificationDetailModal: React.FC<Props> = ({ isOpen, onClose, notification, scale }) => {
   const { t, i18n } = useTranslation();
+  const reduceMotion = useReducedMotion();
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!isOpen || !notification) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+    const focusable = (): HTMLElement[] => dialog ? Array.from(dialog.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')).filter((node) => (node as HTMLElement).getClientRects().length > 0) as HTMLElement[] : [];
+    (focusable()[0] || dialog)?.focus();
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeRef.current(); }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      const first = items[0], last = items[items.length - 1];
+      if (!first) { event.preventDefault(); dialog?.focus(); }
+      else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    dialog?.addEventListener('keydown', handleKey);
+    return () => { dialog?.removeEventListener('keydown', handleKey); if (previous?.isConnected) previous.focus(); };
+  }, [isOpen, notification?.id]);
   const { user } = useAuth();
   const navigate = useNavigate();
   const { markAsUnread, deleteNotification } = useNotifications();
@@ -320,7 +344,7 @@ export const ScaleNotificationDetailModal: React.FC<Props> = ({ isOpen, onClose,
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
+      <div className="fixed inset-0 z-[105] flex items-end sm:items-center justify-center sm:p-4">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -330,22 +354,23 @@ export const ScaleNotificationDetailModal: React.FC<Props> = ({ isOpen, onClose,
         />
         
         <motion.div
-          initial={{ opacity: 0, y: "100%" }}
+          initial={reduceMotion ? false : { opacity: 0, y: "100%" }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: "100%" }}
-          transition={{ type: "spring", damping: 25, stiffness: 200 }}
+          exit={{ opacity: 0, y: reduceMotion ? 0 : "100%" }}
+          transition={reduceMotion ? { duration: 0 } : { type: "spring", damping: 25, stiffness: 200 }}
           className="relative w-full sm:max-w-[560px] max-h-[90dvh] flex flex-col bg-[#121214] sm:rounded-2xl rounded-t-3xl overflow-hidden shadow-2xl z-10 border border-white/[0.08]"
+          ref={dialogRef}
           role="dialog"
-          aria-modal="true"
+          aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         >
           {/* Header */}
           <div className="flex items-center justify-between p-4 sm:p-5 border-b border-white/[0.05]">
-            <span className="text-sm font-bold text-slate-300 uppercase tracking-widest">
+            <span id={titleId} className="text-sm font-semibold text-slate-300 tracking-wide">
               {t('notifications.scaleDetail.header', 'Sua escala')}
             </span>
             <button
-              onClick={onClose}
-              className="p-2 -mr-2 text-slate-400 hover:text-white hover:bg-white/[0.05] rounded-full transition-colors"
+              type="button" onClick={onClose}
+              className="grid size-11 shrink-0 place-items-center text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 hover:text-white hover:bg-white/[0.05] rounded-full transition-colors"
               aria-label={t('notifications.scaleDetail.close', 'Fechar')}
             >
               <X className="w-5 h-5" />
@@ -353,7 +378,7 @@ export const ScaleNotificationDetailModal: React.FC<Props> = ({ isOpen, onClose,
           </div>
 
           {/* Scrollable Content */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-8">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
             {!scale ? (
               <div className="py-12 flex flex-col items-center justify-center text-center">
                  <p className="text-slate-400 text-sm">
@@ -497,13 +522,13 @@ export const ScaleNotificationDetailModal: React.FC<Props> = ({ isOpen, onClose,
                 )}
 
                 {/* Primary Actions */}
-                <div className="flex items-center gap-2 pt-2">
+                <div className="flex flex-wrap items-center gap-2 pt-2">
                    <button
                      onClick={() => {
                        onClose();
                        navigate(`/scales/${scale.id}`);
                      }}
-                     className="flex-1 py-3 sm:py-2.5 px-4 bg-white text-black font-bold rounded-xl hover:bg-slate-200 transition-colors text-center text-sm"
+                     className="min-h-11 min-w-[9rem] flex-1 py-3 sm:py-2.5 px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 bg-white text-black font-bold rounded-xl hover:bg-slate-200 transition-colors text-center text-sm"
                    >
                      {t('notifications.scaleDetail.viewFullScale', 'Ver escala completa')}
                    </button>
@@ -513,7 +538,7 @@ export const ScaleNotificationDetailModal: React.FC<Props> = ({ isOpen, onClose,
                        scale={scale} 
                        iconOnly={true}
                        alignY="top"
-                       className="w-11 h-11 sm:w-10 sm:h-10 flex items-center justify-center bg-white/[0.05] border border-white/[0.1] text-white rounded-xl hover:bg-white/[0.1] transition-colors flex-shrink-0"
+                       className="w-11 h-11 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 bg-white/[0.05] border border-white/[0.1] text-white rounded-xl hover:bg-white/[0.1] transition-colors flex-shrink-0"
                      />
                    )}
 
@@ -522,7 +547,8 @@ export const ScaleNotificationDetailModal: React.FC<Props> = ({ isOpen, onClose,
                        await markAsUnread(notification.id);
                        onClose();
                      }}
-                     className="w-11 h-11 sm:w-10 sm:h-10 flex items-center justify-center bg-white/[0.05] border border-white/[0.1] text-slate-300 hover:text-white rounded-xl hover:bg-white/[0.1] transition-colors flex-shrink-0"
+                     className="w-11 h-11 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 bg-white/[0.05] border border-white/[0.1] text-slate-300 hover:text-white rounded-xl hover:bg-white/[0.1] transition-colors flex-shrink-0"
+                     type="button" aria-label={t('notifications.scaleDetail.markUnread', 'Marcar como não lida')}
                      title={t('notifications.scaleDetail.markUnread', 'Marcar como não lida')}
                    >
                      <Mail className="w-5 h-5 sm:w-4 sm:h-4" />
@@ -533,7 +559,8 @@ export const ScaleNotificationDetailModal: React.FC<Props> = ({ isOpen, onClose,
                        await deleteNotification(notification.id);
                        onClose();
                      }}
-                     className="w-11 h-11 sm:w-10 sm:h-10 flex items-center justify-center bg-white/[0.05] border border-white/[0.1] text-red-400 hover:text-red-300 rounded-xl hover:bg-white/[0.1] transition-colors flex-shrink-0"
+                     className="w-11 h-11 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 bg-white/[0.05] border border-white/[0.1] text-red-400 hover:text-red-300 rounded-xl hover:bg-white/[0.1] transition-colors flex-shrink-0"
+                     type="button" aria-label={t('notifications.scaleDetail.delete', 'Excluir')}
                      title={t('notifications.scaleDetail.delete', 'Excluir')}
                    >
                      <Trash2 className="w-5 h-5 sm:w-4 sm:h-4" />

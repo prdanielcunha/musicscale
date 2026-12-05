@@ -446,8 +446,8 @@ const ScaleCard: React.FC<{
         
         {/* Selection Checkbox */}
         {onToggleSelect && (
-           <div 
-             className="selection-trigger absolute top-4 left-4 z-20"
+           <button type="button" aria-pressed={isSelected} aria-label={`${t("library.select")}: ${getScaleTitle(scale)}`}
+             className="selection-trigger absolute top-2 left-2 z-20 grid size-11 place-items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
              onClick={(e) => {
                 e.stopPropagation();
                 onToggleSelect(scale.id, !isSelected);
@@ -456,7 +456,7 @@ const ScaleCard: React.FC<{
               <div className={`w-5 h-5 rounded-md flex items-center justify-center border-2 transition-colors ${isSelected ? 'bg-primary border-primary' : 'border-slate-300 dark:border-slate-600 bg-white/50 dark:bg-black/50 hover:border-primary/50'}`}>
                  {isSelected && <svg className="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
               </div>
-           </div>
+           </button>
         )}
 
         {/* Desktop Date Block */}
@@ -488,7 +488,7 @@ const ScaleCard: React.FC<{
            </div>
            
            <h3 className={`font-bold text-[19px] sm:text-[22px] tracking-tight truncate drop-shadow-sm dark:drop-shadow-none mb-1.5 transition-colors ${isPast ? 'text-slate-700 dark:text-white/60' : 'text-slate-900 dark:text-white group-hover:text-primary transition-colors'}`}>
-             {getScaleTitle(scale)}
+             <button type="button" className="min-h-11 max-w-full truncate rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" title={getScaleTitle(scale)}>{getScaleTitle(scale)}</button>
            </h3>
            <div className={canManage ? "mb-4" : `text-[13px] font-medium leading-relaxed max-w-full line-clamp-2 md:line-clamp-1 mb-4 ${isPast ? 'text-slate-400 dark:text-white/40' : 'text-slate-500 dark:text-white/60'}`}>
               {repertoireItems.length > 0
@@ -587,8 +587,8 @@ const ScaleCard: React.FC<{
                    {onEdit && (
                        <button
                            onClick={(e) => { e.stopPropagation(); onEdit(scale); }}
-                           className="w-8 h-8 rounded-full bg-white/50 dark:bg-white/5 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-white/60 dark:hover:text-white border border-transparent dark:border-white/5 hover:border-black/5 dark:hover:border-white/10 transition-all shadow-sm"
-                           data-testid={`edit-music-scale-${scale.id}`} title="Editar Escala"
+                           className="size-11 shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 bg-white/50 dark:bg-white/5 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-white/60 dark:hover:text-white border border-transparent dark:border-white/5 hover:border-black/5 dark:hover:border-white/10 transition-all shadow-sm"
+                           type="button" data-testid={`edit-music-scale-${scale.id}`} aria-label={t("scales.edit")} title={t("scales.edit")}
                        >
                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                        </button>
@@ -596,8 +596,8 @@ const ScaleCard: React.FC<{
                    {onDelete && (
                        <button
                            onClick={(e) => { e.stopPropagation(); onDelete(scale); }}
-                           className="w-8 h-8 rounded-full bg-white/50 dark:bg-white/5 hover:bg-red-500/10 flex items-center justify-center text-slate-500 hover:text-red-500 dark:text-white/60 dark:hover:text-red-400 border border-transparent dark:border-white/5 hover:border-red-500/20 transition-all shadow-sm"
-                           title="Excluir Escala"
+                           className="size-11 shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 bg-white/50 dark:bg-white/5 hover:bg-red-500/10 flex items-center justify-center text-slate-500 hover:text-red-500 dark:text-white/60 dark:hover:text-red-400 border border-transparent dark:border-white/5 hover:border-red-500/20 transition-all shadow-sm"
+                           type="button" aria-label={t("scales.delete")} title={t("scales.delete")}
                        >
                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                        </button>
@@ -606,10 +606,10 @@ const ScaleCard: React.FC<{
                        <div className="ml-1" onClick={(e) => { e.stopPropagation(); onClone(scale); }}>
                           <Button
                              variant="secondary"
-                             className="h-8 px-3 rounded-lg flex items-center justify-center gap-1.5 text-[11px] font-bold tracking-[0.1em] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-white/80 hover:bg-white dark:hover:bg-white/10 bg-white/50 dark:bg-transparent transition-all shadow-sm active:scale-95 uppercase"
+                             className="min-h-11 px-3 rounded-lg flex items-center justify-center gap-1.5 text-[11px] font-bold tracking-[0.1em] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-white/80 hover:bg-white dark:hover:bg-white/10 bg-white/50 dark:bg-transparent transition-all shadow-sm active:scale-95 uppercase"
                           >
                              <Copy className="w-3 h-3" />
-                             CLONAR
+                             {t("scaleModal.cloneTitle")}
                           </Button>
                        </div>
                    )}

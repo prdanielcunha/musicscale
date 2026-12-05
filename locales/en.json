@@ -1,6 +1,7 @@
 {
   "stageDock": {"previous": "Previous song", "exit": "Exit set", "order": "Set order", "scale": "Set", "next": "Next song", "finish": "Finish set", "pause": "Pause scrolling", "play": "Start scrolling", "slower": "Decrease speed", "faster": "Increase speed", "key": "Key", "speed": "Speed"},
-  "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome", "appearance": "Appearance", "fontMono": "Mono", "fontModern": "Modern", "fontEditorial": "Editorial", "lowerKey": "Lower key", "raiseKey": "Raise key", "smallerText": "Decrease text size", "largerText": "Increase text size", "backToTools": "Back to tools", "closeStageTool": "Close tool", "chartText": "Chart text"},
+  "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome", "appearance": "Appearance", "fontMono": "Mono", "fontModern": "Modern", "fontEditorial": "Editorial", "lowerKey": "Lower key", "raiseKey": "Raise key", "smallerText": "Decrease text size", "largerText": "Increase text size", "backToTools": "Back to tools", "closeStageTool": "Close tool", "chartText": "Chart text",
+    "continueFlow": "Continue this flow?"},
   "materials": {
     "noScore": "No score",
     "addScore": "Add score",
@@ -1002,6 +1003,9 @@
     "add_songs_btn_other": "Add {{count}} songs"
   },
   "auth": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "resetFeedback": {"sent": "If an account exists for this email, you will receive password reset instructions. Check your inbox.", "error": "Could not request a reset right now. Please try again.", "missing": "Enter a valid email address to reset your password."},
     "email": "Email Address",
     "password": "Password",
     "login_btn": "Sign In to System",
@@ -2137,6 +2141,7 @@
     }
   },
   "profile": {
+    "change_photo": "Change profile photo",
     "invite_person": "Invite person"
   },
   "refinement": {

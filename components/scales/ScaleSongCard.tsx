@@ -254,9 +254,9 @@ export const ScaleSongCard: React.FC<ScaleSongCardProps> = ({
 
         {mode === 'setlist' && (
           <div className="flex items-center gap-0.5 ml-2" onClick={preventProp}>
-             <button type="button" onClick={onMoveUp} disabled={isFirst} className="hidden md:flex items-center justify-center min-w-[44px] min-h-[44px] text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30"><ChevronDown className="w-4 h-4 rotate-180"/></button>
-             <button type="button" onClick={onMoveDown} disabled={isLast} className="hidden md:flex items-center justify-center min-w-[44px] min-h-[44px] text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30"><ChevronDown className="w-4 h-4"/></button>
-             <button type="button" onClick={onToggle} className="flex items-center justify-center min-w-[44px] min-h-[44px] text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg ml-1"><XCircleIcon className="w-5 h-5"/></button>
+             <button type="button" onClick={onMoveUp} disabled={isFirst} aria-label={t('scaleModal.moveSongUp', { song: song.title })} className="hidden md:flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 items-center justify-center min-w-[44px] min-h-[44px] text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30"><ChevronDown className="w-4 h-4 rotate-180"/></button>
+             <button type="button" onClick={onMoveDown} disabled={isLast} aria-label={t('scaleModal.moveSongDown', { song: song.title })} className="hidden md:flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 items-center justify-center min-w-[44px] min-h-[44px] text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30"><ChevronDown className="w-4 h-4"/></button>
+             <button type="button" onClick={onToggle} aria-label={t("scaleModal.removeSong", { song: song.title, defaultValue: "Remover {{song}}" })} className="flex items-center justify-center min-w-[44px] min-h-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg ml-1"><XCircleIcon className="w-5 h-5"/></button>
           </div>
         )}
 
@@ -271,7 +271,7 @@ export const ScaleSongCard: React.FC<ScaleSongCardProps> = ({
                  onClick={onMoveUp} 
                  disabled={isFirst} 
                  aria-label={t('scaleModal.moveSongUp', { song: song.title })} 
-                 className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg text-slate-600 dark:text-slate-300 hover:text-primary-dark dark:hover:text-primary-light hover:bg-white dark:hover:bg-white/[0.08] disabled:opacity-25 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-all"
+                 className="flex items-center justify-center size-11 shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-slate-600 dark:text-slate-300 hover:text-primary-dark dark:hover:text-primary-light hover:bg-white dark:hover:bg-white/[0.08] disabled:opacity-25 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-all"
                >
                  <ChevronDown className="w-5 h-5 rotate-180"/>
                </button>
@@ -281,7 +281,7 @@ export const ScaleSongCard: React.FC<ScaleSongCardProps> = ({
                  onClick={onMoveDown} 
                  disabled={isLast} 
                  aria-label={t('scaleModal.moveSongDown', { song: song.title })} 
-                 className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg text-slate-600 dark:text-slate-300 hover:text-primary-dark dark:hover:text-primary-light hover:bg-white dark:hover:bg-white/[0.08] disabled:opacity-25 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-all"
+                 className="flex items-center justify-center size-11 shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-slate-600 dark:text-slate-300 hover:text-primary-dark dark:hover:text-primary-light hover:bg-white dark:hover:bg-white/[0.08] disabled:opacity-25 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-all"
                >
                  <ChevronDown className="w-5 h-5"/>
                </button>
@@ -291,7 +291,7 @@ export const ScaleSongCard: React.FC<ScaleSongCardProps> = ({
                  type="button" 
                  onClick={onToggle} 
                  aria-label={t('scaleModal.removeSong', { song: song.title })}
-                 className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-colors"
+                 className="flex items-center justify-center size-11 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-colors"
                >
                  <XCircleIcon className="w-5 h-5"/>
                </button>

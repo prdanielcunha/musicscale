@@ -794,11 +794,12 @@ const SongsPage: React.FC = () => {
           <div>
             <Button
               ref={filterButtonRef}
+              aria-expanded={isFilterOpen}
               variant="secondary"
               onClick={() => setIsFilterOpen((o) => !o)}
               leftIcon={<FilterIcon className="w-4 h-4" />}
             >
-              Filtros{" "}
+              {t("songs.filters")}{" "}
               {filterCount > 0 && (
                 <span className="ml-2 bg-primary text-white text-xs font-bold rounded-full px-2 py-0.5">
                   {filterCount}
@@ -821,8 +822,9 @@ const SongsPage: React.FC = () => {
                     {(["all", "active", "inactive"] as const).map((status) => (
                       <button
                         key={status}
+                        type="button" aria-pressed={statusFilter === status}
                         onClick={() => setStatusFilter(status)}
-                        className={`flex-1 text-[13px] py-1.5 px-2 font-bold rounded-xl transition-all ${statusFilter === status ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-md dark:shadow-black/50" : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white"}`}
+                        className={`flex-1 min-h-11 text-[13px] px-2 font-semibold rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${statusFilter === status ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-md dark:shadow-black/50" : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white"}`}
                       >
                         {status === "all"
                           ? "Todas"
@@ -842,8 +844,9 @@ const SongsPage: React.FC = () => {
                     {(["all", "new", "old"] as const).map((fresh) => (
                       <button
                         key={fresh}
+                        type="button" aria-pressed={freshnessFilter === fresh}
                         onClick={() => setFreshnessFilter(fresh)}
-                        className={`flex-1 text-[13px] py-1.5 px-2 font-bold rounded-xl transition-all ${freshnessFilter === fresh ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-md dark:shadow-black/50" : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white"}`}
+                        className={`flex-1 min-h-11 text-[13px] px-2 font-semibold rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${freshnessFilter === fresh ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-md dark:shadow-black/50" : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white"}`}
                       >
                         {fresh === "all" ? "Todas" : fresh === "new" ? "Novas" : "Antigas"}
                       </button>
@@ -859,10 +862,11 @@ const SongsPage: React.FC = () => {
                     {(["all", "has", "has_not"] as const).map((f) => (
                       <button
                         key={f}
+                        type="button" aria-pressed={contentFilters.chords === f}
                         onClick={() =>
                           setContentFilters((prev) => ({ ...prev, chords: f }))
                         }
-                        className={`flex-1 text-[13px] py-1.5 px-2 font-bold rounded-xl transition-all ${contentFilters.chords === f ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-md dark:shadow-black/50" : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white"}`}
+                        className={`flex-1 min-h-11 text-[13px] px-2 font-semibold rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${contentFilters.chords === f ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-md dark:shadow-black/50" : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white"}`}
                       >
                         {f === "all" ? "Todas" : f === "has" ? "Com" : "Sem"}
                       </button>
@@ -878,10 +882,11 @@ const SongsPage: React.FC = () => {
                     {(["all", "has", "has_not"] as const).map((f) => (
                       <button
                         key={f}
+                        type="button" aria-pressed={contentFilters.lyrics === f}
                         onClick={() =>
                           setContentFilters((prev) => ({ ...prev, lyrics: f }))
                         }
-                        className={`flex-1 text-[13px] py-1.5 px-2 font-bold rounded-xl transition-all ${contentFilters.lyrics === f ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-md dark:shadow-black/50" : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white"}`}
+                        className={`flex-1 min-h-11 text-[13px] px-2 font-semibold rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${contentFilters.lyrics === f ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-md dark:shadow-black/50" : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white"}`}
                       >
                         {f === "all" ? "Todas" : f === "has" ? "Com" : "Sem"}
                       </button>
@@ -897,8 +902,9 @@ const SongsPage: React.FC = () => {
                     {(["all", "pt", "en", "es", "other", "unknown"] as const).map((lang) => (
                       <button
                         key={lang}
+                        type="button" aria-pressed={languageFilter === lang}
                         onClick={() => setLanguageFilter(lang)}
-                        className={`flex-1 min-w-[30%] text-[13px] py-1.5 px-2 font-bold rounded-xl transition-all ${languageFilter === lang ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-md dark:shadow-black/50" : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white"}`}
+                        className={`flex-1 min-w-[30%] min-h-11 text-[13px] px-2 font-semibold rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${languageFilter === lang ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-md dark:shadow-black/50" : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white"}`}
                       >
                         {lang === "all" ? "Todos" : lang === "pt" ? "PT" : lang === "en" ? "EN" : lang === "es" ? "ES" : lang === "other" ? "Outros" : "N/D"}
                       </button>
@@ -928,8 +934,8 @@ const SongsPage: React.FC = () => {
                               prev.filter((id) => id !== tag.id),
                             )
                           }
-                          className="hover:text-red-500 transition-colors ml-0.5"
-                          aria-label={`Remover tag ${tag.name}`}
+                          className="grid size-11 place-items-center rounded-lg hover:text-red-500 transition-colors ml-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+                          aria-label={t("premiumV2.musicWorkspace.removeTag", { name: tag.name })}
                         >
                           <XCircleIcon className="w-3.5 h-3.5" />
                         </button>
@@ -1007,16 +1013,18 @@ const SongsPage: React.FC = () => {
           )}
           <div className="inline-flex items-center rounded-xl p-1 bg-slate-100 dark:bg-[#1A1A1C]/80 border border-slate-200 dark:border-white/5 shadow-sm">
             <button
+              type="button" aria-pressed={viewMode === "cards"}
               onClick={() => setViewMode("cards")}
-              title="Visão em Cards"
-              className={`p-2 rounded-lg transition-colors ${viewMode === "cards" ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-sm dark:shadow-black/50" : "text-slate-500 hover:text-slate-900 dark:text-white/50 dark:hover:text-white"}`}
+              aria-label={t("library.grid_view")} title={t("library.grid_view")}
+              className={`grid size-11 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 transition-colors ${viewMode === "cards" ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-sm dark:shadow-black/50" : "text-slate-500 hover:text-slate-900 dark:text-white/50 dark:hover:text-white"}`}
             >
               <GridIcon className="w-5 h-5" />
             </button>
             <button
+              type="button" aria-pressed={viewMode === "table"}
               onClick={() => setViewMode("table")}
-              title="Visão em Tabela"
-              className={`p-2 rounded-lg transition-colors ${viewMode === "table" ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-sm dark:shadow-black/50" : "text-slate-500 hover:text-slate-900 dark:text-white/50 dark:hover:text-white"}`}
+              aria-label={t("library.list_view")} title={t("library.list_view")}
+              className={`grid size-11 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 transition-colors ${viewMode === "table" ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-sm dark:shadow-black/50" : "text-slate-500 hover:text-slate-900 dark:text-white/50 dark:hover:text-white"}`}
             >
               <ListIcon className="w-5 h-5" />
             </button>
@@ -1104,6 +1112,7 @@ const SongsPage: React.FC = () => {
                       <input
                         type="checkbox"
                         checked={allSelected}
+                        aria-label={t("library.select_all")}
                         onChange={handleSelectAll}
                         className="rounded border-slate-300 dark:border-slate-600 text-primary focus:ring-primary/50"
                       />
@@ -1152,10 +1161,10 @@ const SongsPage: React.FC = () => {
                   const hasLyrics = !!song.lyrics?.trim();
                   const hasChords = !!song.chords?.trim();
                   
-                  let contentStatus = { label: "INCOMPLETA", color: "text-slate-500 bg-slate-100 dark:bg-white/5 dark:text-slate-400" };
-                  if (hasLyrics && hasChords) contentStatus = { label: "COMPLETA", color: "text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-400 border-emerald-500/20 shadow-sm" };
-                  else if (hasChords) contentStatus = { label: "SÓ CIFRA", color: "text-indigo-700 bg-indigo-50 dark:bg-indigo-500/10 dark:text-indigo-400 border-indigo-500/20 shadow-sm" };
-                  else if (hasLyrics) contentStatus = { label: "SÓ LETRA", color: "text-amber-700 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400 border-amber-500/20 shadow-sm" };
+                  let contentStatus = { label: t("library.incomplete"), color: "text-slate-500 bg-slate-100 dark:bg-white/5 dark:text-slate-400" };
+                  if (hasLyrics && hasChords) contentStatus = { label: t("library.complete_badge"), color: "text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-400 border-emerald-500/20 shadow-sm" };
+                  else if (hasChords) contentStatus = { label: t("library.only_chords"), color: "text-indigo-700 bg-indigo-50 dark:bg-indigo-500/10 dark:text-indigo-400 border-indigo-500/20 shadow-sm" };
+                  else if (hasLyrics) contentStatus = { label: t("library.only_lyrics"), color: "text-amber-700 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400 border-amber-500/20 shadow-sm" };
 
                   const freshnessStatus = getSongFreshnessStatus(song);
 
@@ -1174,6 +1183,8 @@ const SongsPage: React.FC = () => {
                         <input
                           type="checkbox"
                           checked={selectedSongIds.includes(song.id)}
+                          aria-label={`${t("library.select")}: ${song.title}`}
+                          onClick={(event) => event.stopPropagation()}
                           onChange={() => handleSongSelect(song.id)}
                           className="rounded border-slate-300 dark:border-slate-600 text-primary focus:ring-primary/50"
                         />
@@ -1183,13 +1194,13 @@ const SongsPage: React.FC = () => {
                       <div className="flex flex-col">
                         <div className="flex items-center gap-2">
                           {song.language && song.language !== 'unknown' && song.language !== 'other' && (
-                             <span className="text-[14px] leading-none drop-shadow-sm" title={`Idioma: ${song.language.toUpperCase()}`}>
+                             <span className="text-[14px] leading-none drop-shadow-sm" title={`${t("library.language_prefix")} ${song.language.toUpperCase()}`}>
                                {song.language === 'pt' ? '🇧🇷' : song.language === 'en' ? '🇺🇸' : song.language === 'es' ? '🇪🇸' : ''}
                              </span>
                           )}
-                          <span className="text-[14px] font-bold text-slate-900 dark:text-white group-hover:text-primary transition-colors">
+                          <button type="button" className="min-h-11 rounded-md text-left text-[14px] font-bold text-slate-900 dark:text-white group-hover:text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" title={song.title}>
                             {song.title}
-                          </span>
+                          </button>
                         </div>
                         {searchMatch?.matchOrigin === 'lyrics' && searchTerm && (
                           <span className="text-[11px] text-slate-500 italic mt-0.5 truncate max-w-[200px]">
@@ -1205,7 +1216,7 @@ const SongsPage: React.FC = () => {
                       {searchMatch && searchTerm ? (
                         <span className="font-black text-primary bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20">{song.selectedKey || song.key || song.originalKey || "-"}</span>
                       ) : (
-                        song.key || "-"
+                        song.selectedKey || song.key || song.originalKey || "-"
                       )}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-[13px] text-center font-mono font-medium text-slate-600 dark:text-slate-300">

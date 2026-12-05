@@ -100,12 +100,12 @@ const NestTunerEmbed: React.FC = () => {
             <RefreshCw className="h-5 w-5" aria-hidden="true" />
           </div>
           <h1 className="text-xl font-semibold tracking-[-0.03em] text-white">{t('stage_tools.tuner_error_title')}</h1>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-white/48">{t('stage_tools.tuner_error_description')}</p>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-300">{t('stage_tools.tuner_error_description')}</p>
           <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
             <button
               type="button"
               onClick={() => setAttempt((value) => value + 1)}
-              className="min-h-11 rounded-xl bg-white px-5 text-sm font-bold text-black transition hover:bg-white/90"
+              className="min-h-11 rounded-xl bg-white px-5 text-sm font-semibold text-black transition-colors hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
             >
               {t('stage_tools.tuner_retry')}
             </button>
@@ -113,7 +113,7 @@ const NestTunerEmbed: React.FC = () => {
               href={externalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-5 text-sm font-semibold text-white/76 transition hover:bg-white/[0.06]"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-5 text-sm font-semibold text-white/90 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
             >
               {t('stage_tools.tuner_open_external')}
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -141,8 +141,8 @@ const NestTunerEmbed: React.FC = () => {
 
       {status === 'loading' && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex min-h-[56dvh] items-center justify-center bg-[var(--color-background)]/96 backdrop-blur-sm">
-          <div className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.035] px-4 py-3 text-sm text-white/52">
-            <LoaderCircle className="h-4 w-4 animate-spin text-violet-300" aria-hidden="true" />
+          <div role="status" className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.035] px-4 py-3 text-sm text-slate-300">
+            <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none text-violet-300" aria-hidden="true" />
             {t('stage_tools.tuner_loading')}
           </div>
         </div>

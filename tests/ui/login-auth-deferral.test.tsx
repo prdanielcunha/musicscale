@@ -9,6 +9,7 @@ const auth = vi.hoisted(() => ({
   signInWithGoogle: vi.fn(),
   signInWithEmail: vi.fn(),
   signUpWithEmail: vi.fn(),
+  sendResetEmail: vi.fn(),
 }));
 
 vi.mock('../../services/authService', () => {
@@ -18,6 +19,7 @@ vi.mock('../../services/authService', () => {
     signInWithGoogle: auth.signInWithGoogle,
     signInWithEmail: auth.signInWithEmail,
     signUpWithEmail: auth.signUpWithEmail,
+    sendResetEmail: auth.sendResetEmail,
   };
 });
 
@@ -58,6 +60,7 @@ describe('LoginPage deferred authentication runtime', () => {
     auth.signInWithGoogle.mockReset().mockResolvedValue({ user: { uid: 'google-user' } });
     auth.signInWithEmail.mockReset().mockResolvedValue({ user: { uid: 'email-user' } });
     auth.signUpWithEmail.mockReset().mockResolvedValue({ user: { uid: 'new-user' } });
+    auth.sendResetEmail.mockReset().mockResolvedValue(undefined);
   });
 
   afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -87,6 +90,34 @@ describe('LoginPage deferred authentication runtime', () => {
     await screen.findByText('destination:/start');
     expect(auth.signInWithEmail).toHaveBeenCalledWith('member@example.com', 'secret123', false);
     expect(auth.signUpWithEmail).not.toHaveBeenCalled();
+  });
+
+  it('validates the email before invoking password recovery', async () => {
+    await renderLogin();
+    await openEmailForm();
+    fireEvent.click(screen.getByRole('button', { name: /Esqueci minha senha/i }));
+    expect(await screen.findByText(/Informe um e-mail válido/)).toBeInTheDocument();
+    expect(auth.sendResetEmail).not.toHaveBeenCalled();
+    expect(auth.moduleLoads).toBe(0);
+  });
+
+  it('requests recovery on demand and displays generic success feedback', async () => {
+    await renderLogin();
+    const input = await openEmailForm();
+    fireEvent.change(input, { target: { value: 'member@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /Esqueci minha senha/i }));
+    expect(await screen.findByText(/Se existir uma conta/)).toBeInTheDocument();
+    expect(auth.sendResetEmail).toHaveBeenCalledWith('member@example.com');
+    expect(auth.signInWithEmail).not.toHaveBeenCalled();
+  });
+
+  it('does not expose a user-not-found response during recovery', async () => {
+    auth.sendResetEmail.mockRejectedValue({ code: 'auth/user-not-found' });
+    await renderLogin();
+    const input = await openEmailForm();
+    fireEvent.change(input, { target: { value: 'member@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /Esqueci minha senha/i }));
+    expect(await screen.findByText(/Se existir uma conta/)).toBeInTheDocument();
   });
 
   it('passes registration fields to deferred signup', async () => {

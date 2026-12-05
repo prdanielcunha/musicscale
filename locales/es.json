@@ -1,6 +1,7 @@
 {
   "stageDock": {"previous": "Canción anterior", "exit": "Salir del repertorio", "order": "Orden del repertorio", "scale": "Repertorio", "next": "Siguiente canción", "finish": "Concluir repertorio", "pause": "Pausar desplazamiento", "play": "Iniciar desplazamiento", "slower": "Reducir velocidad", "faster": "Aumentar velocidad", "key": "Tono", "speed": "Vel."},
-  "readerDesign": {"tools": "Herramientas", "fullscreen": "Pantalla completa", "metronome": "Metrónomo", "appearance": "Apariencia", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Bajar el tono", "raiseKey": "Subir el tono", "smallerText": "Reducir el texto", "largerText": "Aumentar el texto", "backToTools": "Volver a herramientas", "closeStageTool": "Cerrar herramienta", "chartText": "Texto del cifrado"},
+  "readerDesign": {"tools": "Herramientas", "fullscreen": "Pantalla completa", "metronome": "Metrónomo", "appearance": "Apariencia", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Bajar el tono", "raiseKey": "Subir el tono", "smallerText": "Reducir el texto", "largerText": "Aumentar el texto", "backToTools": "Volver a herramientas", "closeStageTool": "Cerrar herramienta", "chartText": "Texto del cifrado",
+    "continueFlow": "¿Quieres continuar este flujo?"},
   "materials": {
     "noScore": "Sin partitura",
     "addScore": "Añadir partitura",
@@ -1002,6 +1003,9 @@
     "add_songs_btn_other": "Agregar {{count}} canciones"
   },
   "auth": {
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
+    "resetFeedback": {"sent": "Si existe una cuenta para este correo, recibirás las instrucciones de recuperación. Revisa tu bandeja de entrada.", "error": "No se pudo solicitar la recuperación. Inténtalo de nuevo.", "missing": "Introduce un correo válido para recuperar tu contraseña."},
     "email": "Dirección de Correo",
     "password": "Contraseña",
     "login_btn": "Iniciar Sesión",
@@ -2137,6 +2141,7 @@
     }
   },
   "profile": {
+    "change_photo": "Cambiar foto de perfil",
     "invite_person": "Invitar persona"
   },
   "refinement": {

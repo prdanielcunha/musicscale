@@ -1,5 +1,17 @@
 export const premiumV2Translations = {
   pt: {
+    lyricsReader: {
+      settings: "Configurações de leitura",
+      exitFullscreen: "Sair da tela cheia",
+      alignment: "Alinhamento",
+      left: "À esquerda",
+      center: "Centralizado",
+      scrollSpeed: "Velocidade da rolagem",
+      copy: "Copiar letra",
+      copied: "Letra copiada.",
+      copyError: "Não foi possível copiar a letra.",
+      empty: "Nenhuma letra cadastrada para esta música.",
+    },
     library: {
       cardAccessibleLabel: '{{title}}, {{artist}}',
       gestureReleaseToAdd: 'Solte para adicionar',
@@ -84,6 +96,18 @@ export const premiumV2Translations = {
     },
   },
   en: {
+    lyricsReader: {
+      settings: "Reading settings",
+      exitFullscreen: "Exit full screen",
+      alignment: "Alignment",
+      left: "Align left",
+      center: "Align center",
+      scrollSpeed: "Scroll speed",
+      copy: "Copy lyrics",
+      copied: "Lyrics copied.",
+      copyError: "Could not copy lyrics.",
+      empty: "No lyrics have been added for this song.",
+    },
     library: {
       cardAccessibleLabel: '{{title}}, {{artist}}',
       gestureReleaseToAdd: 'Release to add',
@@ -168,6 +192,18 @@ export const premiumV2Translations = {
     },
   },
   es: {
+    lyricsReader: {
+      settings: "Ajustes de lectura",
+      exitFullscreen: "Salir de pantalla completa",
+      alignment: "Alineación",
+      left: "Alinear a la izquierda",
+      center: "Centrar",
+      scrollSpeed: "Velocidad de desplazamiento",
+      copy: "Copiar letra",
+      copied: "Letra copiada.",
+      copyError: "No se pudo copiar la letra.",
+      empty: "No hay letra registrada para esta canción.",
+    },
     library: {
       cardAccessibleLabel: '{{title}}, {{artist}}',
       gestureReleaseToAdd: 'Suelta para añadir',

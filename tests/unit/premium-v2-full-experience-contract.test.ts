@@ -66,6 +66,26 @@ describe('Premium V2 full experience contract', () => {
     expect(skeleton).toContain('data-testid="route-workspace-skeleton"');
   });
 
+  it('avoids a non-functional tablet sidebar toggle and preserves a desktop focus target', () => {
+    const shell = read('PrivateApp.tsx');
+    const sidebar = read('components/layout/Sidebar.tsx');
+    expect(shell).toContain('onToggle={isTabletViewport ? undefined : handleSidebarToggle}');
+    expect(sidebar).toContain('{onToggle && <button');
+    expect(sidebar).toContain('aria-expanded={!isCollapsed}');
+    expect(sidebar).toContain('hidden size-11 items-center justify-center');
+    expect(sidebar).toContain('focus-visible:outline-violet-300');
+  });
+
+  it('localizes the stage continuation prompt in every supported language', () => {
+    const reader = read('components/songs/ChordsViewerModal.tsx');
+    expect(reader).toContain('title={t("readerDesign.continueFlow")}');
+    expect(reader).not.toContain('title="Quer continuar este fluxo?"');
+    for (const language of ['pt', 'en', 'es']) {
+      const locale = JSON.parse(read(`locales/${language}.json`));
+      expect(locale.readerDesign.continueFlow).toBeTruthy();
+    }
+  });
+
   it('adds Biblioteca mobile gestures without removing the accessible import fallback', () => {
     const card = read('components/library/LibrarySongCard.tsx');
     expect(card).toContain('const LONG_PRESS_MS = 440');
