@@ -765,7 +765,7 @@ export const DashboardPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate("/suggestions")}
-                  className="text-amber-600 dark:text-amber-500 font-medium text-xs flex items-center gap-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded px-1"
+                  className="min-h-11 shrink-0 text-amber-700 dark:text-amber-300 font-medium text-xs flex items-center gap-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded px-2"
                 >
                   {t("dashboard.viewAll")} <ArrowRight className="w-3 h-3" />
                 </button>
