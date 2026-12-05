@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { ReaderFormatSwitch } from "./ReaderFormatSwitch";
 import { RehearsalReferenceCard } from "./RehearsalReferenceCard";
@@ -51,15 +51,18 @@ const useFullscreen = () => {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
 
+  const canFullscreen = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen && document.exitFullscreen);
   const toggleFullscreen = async () => {
-    if (!document.fullscreenElement) {
-      await document.documentElement.requestFullscreen().catch(console.error);
-    } else {
-      await document.exitFullscreen().catch(console.error);
+    if (!canFullscreen) return;
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch (error) {
+      console.warn("Fullscreen unavailable", error);
     }
   };
 
-  return { isFullscreen, toggleFullscreen };
+  return { isFullscreen, toggleFullscreen, canFullscreen };
 };
 
 const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
@@ -68,6 +71,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
   song, scaleContext, onNavigate, onShowChords,
 }) => {
   const { t } = useTranslation();
+  const reduceMotion = useReducedMotion();
   const lyrics = useMemo(() => getReadableLyrics(song), [song]);
   const [settings, setSettings] = useState<LyricsSettings>(() => {
     const saved = localStorage.getItem("lyrics-viewer-settings");
@@ -82,6 +86,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
   });
 
   const [showSettings, setShowSettings] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"copied" | "copyError" | null>(null);
   const [isAutoScrolling, setIsAutoScrolling] = useState(false);
   const [scrollSpeed, setScrollSpeed] = useState(1.5);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -97,7 +102,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
   );
   const animationFrameRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef<number | null>(null);
-  const { isFullscreen, toggleFullscreen } = useFullscreen();
+  const { isFullscreen, toggleFullscreen, canFullscreen } = useFullscreen();
 
   useEffect(() => {
     if (isOpen) {
@@ -121,6 +126,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
     if (contentRef.current) contentRef.current.scrollTop = 0;
     setIsAutoScrolling(false);
     setActiveSectionIndex(null);
+    setCopyStatus(null);
   }, [song?.id]);
 
   const updateSetting = <K extends keyof LyricsSettings>(
@@ -157,13 +163,17 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
 
     setIsAutoScrolling(false);
     const top = Math.max(0, target.offsetTop - (onShowChords || (scaleContext && onNavigate) ? 16 : 132));
-    container.scrollTo({ top, behavior: "smooth" });
+    container.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
     setActiveSectionIndex(sectionIndex);
-  }, [onShowChords, scaleContext, onNavigate]);
+  }, [onShowChords, scaleContext, onNavigate, reduceMotion]);
 
-  const handleCopy = () => {
-    if (song && lyrics) {
-      navigator.clipboard.writeText(song.title + "\n\n" + lyrics);
+  const handleCopy = async () => {
+    if (!song || !lyrics) return;
+    try {
+      await navigator.clipboard.writeText(song.title + "\n\n" + lyrics);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("copyError");
     }
   };
 
@@ -228,7 +238,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
   const navTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    if (isAutoScrolling && isFullscreen) {
+    if (isAutoScrolling && isFullscreen && !showSettings) {
       navTimeoutRef.current = setTimeout(() => setIsNavVisible(false), 3000);
     } else {
       setIsNavVisible(true);
@@ -236,11 +246,11 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
     return () => {
       if (navTimeoutRef.current) clearTimeout(navTimeoutRef.current);
     };
-  }, [isAutoScrolling, isFullscreen]);
+  }, [isAutoScrolling, isFullscreen, showSettings]);
 
   const handleInteraction = () => {
     setIsNavVisible(true);
-    if (isAutoScrolling && isFullscreen) {
+    if (isAutoScrolling && isFullscreen && !showSettings) {
       if (navTimeoutRef.current) clearTimeout(navTimeoutRef.current);
       navTimeoutRef.current = setTimeout(() => setIsNavVisible(false), 3000);
     }
@@ -258,16 +268,21 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
     <AnimatePresence>
       {isOpen && (
         <div 
-          className="fixed inset-0 z-[100] flex flex-col bg-[#0A0A0C] isolate"
+          data-testid="lyrics-reader"
+          className="fixed inset-0 z-[120] flex h-dvh flex-col overflow-hidden bg-[#0A0A0C] isolate [--reader-header:calc(5rem+env(safe-area-inset-top))] md:[--reader-header:calc(6rem+env(safe-area-inset-top))]"
           onMouseMove={handleInteraction}
           onTouchStart={handleInteraction}
+          onFocusCapture={() => {
+            if (navTimeoutRef.current) clearTimeout(navTimeoutRef.current);
+            setIsNavVisible(true);
+          }}
         >
           {/* Header */}
           <motion.div
-            initial={{ y: -100, opacity: 0 }}
-            animate={{ y: isNavVisible ? 0 : -100, opacity: isNavVisible ? 1 : 0 }}
-            transition={{ duration: 0.3 }}
-            className="flex-none h-20 md:h-24 border-b border-black/[0.04] dark:border-white/[0.04] flex items-center justify-between px-4 sm:px-6 bg-[#0A0A0C]/85 backdrop-blur-2xl absolute top-0 inset-x-0 z-20 shadow-sm"
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: isNavVisible ? 1 : 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.18 }}
+            className={`flex-none h-[var(--reader-header)] pt-[env(safe-area-inset-top)] border-b border-white/[0.06] flex items-center justify-between gap-2 px-3 sm:px-6 bg-[#0A0A0C]/95 absolute top-0 inset-x-0 z-20 ${isNavVisible ? "" : "pointer-events-none"}` }
           >
             <div className="flex flex-col min-w-0 flex-1">
               <h2 className="text-lg md:text-xl font-bold text-white tracking-tight truncate">
@@ -281,34 +296,40 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
             <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
               <button
                 onClick={() => setIsAutoScrolling(!isAutoScrolling)}
-                className={`w-10 h-10 md:w-11 md:h-11 rounded-full transition-all flex items-center justify-center border ${isAutoScrolling ? 'bg-[#34d399] text-black border-[#34d399] shadow-sm scale-105' : 'bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5 shadow-sm'}`}
-                title={isAutoScrolling ? "Pausar Rolagem" : "Rolagem Automática"}
+                className={`size-11 shrink-0 rounded-full transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-violet-300 flex items-center justify-center border ${isAutoScrolling ? 'bg-[#34d399] text-black border-[#34d399] shadow-sm scale-105' : 'bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5 shadow-sm'}`}
+                type="button" aria-pressed={isAutoScrolling}
+                aria-label={t(isAutoScrolling ? "stageDock.pause" : "stageDock.play")}
+                title={t(isAutoScrolling ? "stageDock.pause" : "stageDock.play")}
               >
                 {isAutoScrolling ? <Pause className="w-4 h-4 sm:w-5 sm:h-5" /> : <Play className="w-4 h-4 sm:w-5 sm:h-5 ml-0.5" />}
               </button>
               
               <button
                 onClick={() => setShowSettings(!showSettings)}
-                className={`w-10 h-10 md:w-11 md:h-11 rounded-full transition-all flex items-center justify-center border ${showSettings ? 'bg-white text-black border-white shadow-md shadow-white/20' : 'bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5 shadow-sm'}`}
-                title="Configurações de Leitura"
+                className={`size-11 shrink-0 rounded-full transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-violet-300 flex items-center justify-center border ${showSettings ? 'bg-white text-black border-white shadow-md shadow-white/20' : 'bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border-white/5 shadow-sm'}`}
+                type="button" aria-expanded={showSettings} aria-controls="lyrics-reader-settings"
+                aria-label={t("premiumV2.lyricsReader.settings")}
+                title={t("premiumV2.lyricsReader.settings")}
               >
                 <Settings2 className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
 
-              <button
+              {canFullscreen && <button
                 onClick={toggleFullscreen}
-                className="hidden sm:flex w-10 h-10 md:w-11 md:h-11 items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all shadow-sm"
-                title={isFullscreen ? "Sair da Tela Cheia" : "Tela Cheia"}
+                className="hidden sm:flex size-11 shrink-0 items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-violet-300 shadow-sm"
+                type="button" aria-pressed={isFullscreen}
+                aria-label={t(isFullscreen ? "premiumV2.lyricsReader.exitFullscreen" : "readerDesign.fullscreen")}
+                title={t(isFullscreen ? "premiumV2.lyricsReader.exitFullscreen" : "readerDesign.fullscreen")}
               >
                 {isFullscreen ? <Minimize className="w-4 h-4 md:w-5 md:h-5" /> : <Maximize className="w-4 h-4 md:w-5 md:h-5" />}
-              </button>
+              </button>}
 
-              <div className="w-[1px] h-6 bg-white/10 mx-1"></div>
+              <div className="hidden sm:block w-px h-6 bg-white/10 mx-1" aria-hidden="true"></div>
 
               <button
                 onClick={onClose}
-                aria-label={t("rehearsalClip.closeReader")}
-                className="w-10 h-10 md:w-11 md:h-11 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all shadow-sm"
+                type="button" aria-label={t("rehearsalClip.closeReader")}
+                className="size-11 shrink-0 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-white/80 hover:text-white border border-white/5 transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-violet-300 shadow-sm"
               >
                 <X className="w-4 h-4 md:w-5 md:h-5" />
               </button>
@@ -316,7 +337,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
           </motion.div>
 
           {isNavVisible && sectionNavigatorItems.length > 1 && (
-            <div className="absolute top-20 md:top-24 inset-x-0 z-[19] pointer-events-none px-4 sm:px-8">
+            <div className="absolute top-[var(--reader-header)] inset-x-0 z-[19] pointer-events-none px-3 sm:px-8">
               <div className="mx-auto max-w-4xl pt-2">
                 <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto hide-scrollbar rounded-xl border border-white/10 bg-[#15141c]/95 p-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.28)]">
                   {sectionNavigatorItems.map((section) => (
@@ -324,7 +345,8 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
                       key={`${section.index}-${section.displayLabel}`}
                       type="button"
                       onClick={() => scrollToSection(section.index)}
-                      className={`shrink-0 min-h-10 px-3 rounded-lg text-xs font-semibold transition-all active:scale-[0.97] ${
+                      aria-current={activeSectionIndex === section.index ? "location" : undefined}
+                      className={`shrink-0 min-h-11 px-3 rounded-lg text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-violet-300 ${
                         activeSectionIndex === section.index
                           ? "bg-[#32304b] text-white"
                           : "text-slate-300 hover:text-white hover:bg-white/[0.055]"
@@ -342,21 +364,28 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
           <AnimatePresence>
             {showSettings && (
               <motion.div
-                initial={{ opacity: 0, y: -20, scale: 0.95 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -20, scale: 0.95 }}
-                className="absolute top-20 right-4 sm:right-6 w-72 bg-[#1A1A1C]/95 border border-white/[0.08] shadow-2xl rounded-2xl z-30 p-5 origin-top-right backdrop-blur-3xl"
+                initial={reduceMotion ? false : { opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.18 }}
+                id="lyrics-reader-settings" role="region" aria-label={t("premiumV2.lyricsReader.settings")}
+                className="absolute top-[var(--reader-header)] left-3 right-3 sm:left-auto sm:right-6 sm:w-80 max-h-[calc(100dvh-var(--reader-header)-env(safe-area-inset-bottom)-1rem)] overflow-y-auto overscroll-contain bg-[#15151d] border border-white/10 shadow-2xl rounded-2xl z-30 p-4 sm:p-5"
               >
-                <div className="space-y-6">
+                <div className="mb-4 flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                  <h3 className="text-sm font-semibold text-white">{t("premiumV2.lyricsReader.settings")}</h3>
+                  <button type="button" aria-label={t("common.close")} onClick={() => setShowSettings(false)} className="grid size-11 place-items-center rounded-xl bg-white/5 text-white focus-visible:outline-2 focus-visible:outline-violet-300"><X size={18} aria-hidden="true" /></button>
+                </div>
+                <div className="space-y-5">
                   {/* Font Size */}
                   <div>
                     <p className="text-xs font-bold text-white/50 uppercase tracking-widest mb-3 flex items-center gap-2">
-                      <Type className="w-3.5 h-3.5" /> Tamanho do Texto
+                      <Type className="w-3.5 h-3.5" aria-hidden="true" /> {t("premiumV2.performance.textSize")}
                     </p>
                     <div className="flex items-center gap-3">
                       <button 
+                        type="button" disabled={settings.fontSize <= 12} aria-label={t("readerDesign.smallerText")}
                         onClick={() => updateSetting('fontSize', Math.max(12, settings.fontSize - 2))}
-                        className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors"
+                        className="size-11 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/80 transition-colors disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-violet-300"
                       >
                         <Minus className="w-4 h-4" />
                       </button>
@@ -364,8 +393,9 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
                         {settings.fontSize}px
                       </div>
                       <button 
-                         onClick={() => updateSetting('fontSize', Math.min(64, settings.fontSize + 2))}
-                        className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/70 hover:text-white transition-colors"
+                        type="button" disabled={settings.fontSize >= 64} aria-label={t("readerDesign.largerText")}
+                        onClick={() => updateSetting('fontSize', Math.min(64, settings.fontSize + 2))}
+                        className="size-11 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center text-white/80 transition-colors disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-violet-300"
                       >
                         <Plus className="w-4 h-4" />
                       </button>
@@ -375,18 +405,20 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
                   {/* Alignment */}
                   <div>
                     <p className="text-xs font-bold text-white/50 uppercase tracking-widest mb-3">
-                      Alinhamento
+                      {t("premiumV2.lyricsReader.alignment")}
                     </p>
                     <div className="flex bg-white/5 p-1 rounded-xl">
                       <button
+                        type="button" aria-pressed={settings.align === 'left'} aria-label={t("premiumV2.lyricsReader.left")}
                         onClick={() => updateSetting('align', 'left')}
-                        className={`flex-1 py-2 flex justify-center items-center rounded-lg transition-all ${settings.align === 'left' ? 'bg-white/10 text-white shadow-sm' : 'text-white/50 hover:text-white/80'}`}
+                        className={`flex-1 min-h-11 flex justify-center items-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-violet-300 ${settings.align === 'left' ? 'bg-white/10 text-white shadow-sm' : 'text-white/50 hover:text-white/80'}`}
                       >
                         <AlignLeft className="w-4 h-4" />
                       </button>
                       <button
+                        type="button" aria-pressed={settings.align === 'center'} aria-label={t("premiumV2.lyricsReader.center")}
                         onClick={() => updateSetting('align', 'center')}
-                        className={`flex-1 py-2 flex justify-center items-center rounded-lg transition-all ${settings.align === 'center' ? 'bg-white/10 text-white shadow-sm' : 'text-white/50 hover:text-white/80'}`}
+                        className={`flex-1 min-h-11 flex justify-center items-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-violet-300 ${settings.align === 'center' ? 'bg-white/10 text-white shadow-sm' : 'text-white/50 hover:text-white/80'}`}
                       >
                         <AlignCenter className="w-4 h-4" />
                       </button>
@@ -396,26 +428,27 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
                   {/* Auto-scroll speed */}
                   <div>
                     <p className="text-xs font-bold text-white/50 uppercase tracking-widest mb-3">
-                      Velocidade da Rolagem
+                      {t("premiumV2.lyricsReader.scrollSpeed")}
                     </p>
                     <input 
-                      type="range" 
+                      type="range" aria-label={t("premiumV2.lyricsReader.scrollSpeed")} 
                       min="0.2" 
                       max="4" 
                       step="0.1" 
                       value={scrollSpeed}
                       onChange={(e) => setScrollSpeed(parseFloat(e.target.value))}
-                      className="w-full accent-[#34d399]"
+                      className="w-full min-h-11 accent-[#34d399]"
                     />
                   </div>
 
                   <div className="pt-2 border-t border-white/5">
                     <button 
-                      onClick={handleCopy}
-                      className="w-full py-2.5 bg-white/5 hover:bg-white/10 text-white/90 text-sm font-bold rounded-xl transition-colors flex items-center justify-center gap-2"
+                      type="button" disabled={!lyrics} onClick={handleCopy}
+                      className="w-full min-h-11 px-3 bg-white/5 hover:bg-white/10 text-white/90 text-sm font-semibold rounded-xl transition-colors disabled:opacity-40 flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-violet-300"
                     >
-                      <CopyIcon className="w-4 h-4" /> Copiar Letra
+                      <CopyIcon className="w-4 h-4" aria-hidden="true" /> {t("premiumV2.lyricsReader.copy")}
                     </button>
+                    {copyStatus && <p role="status" className="mt-2 text-xs text-slate-200">{t(`premiumV2.lyricsReader.${copyStatus}`)}</p>}
                   </div>
                 </div>
               </motion.div>
@@ -423,7 +456,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
           </AnimatePresence>
 
           {(onShowChords || (scaleContext && onNavigate)) && (
-            <div className={`relative z-[21] shrink-0 ${isNavVisible ? (sectionNavigatorItems.length > 1 ? 'mt-36 md:mt-40' : 'mt-20 md:mt-24') : 'mt-0'}`}>
+            <div className={`relative z-[21] shrink-0 ${isNavVisible ? (sectionNavigatorItems.length > 1 ? 'mt-[calc(var(--reader-header)+4rem)]' : 'mt-[var(--reader-header)]') : 'mt-0'}`}>
               {(onShowChords || (scaleContext && onNavigate)) && (
                 <div data-testid="lyrics-reader-top-controls" className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-8 py-2 bg-[#0A0A0C] border-b border-white/[0.06]">
                   {onShowChords && <ReaderFormatSwitch format="lyrics" onSwitch={onShowChords} />}
@@ -454,11 +487,11 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
           <div 
             ref={contentRef}
             data-testid="lyrics-reader-scroll"
-            className={`flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-4 sm:px-8 ${onShowChords || (scaleContext && onNavigate) ? "pt-4" : sectionNavigatorItems.length > 1 ? "pt-[9.5rem] sm:pt-[10.5rem]" : "pt-24 sm:pt-32"} pb-[50vh] z-0 ${settings.align === 'center' ? 'text-center' : 'text-left'}`}
+            className={`flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-4 sm:px-8 ${onShowChords || (scaleContext && onNavigate) ? "pt-4" : sectionNavigatorItems.length > 1 ? "pt-[calc(var(--reader-header)+4.5rem)]" : "pt-[calc(var(--reader-header)+1rem)]"} pb-[50vh] z-0 ${settings.align === 'center' ? 'text-center' : 'text-left'}`}
             onScroll={updateActiveSection}
             onClick={() => showSettings && setShowSettings(false)}
           >
-            <div className={`max-w-4xl mx-auto transition-all duration-300`}>
+            <div className="max-w-4xl mx-auto">
               {song.videoUrl && <RehearsalReferenceCard key={song.id} videoUrl={song.videoUrl} />}
               <div 
                 className={`whitespace-pre-wrap font-sans text-white/95 font-semibold tracking-tight ${fontSizes[settings.lineSpacing]}`}
@@ -488,7 +521,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
                   )
                 ) : (
                   <span className="italic text-white/50">
-                    Nenhuma letra cadastrada para esta música.
+                    {t("premiumV2.lyricsReader.empty")}
                   </span>
                 )}
               </div>
