@@ -129,6 +129,22 @@ describe('save a changed performance key', () => {
     expect(screen.getByRole('dialog', { name: 'materials.title' })).toBeInTheDocument();
   });
 
+  it('exposes localized reading settings with labeled controls and a close action', () => {
+    render(<LyricsViewerModal isOpen onClose={vi.fn()} song={fixture.song as any} />);
+    const settings = screen.getByRole('button', { name: 'premiumV2.lyricsReader.settings' });
+    expect(settings).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(settings);
+    const panel = screen.getByRole('region', { name: 'premiumV2.lyricsReader.settings' });
+    expect(within(panel).getByRole('button', { name: 'readerDesign.smallerText' })).toBeEnabled();
+    expect(within(panel).getByRole('button', { name: 'premiumV2.lyricsReader.center' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(within(panel).getByRole('button', { name: 'premiumV2.lyricsReader.center' }));
+    expect(within(panel).getByRole('button', { name: 'premiumV2.lyricsReader.center' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(panel).getByRole('slider', { name: 'premiumV2.lyricsReader.scrollSpeed' })).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'common.close' }));
+    expect(settings).toHaveAttribute('aria-expanded', 'false');
+    localStorage.removeItem('lyrics-viewer-settings');
+  });
+
   it('keeps the format switch outside the scrolling lyrics too', () => {
     const switchToChords = vi.fn();
     render(<LyricsViewerModal isOpen onClose={vi.fn()} song={fixture.song as any} onShowChords={switchToChords} />);
