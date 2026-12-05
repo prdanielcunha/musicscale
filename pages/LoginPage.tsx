@@ -410,7 +410,7 @@ export default function LoginPage() {
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        aria-pressed={showPassword} aria-label={t(showPassword ? "auth.hidePassword" : "auth.showPassword")}
+                        aria-pressed={showPassword} aria-label={t(showPassword ? "auth.hidePassword" : "auth.showPassword", showPassword ? "Ocultar senha" : "Mostrar senha")}
                         className="absolute right-3 size-11 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-slate-400 hover:text-slate-700 dark:hover:text-white transition-colors outline-none cursor-pointer rounded-full hover:bg-slate-50 dark:hover:bg-white/5"
                       >
                         {showPassword ? (
@@ -447,11 +447,11 @@ export default function LoginPage() {
                       onClick={() => void handlePasswordReset()}
                       className="min-h-11 rounded-lg px-2 text-[13px] font-semibold text-slate-600 dark:text-slate-300 hover:text-primary hover:underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 disabled:opacity-50"
                     >
-                      {t("auth.forgot_password")}
+                      {t("auth.forgot_password", "Esqueci minha senha")}
                     </button>}
                   </div>
 
-                  {resetStatus && !isRegister && <p role={resetStatus === "sent" ? "status" : "alert"} className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t(`auth.resetFeedback.${resetStatus}`)}</p>}
+                  {resetStatus && !isRegister && <p role={resetStatus === "sent" ? "status" : "alert"} className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t(`auth.resetFeedback.${resetStatus}`, resetStatus === "sent" ? "Se existir uma conta para esse e-mail, enviaremos as instruções de recuperação. Confira sua caixa de entrada." : resetStatus === "missing" ? "Informe um e-mail válido para recuperar sua senha." : "Não foi possível solicitar a recuperação agora. Tente novamente.")}</p>}
                   <div className="pt-2 space-y-4">
                     <Button
                       type="submit"
