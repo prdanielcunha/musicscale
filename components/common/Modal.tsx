@@ -109,13 +109,13 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
           </div>
 
           {title && (
-            <div className="flex shrink-0 items-center justify-between border-b border-white/[0.07] bg-white/[0.015] px-5 py-4.5 sm:px-6 sm:py-5">
+            <div className="flex min-w-0 shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-white/[0.015] px-5 py-4.5 sm:px-6 sm:py-5">
               {typeof title === "string" ? (
-                <h3 className="text-[17px] font-semibold tracking-[-0.02em] text-white" id={titleId}>
+                <h3 className="min-w-0 flex-1 break-words text-[17px] font-semibold tracking-[-0.02em] text-white" id={titleId}>
                   {title}
                 </h3>
               ) : (
-                <div id={titleId} className="w-full">{title}</div>
+                <div id={titleId} className="min-w-0 flex-1">{title}</div>
               )}
               <button
                 type="button"
