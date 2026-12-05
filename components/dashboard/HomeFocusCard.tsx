@@ -297,7 +297,7 @@ export const HomeFocusCard: React.FC<HomeFocusCardProps> = ({
                   {targetEvent.songs.map((song, idx) => {
                     const effectiveKey = getEffectiveKey(song);
                     return (
-                      <div key={song.id || idx} className="flex items-center justify-between group py-3 border-b border-slate-100 dark:border-slate-800/50 last:border-0 hover:bg-slate-50/50 dark:hover:bg-white/[0.02] active:bg-slate-100 dark:active:bg-white/[0.04] transition-colors -mx-2 px-2 rounded-lg cursor-pointer" onClick={() => onOpenEvent(targetEvent)}>
+                      <button type="button" key={song.id || idx} className="flex min-h-11 w-full min-w-0 items-center justify-between group py-3 border-b border-slate-100 dark:border-slate-800/50 last:border-0 hover:bg-slate-50/50 dark:hover:bg-white/[0.02] active:bg-slate-100 dark:active:bg-white/[0.04] transition-colors motion-reduce:transition-none px-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" onClick={() => onOpenEvent(targetEvent)} title={song.title}>
                         <div className="flex items-center gap-3 pr-4 overflow-hidden">
                           <span className="text-[11px] sm:text-xs font-mono font-medium text-slate-400 dark:text-slate-500 w-4 shrink-0 text-right">{song.order}</span>
                           <span className="text-sm sm:text-[15px] font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{song.title}</span>
@@ -307,7 +307,7 @@ export const HomeFocusCard: React.FC<HomeFocusCardProps> = ({
                             {effectiveKey}
                           </span>
                         )}
-                      </div>
+                      </button>
                     );
                   })}
                   {targetEvent.songCount > targetEvent.songs.length && (
@@ -315,7 +315,7 @@ export const HomeFocusCard: React.FC<HomeFocusCardProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenEvent(targetEvent)}
-                        className="w-full rounded-xl border border-indigo-500/10 bg-indigo-500/[0.04] px-3 py-2 text-left text-[12px] font-semibold text-indigo-600 dark:text-indigo-300 transition-colors hover:bg-indigo-500/[0.08]"
+                        className="min-h-11 w-full rounded-xl border border-indigo-500/10 bg-indigo-500/[0.04] px-3 py-2 text-left text-[12px] font-semibold text-indigo-600 dark:text-indigo-300 transition-colors hover:bg-indigo-500/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                       >
                         + {targetEvent.songCount - targetEvent.songs.length}{" "}
                         {targetEvent.songCount - targetEvent.songs.length === 1

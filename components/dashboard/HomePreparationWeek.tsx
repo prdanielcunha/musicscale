@@ -113,7 +113,7 @@ export const HomePreparationWeek: React.FC<HomePreparationWeekProps> = ({
               style={{ width: `${readinessPercent}%` }}
             />
           </div>
-          <span className="min-w-[40px] text-right text-[10px] font-bold tabular-nums tracking-[0.08em] text-white/42">
+          <span className="min-w-[40px] text-right text-xs font-semibold tabular-nums tracking-[0.04em] text-slate-300">
             {readinessPercent}%
           </span>
         </div>
@@ -262,12 +262,12 @@ export const HomePreparationWeek: React.FC<HomePreparationWeekProps> = ({
                   ) : null}
 
                   {status !== 'prepared' && needsRepertoirePreparation && (
-                    <button type="button" disabled={busy || hasChanges} onClick={() => void onMarkPrepared(event)} className="premium-interactive min-h-[40px] w-full rounded-[12px] border border-emerald-400/[0.16] bg-emerald-500/[0.055] px-4 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/[0.1] disabled:cursor-not-allowed disabled:opacity-40">
+                    <button type="button" disabled={busy || hasChanges} onClick={() => void onMarkPrepared(event)} className="premium-interactive min-h-11 w-full rounded-[12px] border border-emerald-400/[0.16] bg-emerald-500/[0.055] px-4 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/[0.1] disabled:cursor-not-allowed disabled:opacity-40">
                       {t('dashboard.preparation.markPrepared')}
                     </button>
                   )}
 
-                  <button type="button" onClick={() => onPrepareEvent(event)} className="premium-interactive min-h-[38px] w-full rounded-[11px] px-3 text-[11px] font-semibold text-white/38 hover:bg-white/[0.035] hover:text-white/75">
+                  <button type="button" onClick={() => onPrepareEvent(event)} className="premium-interactive min-h-11 w-full rounded-[11px] px-3 text-[12px] font-semibold text-slate-300 hover:bg-white/[0.035] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400">
                     <span className="inline-flex items-center justify-center gap-1">{t('dashboard.preparation.open')}<ChevronRight className="h-3.5 w-3.5" /></span>
                   </button>
                 </div>

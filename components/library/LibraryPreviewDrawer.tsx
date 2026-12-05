@@ -64,7 +64,9 @@ export const LibraryPreviewDrawer: React.FC<LibraryPreviewDrawerProps> = ({
     if (!isOpen || !song) return;
     const previous = document.activeElement as HTMLElement | null;
     const dialog = dialogRef.current;
-    const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex="0"]') ?? []);
+    const focusable = (): HTMLElement[] => dialog
+      ? Array.from(dialog.querySelectorAll('button:not([disabled]), a[href], [tabindex="0"]')) as HTMLElement[]
+      : [];
     (focusable()[0] || dialog)?.focus();
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeRef.current(); }
