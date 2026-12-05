@@ -40,7 +40,7 @@ import { SparklesIcon } from "../components/icons/SparklesIcon";
 import { MicIcon } from "../components/icons/MicIcon";
 import { CheckIcon } from "../components/icons/CheckIcon";
 
-const formInputClass = "mt-1 input-base";
+const formInputClass = "mt-1 input-base min-h-11";
 const formLabelClass =
   "block text-[12px] font-bold text-slate-500 uppercase tracking-widest mb-1.5 ml-1";
 
@@ -608,12 +608,13 @@ const ProfilePage: React.FC = () => {
                 ) : (
                   <UserIcon className="w-12 h-12 text-slate-300 dark:text-gray-600" />
                 )}
-                <label
-                  htmlFor="photo-upload"
-                  className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 cursor-pointer"
+                <button type="button"
+                  aria-label={t("profile.change_photo", "Alterar foto de perfil")}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="absolute inset-0 flex items-end justify-end rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 group/photo"
                 >
-                  <CameraIcon className="w-8 h-8 text-white drop-shadow-md" />
-                </label>
+                  <span className="grid size-11 place-items-center rounded-full bg-black/70 text-white group-hover/photo:bg-black/90"><CameraIcon className="w-5 h-5" aria-hidden="true" /></span>
+                </button>
                 <input
                   id="photo-upload"
                   type="file"
@@ -697,7 +698,7 @@ const ProfilePage: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <input
                       type="text"
-                      name="street"
+                      name="street" aria-label={t("profile.street", "Rua, Número")}
                       value={address.street}
                       onChange={handleAddressChange}
                       className={formInputClass}
@@ -705,7 +706,7 @@ const ProfilePage: React.FC = () => {
                     />
                     <input
                       type="text"
-                      name="city"
+                      name="city" aria-label={t("profile.city", "Cidade")}
                       value={address.city}
                       onChange={handleAddressChange}
                       className={formInputClass}
@@ -713,7 +714,7 @@ const ProfilePage: React.FC = () => {
                     />
                     <input
                       type="text"
-                      name="state"
+                      name="state" aria-label={t("profile.state", "Estado (UF)")}
                       value={address.state}
                       onChange={handleAddressChange}
                       className={formInputClass}
@@ -721,7 +722,7 @@ const ProfilePage: React.FC = () => {
                     />
                     <input
                       type="text"
-                      name="zip"
+                      name="zip" aria-label={t("profile.zip", "CEP")}
                       value={address.zip}
                       onChange={handleAddressChange}
                       className={formInputClass}
@@ -762,17 +763,17 @@ const ProfilePage: React.FC = () => {
                           return (
                             <button
                               key={inst.id}
-                              type="button"
+                              type="button" aria-pressed={isSelected}
                               onClick={(e) => {
                                 e.preventDefault();
                                 setSpecialtyIds(ids => toggleSpecialtySelection(ids, inst));
                               }}
                               className={`
-                                                                relative flex items-center justify-center px-4 py-3 rounded-2xl border text-sm font-bold transition-all duration-200 cursor-pointer select-none
+                                                                relative flex min-h-11 min-w-0 items-center justify-center px-3 py-3 rounded-2xl border text-sm font-semibold transition-colors cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400
                                                                 ${
                                                                   isSelected
-                                                                    ? "bg-primary border-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary ring-offset-2 dark:ring-offset-gray-900 scale-105 active:scale-95"
-                                                                    : "bg-white dark:bg-gray-800 border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-700 hover:border-slate-300 dark:hover:border-gray-600 active:scale-95"
+                                                                    ? "bg-primary border-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary ring-offset-2 dark:ring-offset-gray-900"
+                                                                    : "bg-white dark:bg-gray-800 border-slate-200 dark:border-gray-700 text-slate-600 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-gray-700 hover:border-slate-300 dark:hover:border-gray-600"
                                                                 }
                                                             `}
                             >
@@ -922,14 +923,14 @@ const ProfilePage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => handleProcessJoinRequest(req, true)}
-                                  className="px-2 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded text-[10px] font-bold uppercase tracking-wider transition-colors"
+                                  className="min-h-11 rounded-lg px-3 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                                 >
                                   Aceitar
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleProcessJoinRequest(req, false)}
-                                  className="px-2 py-1 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 rounded text-[10px] font-bold uppercase tracking-wider transition-colors"
+                                  className="min-h-11 rounded-lg px-3 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                                 >
                                   Rejeitar
                                 </button>
@@ -999,7 +1000,8 @@ const ProfilePage: React.FC = () => {
                                       value={member.role || 'viewer'}
                                       onClick={(e) => e.stopPropagation()}
                                       onChange={(e) => handleUpdateMemberRole(member.uid, e.target.value)}
-                                      className="input-base px-2 py-1 h-8 text-xs cursor-pointer select-none shrink-0"
+                                      aria-label={`${t("users.user_mgmt", "Gestão de Usuário")}: ${member.displayName || member.email}`}
+                                      className="input-base min-h-11 min-w-0 px-2 py-1 text-xs cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                                     >
                                       <option value="owner">{t("roles.owner", "Dono")}</option>
                                       <option value="admin">{t("roles.admin", "Administrador")}</option>
@@ -1014,8 +1016,8 @@ const ProfilePage: React.FC = () => {
                                           handleRemoveMember(member.uid);
                                         }
                                       }}
-                                      className="p-1.5 text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-slate-100 dark:hover:bg-gray-700 rounded-lg transition-colors shrink-0"
-                                      title="Remover membro"
+                                      className="grid size-11 place-items-center text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-slate-100 dark:hover:bg-gray-700 rounded-lg transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
+                                      aria-label={t("users.delete", "Excluir")} title={t("users.delete", "Excluir")}
                                     >
                                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="w-4 h-4">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
@@ -1141,10 +1143,10 @@ const ProfilePage: React.FC = () => {
                   ].map((locale) => (
                     <button
                       key={locale.code}
-                      type="button"
+                      type="button" aria-pressed={i18n.language.split("-")[0] === locale.code}
                       onClick={() => handleLanguageChange(locale.code)}
-                      className={`flex flex-col items-center justify-center p-4 rounded-2xl border transition-all duration-300 gap-2 ${
-                        i18n.language === locale.code
+                      className={`flex min-w-0 min-h-11 flex-col items-center justify-center p-2 sm:p-4 rounded-2xl border transition-colors gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${
+                        i18n.language.split("-")[0] === locale.code
                           ? "bg-primary/5 hover:bg-primary/10 border-primary text-primary dark:text-primary-light shadow-sm"
                           : "bg-white dark:bg-gray-800 border-slate-200 dark:border-gray-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-gray-700 hover:border-slate-300 dark:hover:border-gray-600"
                       }`}
