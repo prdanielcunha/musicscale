@@ -295,14 +295,14 @@ const BackupPage: React.FC = () => {
                   <div className="flex gap-2">
                     <button
                       onClick={selectAllExport}
-                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                      type="button" className="min-h-11 rounded-lg px-2 text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                     >
                       Todos
                     </button>
                     <span className="text-slate-300 dark:text-gray-600">|</span>
                     <button
                       onClick={deselectAllExport}
-                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                      type="button" className="min-h-11 rounded-lg px-2 text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                     >
                       Nenhum
                     </button>
@@ -447,7 +447,7 @@ const BackupPage: React.FC = () => {
                         <div className="flex gap-2">
                           <button
                             onClick={selectAllImport}
-                            className="text-xs text-purple-600 dark:text-purple-400 hover:underline font-medium"
+                            type="button" className="min-h-11 rounded-lg px-2 text-xs text-purple-600 dark:text-purple-400 hover:underline font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                           >
                             Todos
                           </button>
@@ -456,7 +456,7 @@ const BackupPage: React.FC = () => {
                           </span>
                           <button
                             onClick={deselectAllImport}
-                            className="text-xs text-purple-600 dark:text-purple-400 hover:underline font-medium"
+                            type="button" className="min-h-11 rounded-lg px-2 text-xs text-purple-600 dark:text-purple-400 hover:underline font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
                           >
                             Nenhum
                           </button>
