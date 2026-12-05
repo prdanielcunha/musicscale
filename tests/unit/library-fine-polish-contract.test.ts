@@ -20,6 +20,14 @@ describe('Library fine polish', () => {
     expect(source).toContain('previous?.isConnected');
     expect(source).toContain('min-h-0 flex-1 overflow-y-auto');
   });
+  it('hands off from preview to duplicate decisions without keeping import busy', () => {
+    const page = read('pages/LibraryPage.tsx');
+    expect(page).toContain('setPreviewSong(null);\n            setImportingId(null);\n            setDuplicateSingleInfo');
+    expect(page).toContain('if (candidate) { setImportingId(candidate.id); void executeImport(candidate); }');
+    const card = read('components/library/LibrarySongCard.tsx');
+    expect(card).toContain('data-library-preview-trigger');
+    expect(card).toContain('!suppressClickRef.current &&');
+  });
   it('exposes active filters and view modes', () => {
     const source = read('pages/LibraryPage.tsx');
     expect(source).toContain('aria-pressed={activeFilter === filter.id}');

@@ -492,6 +492,7 @@ export default function LibraryPage() {
       );
 
       if (!result.success) {
+        if (['STARTER_BLOCKED', 'ADVANCED_LIMIT_REACHED', 'PRO_TRIAL_LIBRARY_LIMIT_REACHED', 'BULK_IMPORT_PRO_ONLY'].includes(result.errorCode || '')) setPreviewSong(null);
         if (result.errorCode === 'STARTER_BLOCKED') {
           setLimitBlockMeta({
             title: t("library.limit_block.starter_title", "Biblioteca Viva disponível no Advanced"),
@@ -560,6 +561,8 @@ export default function LibraryPage() {
         matches.sort((a, b) => b.score - a.score);
 
         if (matches.length > 0) {
+            setPreviewSong(null);
+            setImportingId(null);
             setDuplicateSingleInfo({ candidate: globalSong, matches });
             return;
         }
@@ -1488,7 +1491,7 @@ export default function LibraryPage() {
         onSaveAnyway={() => {
           const candidate = duplicateSingleInfo?.candidate;
           setDuplicateSingleInfo(null);
-          if (candidate) executeImport(candidate);
+          if (candidate) { setImportingId(candidate.id); void executeImport(candidate); }
         }}
         onEditExisting={() => {
           setDuplicateSingleInfo(null);

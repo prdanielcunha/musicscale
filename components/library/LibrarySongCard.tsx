@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { GlobalSong } from '../../types';
 import { MusicNoteIcon } from '../icons/MusicNoteIcon';
 import { Download, Check, Loader2, Edit, Trash2, Library, Sparkles } from 'lucide-react';
@@ -83,6 +83,8 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
     }
   };
 
+  useEffect(() => () => { if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current); }, []);
+
   const resetGesture = () => {
     clearLongPress();
     pointerStartRef.current = null;
@@ -112,7 +114,8 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    if (selectable || e.pointerType === 'mouse' || (e.target as HTMLElement).closest('button, a, select, input')) return;
+    const control = (e.target as HTMLElement).closest('button, a, select, input');
+    if (selectable || e.pointerType === 'mouse' || (control && !control.hasAttribute('data-library-preview-trigger'))) return;
     pointerStartRef.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
     suppressClickRef.current = false;
     clearLongPress();
@@ -150,6 +153,7 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     const shouldImport =
+      !suppressClickRef.current &&
       !selectable &&
       !isImported &&
       !isImporting &&
@@ -262,7 +266,7 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
         </span>
         <div className="min-w-0 pt-0.5">
           <h3 className="line-clamp-2 break-words text-[17px] font-semibold leading-tight tracking-[-0.025em] text-white transition-colors duration-200 group-hover:text-primary-light motion-reduce:transition-none sm:text-[18px]">
-            <button type="button" disabled={selectable && isImported} className="min-h-11 text-left rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" title={song.title}>{song.title}</button>
+            <button type="button" data-library-preview-trigger disabled={selectable && isImported} className="min-h-11 text-left rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" title={song.title}>{song.title}</button>
           </h3>
           <p className="mt-1 truncate text-[13px] font-medium text-slate-300">
             {song.artist}
