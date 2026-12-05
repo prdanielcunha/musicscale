@@ -1,5 +1,14 @@
 export const premiumV2Translations = {
   pt: {
+    syncStatus: {
+      offline: "Offline (protegido)",
+      slow: "Conexão lenta",
+      syncing: "Sincronizando...",
+      degraded: "Modo degradado (segurança)",
+      saved: "Salvo",
+      restored: "Sessão restaurada",
+      connected: "Conexão restabelecida",
+    },
     lyricsReader: {
       settings: "Configurações de leitura",
       exitFullscreen: "Sair da tela cheia",
@@ -96,6 +105,15 @@ export const premiumV2Translations = {
     },
   },
   en: {
+    syncStatus: {
+      offline: "Offline (protected)",
+      slow: "Slow connection",
+      syncing: "Syncing...",
+      degraded: "Degraded mode (security)",
+      saved: "Saved",
+      restored: "Session restored",
+      connected: "Connection restored",
+    },
     lyricsReader: {
       settings: "Reading settings",
       exitFullscreen: "Exit full screen",
@@ -192,6 +210,15 @@ export const premiumV2Translations = {
     },
   },
   es: {
+    syncStatus: {
+      offline: "Sin conexión (protegido)",
+      slow: "Conexión lenta",
+      syncing: "Sincronizando...",
+      degraded: "Modo degradado (seguridad)",
+      saved: "Guardado",
+      restored: "Sesión restaurada",
+      connected: "Conexión restablecida",
+    },
     lyricsReader: {
       settings: "Ajustes de lectura",
       exitFullscreen: "Salir de pantalla completa",

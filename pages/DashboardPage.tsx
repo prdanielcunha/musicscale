@@ -653,7 +653,7 @@ export const DashboardPage: React.FC = () => {
       className={premiumDashboard
         ? 'ms-premium-dashboard relative isolate mx-auto min-h-[100dvh] max-w-6xl px-4 pb-24 pt-5 sm:px-6 sm:pt-8 sm:pb-12 lg:px-8 lg:pb-10 space-y-6 sm:space-y-8 animate-fade-in touch-manipulation'
         : 'relative isolate max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-24 sm:pt-8 sm:pb-12 lg:pb-8 space-y-6 sm:space-y-8 animate-fade-in touch-manipulation'}>
-      <header className={`flex flex-wrap items-start justify-between gap-3 ${premiumDashboard ? 'ms-premium-dashboard__header' : ''}`}>
+      <header className={`flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between ${premiumDashboard ? 'ms-premium-dashboard__header' : ''}`}>
         <div className="min-w-0 flex-1">
           <h1 className={premiumDashboard
             ? 'text-[clamp(22px,5vw,30px)] font-bold leading-[1.1] tracking-[-0.05em] text-[#f7f7fa]'
@@ -668,7 +668,7 @@ export const DashboardPage: React.FC = () => {
         </div>
         {showCreateShortcut && (
           <button type="button" onClick={() => openScaleForm()}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500">
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 sm:w-auto">
             <PlusSquare size={17} aria-hidden="true" />
             {t('dashboard.focus.createNextEvent')}
           </button>

@@ -47,6 +47,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
       case "/chords": return t("nav.chords", "Cifras");
       case "/lyrics": return t("nav.lyrics", "Letras");
       case "/database": return t("nav.database", "Banco de Dados");
+      case "/notifications": return t("nav.notifications", "Notificações");
       case "/profile": return t("nav.account", "Meu Perfil");
       case "/users": return t("nav.members", "Usuários");
       case "/roles": return t("nav.roles", "Funções");
