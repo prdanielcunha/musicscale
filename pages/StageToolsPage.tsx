@@ -37,7 +37,7 @@ const StageToolsPage: React.FC = () => {
         <h1 className="max-w-3xl break-words text-[2.15rem] font-semibold leading-[1.04] tracking-[-0.05em] text-white sm:text-5xl">
           {t('stage_tools.title')}
         </h1>
-        <p className="mt-3 max-w-2xl break-words text-sm leading-relaxed text-white/48 sm:mt-4 sm:text-base">
+        <p className="mt-3 max-w-2xl break-words text-sm leading-relaxed text-slate-300 sm:mt-4 sm:text-base">
           {t('stage_tools.subtitle')}
         </p>
       </header>
@@ -59,7 +59,7 @@ const StageToolsPage: React.FC = () => {
                     {t('stage_tools.tuner_badge')}
                   </span>
                 </div>
-                <p className="mt-1 max-w-2xl break-words text-xs leading-relaxed text-white/42 sm:text-sm">
+                <p className="mt-1 max-w-2xl break-words text-xs leading-relaxed text-slate-300 sm:text-sm">
                   {t('stage_tools.tuner_description')}
                 </p>
               </div>
@@ -67,10 +67,10 @@ const StageToolsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/stage-tools/tuner')}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-violet-300/15 bg-violet-300/[0.09] px-4 text-sm font-semibold text-violet-100 transition hover:bg-violet-300/[0.14] active:scale-[0.99]"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-violet-300/15 bg-violet-300/[0.09] px-4 text-sm font-semibold text-violet-100 transition-colors hover:bg-violet-300/[0.14] motion-safe:active:scale-[0.99] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
             >
               {t('stage_tools.tuner_action')}
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              <ArrowRight className="h-4 w-4 transition-transform motion-safe:group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
             </button>
           </div>
         </section>
@@ -84,7 +84,7 @@ const StageToolsPage: React.FC = () => {
               <h2 className="break-words text-lg font-semibold tracking-[-0.025em] text-white">
                 {t('stage_tools.pad_title')}
               </h2>
-              <p className="mt-1 break-words text-xs leading-relaxed text-white/38">
+              <p className="mt-1 break-words text-xs leading-relaxed text-slate-300">
                 {t('stage_tools.pad_description')}
               </p>
             </div>
@@ -101,7 +101,7 @@ const StageToolsPage: React.FC = () => {
               <h2 className="break-words text-lg font-semibold tracking-[-0.025em] text-white">
                 {t('stage_tools.metronome_title')}
               </h2>
-              <p className="mt-1 break-words text-xs leading-relaxed text-white/38">
+              <p className="mt-1 break-words text-xs leading-relaxed text-slate-300">
                 {t('stage_tools.metronome_description')}
               </p>
             </div>
@@ -115,7 +115,7 @@ const StageToolsPage: React.FC = () => {
         <OfflineResourcesPanel />
       </div>
 
-      <p className="relative mt-4 max-w-full break-words rounded-2xl border border-white/[0.055] bg-white/[0.018] px-4 py-3 text-[11px] leading-relaxed text-white/32">
+      <p className="relative mt-4 max-w-full break-words rounded-2xl border border-white/[0.055] bg-white/[0.018] px-4 py-3 text-xs leading-relaxed text-slate-300">
         {t('stage_tools.audio_note')}
       </p>
     </div>

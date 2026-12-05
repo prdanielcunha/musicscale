@@ -284,6 +284,7 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
               : 'border-white/[0.08] bg-white/[0.055] text-white hover:bg-white/[0.09]'
           }`}
           aria-label={isPlaying ? copy.pad.stop : copy.pad.play}
+          aria-pressed={isPlaying}
         >
           {isPlaying ? (
             <span className="flex gap-1" aria-hidden="true">
@@ -297,7 +298,7 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
         </button>
 
         <div className="min-w-0">
-          <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-white/30">{t('pad.label')}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-300">{t('pad.label')}</p>
           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
             <span data-testid="stage-pad-display-key" className="text-[28px] font-black leading-none tracking-[-0.04em]">
               <MusicalNote value={displayedKey} />
@@ -316,7 +317,7 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
         </div>
 
         <label className="min-w-0 sm:w-28">
-          <span className="mb-2 block text-[9px] font-bold uppercase tracking-[0.12em] text-white/30">{copy.pad.volume}</span>
+          <span className="mb-2 block text-[11px] font-semibold uppercase tracking-wide text-slate-300">{copy.pad.volume}</span>
           <input
             type="range"
             min="0"
@@ -328,7 +329,7 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
               setVolume(next);
               stagePadEngine.setVolume(next);
             }}
-            className="h-1 w-full cursor-pointer appearance-none rounded-full bg-white/[0.08] accent-violet-200"
+            className="min-h-11 w-full cursor-pointer accent-violet-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
             aria-label={copy.pad.volume}
           />
         </label>
@@ -341,7 +342,7 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
       )}
 
       <div className="mt-5 min-w-0">
-        <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.15em] text-white/30">{copy.pad.preset}</p>
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-300">{copy.pad.preset}</p>
         <div className="flex max-w-full gap-1.5 overflow-x-auto pb-1 hide-scrollbar">
           {PRESETS.map((item) => (
             <button
@@ -349,7 +350,8 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
               type="button"
               data-testid={`stage-pad-preset-${item}`}
               onClick={() => selectPreset(item)}
-              className={`h-9 shrink-0 rounded-full border px-3 text-[10px] font-bold transition-all active:scale-[0.97] ${
+              aria-pressed={preset === item}
+              className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 ${
                 preset === item
                   ? 'border-violet-200/40 bg-violet-300/15 text-violet-100'
                   : 'border-white/[0.06] bg-white/[0.025] text-white/46 hover:text-white/76'
@@ -376,7 +378,7 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
               <select
                 value={customBaseKey}
                 onChange={(event) => void updateCustomBaseKey(event.target.value as StagePadKey)}
-                className="h-10 w-full rounded-xl border border-white/[0.08] bg-black/25 px-3 text-xs text-white outline-none focus:border-violet-200/35"
+                className="min-h-11 w-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 border border-white/[0.08] bg-black/25 px-3 text-xs text-white outline-none focus:border-violet-200/35"
               >
                 {STAGE_PAD_KEYS.map((key) => <option key={key} value={key}>{key}</option>)}
               </select>
@@ -393,7 +395,7 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-10 rounded-xl border border-violet-200/20 bg-violet-300/[0.08] px-3 text-[10px] font-bold text-violet-100/85"
+              className="min-h-11 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 border border-violet-200/20 bg-violet-300/[0.08] px-3 text-[10px] font-bold text-violet-100/85"
             >
               {customAsset ? copy.pad.replaceAudio : copy.pad.importAudio}
             </button>
@@ -401,7 +403,7 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
               <button
                 type="button"
                 onClick={() => void removeCustomPad()}
-                className="min-h-10 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 text-[10px] font-bold text-white/45"
+                className="min-h-11 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 border border-white/[0.07] bg-white/[0.025] px-3 text-[10px] font-bold text-white/45"
               >
                 {copy.pad.removeAudio}
               </button>
@@ -417,7 +419,8 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
             key={key}
             onClick={() => selectKey(key)}
             aria-label={t('pad.select_key', { key })}
-            className={`h-11 min-w-11 shrink-0 rounded-xl border px-3 text-sm font-semibold transition-all active:scale-[0.97] ${
+            aria-pressed={selectedKey === key && !(hasSongContext && followSongKey)}
+            className={`h-11 min-w-11 shrink-0 rounded-xl border px-3 text-sm font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 ${
               selectedKey === key && !(hasSongContext && followSongKey)
                 ? 'border-white bg-white text-black shadow-[0_7px_20px_rgba(255,255,255,0.08)]'
                 : 'border-white/[0.06] bg-white/[0.025] text-white/38 hover:bg-white/[0.05] hover:text-white/72'
@@ -429,12 +432,12 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
       </div>
 
       {hasSongContext && !followSongKey && (
-        <button type="button" onClick={returnToConduction} className="mt-3 text-[10px] font-bold text-violet-200/60 transition-colors hover:text-violet-100">
+        <button type="button" onClick={returnToConduction} className="mt-3 min-h-11 rounded-lg px-2 text-xs font-semibold text-violet-200 transition-colors hover:text-violet-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300">
           {t('pad.return_to_conduction')}
         </button>
       )}
 
-      <p className="mt-3 break-words text-[10px] leading-relaxed text-white/27">{t('pad.neutral_note')}</p>
+      <p className="mt-3 break-words text-xs leading-relaxed text-slate-300">{t('pad.neutral_note')}</p>
     </div>
   );
 };

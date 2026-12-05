@@ -284,13 +284,14 @@ const Metronome: React.FC<MetronomeProps> = ({ initialBpm }) => {
           max="240"
           value={bpm}
           onChange={(event) => setBpm(clampBpm(Number(event.target.value)))}
-          className="flex-1 h-1.5 bg-white/[0.08] rounded-full appearance-none cursor-pointer accent-white"
+          className="min-w-0 flex-1 min-h-11 cursor-pointer accent-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
           aria-label={t("metronome.bpm_control", "Ajustar BPM")}
         />
 
         <button
           type="button"
           onClick={togglePlay}
+          aria-pressed={isPlaying}
           className={`w-12 h-12 shrink-0 rounded-full border flex items-center justify-center transition-all active:scale-[0.96] ${
             isPlaying
               ? "bg-emerald-400 text-black border-emerald-300 shadow-[0_8px_26px_rgba(52,211,153,0.22)]"
@@ -318,7 +319,7 @@ const Metronome: React.FC<MetronomeProps> = ({ initialBpm }) => {
           {audioError}
         </p>
       ) : (
-        <p className="mt-3 text-[10px] font-medium text-white/32" role="status">
+        <p className="mt-3 text-xs font-medium text-slate-300" role="status">
           {isPlaying ? t('metronome.status_playing') : t('metronome.status_ready')}
         </p>
       )}
@@ -327,7 +328,7 @@ const Metronome: React.FC<MetronomeProps> = ({ initialBpm }) => {
         <button
           type="button"
           onClick={handleTapTempo}
-          className={`h-9 px-4 rounded-full border text-[10px] font-black uppercase tracking-[0.14em] transition-all active:scale-[0.97] ${
+          className={`min-h-11 px-4 rounded-full border text-xs font-semibold tracking-wide transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 ${
             tapPulse
               ? "bg-indigo-400 text-black border-indigo-300"
               : "bg-indigo-400/[0.08] text-indigo-200 border-indigo-300/[0.14] hover:bg-indigo-400/[0.14]"
@@ -336,13 +337,14 @@ const Metronome: React.FC<MetronomeProps> = ({ initialBpm }) => {
           {t("metronome.tap", "Tap Tempo")}
         </button>
 
-        <div className="h-9 flex items-center gap-1 rounded-full border border-white/[0.07] bg-black/20 p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-full border border-white/[0.07] bg-black/20 p-1">
           {([3, 4, 6] as const).map((value) => (
             <button
               type="button"
               key={value}
               onClick={() => setBeatsPerBar(value)}
-              className={`h-7 min-w-9 px-2 rounded-full text-[10px] font-bold transition-all ${
+              aria-pressed={beatsPerBar === value}
+              className={`min-h-11 min-w-11 px-2 rounded-full text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 ${
                 beatsPerBar === value
                   ? "bg-white text-black"
                   : "text-white/38 hover:text-white/75"
@@ -357,7 +359,9 @@ const Metronome: React.FC<MetronomeProps> = ({ initialBpm }) => {
         <button
           type="button"
           onClick={() => setSubdivision((current) => (current === 1 ? 2 : 1))}
-          className="h-9 px-3 rounded-full border border-white/[0.07] bg-white/[0.025] hover:bg-white/[0.06] text-[10px] font-bold text-white/52 hover:text-white/82 transition-all"
+          aria-pressed={subdivision === 2}
+          aria-label={t("metronome.subdivision_hint", "Alternar subdivisão do click")}
+          className="min-h-11 px-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300 border border-white/[0.07] bg-white/[0.025] hover:bg-white/[0.06] text-[10px] font-bold text-white/52 hover:text-white/82 transition-all"
           title={t("metronome.subdivision_hint", "Alternar subdivisão do click")}
         >
           {subdivision === 1
@@ -376,7 +380,7 @@ const Metronome: React.FC<MetronomeProps> = ({ initialBpm }) => {
             step="0.05"
             value={volume}
             onChange={(event) => setVolume(Number(event.target.value))}
-            className="w-20 h-1 bg-white/[0.08] rounded-full appearance-none cursor-pointer accent-white"
+            className="w-24 min-h-11 cursor-pointer accent-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
             aria-label={t("metronome.volume_control", "Volume do metrônomo")}
           />
         </label>
