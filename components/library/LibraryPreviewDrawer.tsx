@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import type { GlobalSong } from '../../types';
@@ -55,6 +55,30 @@ export const LibraryPreviewDrawer: React.FC<LibraryPreviewDrawerProps> = ({
   const { t } = useTranslation();
   const shouldReduceMotion = useReducedMotion();
   const [isDesktop, setIsDesktop] = useState(false);
+  const dialogRef = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!isOpen || !song) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+    const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex="0"]') ?? []);
+    (focusable()[0] || dialog)?.focus();
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeRef.current(); }
+      if (event.key === "Tab") {
+        const items = focusable();
+        const first = items[0], last = items[items.length - 1];
+        if (!first) { event.preventDefault(); dialog?.focus(); }
+        else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    };
+    dialog?.addEventListener("keydown", handleKey);
+    return () => { dialog?.removeEventListener("keydown", handleKey); if (previous?.isConnected) previous.focus(); };
+  }, [isOpen, song?.id]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -100,15 +124,16 @@ export const LibraryPreviewDrawer: React.FC<LibraryPreviewDrawerProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
             onClick={onClose}
-            className="fixed inset-0 z-[100] bg-black/60 md:backdrop-blur-sm"
+            className="fixed inset-0 z-[120] bg-black/60 md:backdrop-blur-sm"
           />
 
           <motion.aside
+            ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
             initial={enterState}
             animate={{ opacity: 1, x: 0, y: 0 }}
             exit={exitState}
             transition={shouldReduceMotion ? { duration: 0 } : { type: 'spring', damping: 30, stiffness: 320, mass: 0.8 }}
-            className="fixed inset-x-0 bottom-0 z-[110] flex max-h-[88dvh] flex-col overflow-hidden rounded-t-[24px] border border-b-0 border-white/[0.07] bg-[#0d0f14] shadow-[0_-24px_70px_-36px_rgba(0,0,0,0.9)] md:inset-y-0 md:left-auto md:right-0 md:h-full md:max-h-none md:w-[448px] md:max-w-[min(448px,100vw)] md:rounded-none md:border-b-0 md:border-l md:border-r-0 md:border-t-0 md:shadow-[-28px_0_72px_-42px_rgba(0,0,0,0.95)]"
+            className="fixed inset-x-0 bottom-0 z-[130] flex max-h-[88dvh] flex-col overflow-hidden rounded-t-[24px] border border-b-0 border-white/[0.07] bg-[#0d0f14] shadow-[0_-24px_70px_-36px_rgba(0,0,0,0.9)] md:inset-y-0 md:left-auto md:right-0 md:h-full md:max-h-none md:w-[448px] md:max-w-[min(448px,100vw)] md:rounded-none md:border-b-0 md:border-l md:border-r-0 md:border-t-0 md:shadow-[-28px_0_72px_-42px_rgba(0,0,0,0.95)]"
           >
             <div className="flex justify-center pb-1 pt-2 md:hidden" aria-hidden="true">
               <span className="h-1 w-10 rounded-full bg-white/15" />
@@ -120,34 +145,35 @@ export const LibraryPreviewDrawer: React.FC<LibraryPreviewDrawerProps> = ({
                 <span className={`mb-3 inline-flex w-fit rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] ${status.className}`}>
                   {status.label}
                 </span>
-                <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.035em] text-white sm:text-[24px]">
+                <h2 id={titleId} className="break-words text-[22px] font-semibold leading-tight tracking-[-0.035em] text-white sm:text-[24px]">
                   {song.title}
                 </h2>
-                <p className="mt-1 text-[13px] font-medium text-white/42 sm:text-sm">
+                <p className="mt-1 text-[13px] font-medium text-slate-300 sm:text-sm">
                   {song.artist}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="premium-interactive absolute right-4 top-3 flex h-10 w-10 items-center justify-center rounded-[12px] border border-white/[0.065] bg-white/[0.03] text-white/42 hover:bg-white/[0.06] hover:text-white md:right-5 md:top-5"
+                aria-label={t("common.close", "Fechar")}
+                className="premium-interactive absolute right-4 top-3 flex h-11 w-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 items-center justify-center rounded-[12px] border border-white/[0.065] bg-white/[0.03] text-white/42 hover:bg-white/[0.06] hover:text-white md:right-5 md:top-5"
               >
                 <X className="h-4.5 w-4.5" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6">
               <div className="grid grid-cols-3 overflow-hidden rounded-[15px] border border-white/[0.055] bg-black/[0.09]">
                 <div className="px-3 py-3.5">
-                  <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/26">{t('library.key_short', 'Tom')}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-300 break-words">{t('library.key_short', 'Tom')}</p>
                   <p className="mt-1 text-[16px] font-semibold text-primary-light">{song.key || '—'}</p>
                 </div>
                 <div className="border-l border-white/[0.055] px-3 py-3.5">
-                  <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/26">{t('library.bpm_short', 'BPM')}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-300 break-words">{t('library.bpm_short', 'BPM')}</p>
                   <p className="mt-1 text-[16px] font-semibold tabular-nums text-white/78">{song.bpm || '—'}</p>
                 </div>
                 <div className="border-l border-white/[0.055] px-3 py-3.5">
-                  <p className="text-[8px] font-bold uppercase tracking-[0.16em] text-white/26">{t('library.imports', 'Importações')}</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-300 break-words">{t('library.imports', 'Importações')}</p>
                   <p className="mt-1 text-[16px] font-semibold tabular-nums text-white/78">{song.importCount || 0}</p>
                 </div>
               </div>

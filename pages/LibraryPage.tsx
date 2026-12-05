@@ -936,8 +936,9 @@ export default function LibraryPage() {
                   ].map((filter) => (
                     <button
                       key={filter.id}
+                      type="button" aria-pressed={activeFilter === filter.id}
                       onClick={() => setActiveFilter(filter.id as any)}
-                      className={`h-10 px-5 rounded-full text-[13px] font-bold tracking-wide transition-all shrink-0 ${
+                      className={`min-h-11 px-5 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-[13px] font-bold tracking-wide transition-all shrink-0 ${
                         activeFilter === filter.id
                           ? "bg-slate-900 text-white dark:bg-white dark:text-black shadow-md"
                           : "bg-white text-slate-600 border border-black/[0.06] hover:bg-slate-50 dark:bg-[#1A1A1C]/60 dark:text-slate-400 dark:border-white/[0.06] dark:hover:bg-white/[0.08] dark:hover:text-slate-200"
@@ -998,9 +999,10 @@ export default function LibraryPage() {
 
               <div className="relative">
                 <select
+                  aria-label={t("premiumV2.musicWorkspace.sortBy", "Ordenar por")}
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
-                  className="appearance-none h-10 w-full pl-4 pr-10 rounded-xl bg-white dark:bg-[#1A1A1C]/60 border border-black/[0.06] dark:border-white/[0.06] shadow-[inset_0_1px_1px_rgba(255,255,255,0.02)] text-[13px] font-bold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                  className="appearance-none min-h-11 w-full pl-4 pr-10 rounded-xl bg-white dark:bg-[#1A1A1C]/60 border border-black/[0.06] dark:border-white/[0.06] shadow-[inset_0_1px_1px_rgba(255,255,255,0.02)] text-[13px] font-bold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
                 >
                   <option value="importCount">{t("library.most_imported", "Mais importadas")}</option>
                   <option value="newest">{t("library.newest", "Mais recentes")}</option>
@@ -1013,15 +1015,17 @@ export default function LibraryPage() {
 
               <div className="flex bg-slate-200/50 dark:bg-white/[0.04] p-1 rounded-xl items-center border border-black/[0.04] dark:border-white/[0.04]">
                 <button
+                  type="button" aria-pressed={viewMode === "grid"} aria-label={t("library.grid_view", "Visualização em Grade")}
                   onClick={() => setViewMode("grid")}
-                  className={`p-1.5 rounded-lg transition-colors ${viewMode === "grid" ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}
+                  className={`grid size-11 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 transition-colors ${viewMode === "grid" ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}
                   title={t("library.grid_view", "Visualização em Grade")}
                 >
                   <LayoutGrid className="w-4 h-4" />
                 </button>
                 <button
+                  type="button" aria-pressed={viewMode === "list"} aria-label={t("library.list_view", "Visualização em Lista")}
                   onClick={() => setViewMode("list")}
-                  className={`p-1.5 rounded-lg transition-colors ${viewMode === "list" ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}
+                  className={`grid size-11 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 transition-colors ${viewMode === "list" ? "bg-white dark:bg-white/10 text-slate-900 dark:text-white shadow-sm" : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"}`}
                   title={t("library.list_view", "Visualização em Lista")}
                 >
                   <List className="w-4 h-4" />
