@@ -243,7 +243,7 @@ const PlansPage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-3 border-t border-zinc-100 dark:border-zinc-800/80 pt-4">
               <button
                 onClick={handleRedirectToBilling}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400 shadow-sm transition-all cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-2 px-5 py-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400 shadow-sm transition-all cursor-pointer"
               >
                 <span>{t("plans.billing_changes", "Fazer Alterações no MillionsNest")}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -251,7 +251,7 @@ const PlansPage: React.FC = () => {
               
               <button 
                 onClick={() => refresh()}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 transition-all cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-1.5 px-4 py-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-xs font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/50 transition-all cursor-pointer"
               >
                 {t("plans.sync_license", "Sincronizar Licença")}
               </button>
@@ -376,8 +376,8 @@ const PlansPage: React.FC = () => {
                     <button
                       onClick={handleRedirectToBilling}
                       className={opt.id === 'pro' 
-                        ? "w-full py-3.5 rounded-xl text-xs font-black text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 shadow-xl shadow-indigo-600/25 transition-all text-center cursor-pointer flex items-center justify-center gap-2 relative overflow-hidden group" 
-                        : "w-full py-2.5 rounded-xl text-xs font-semibold border border-zinc-200 hover:border-indigo-600 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/40 text-zinc-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all flex items-center justify-center gap-1 cursor-pointer"}
+                        ? "min-h-11 w-full py-3.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-xs font-bold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 shadow-xl shadow-indigo-600/25 transition-all text-center cursor-pointer flex items-center justify-center gap-2 relative overflow-hidden group" 
+                        : "min-h-11 w-full py-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 text-xs font-semibold border border-zinc-200 hover:border-indigo-600 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/40 text-zinc-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all flex items-center justify-center gap-1 cursor-pointer"}
                     >
                       {opt.id === 'pro' && (
                         <span className="absolute inset-0 w-full h-full bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700 ease-in-out" />

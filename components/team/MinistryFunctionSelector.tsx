@@ -44,7 +44,7 @@ export function MinistryFunctionSelector({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onToggle(item.id)}
-                className={`flex items-center gap-3 p-3 rounded-lg border text-left transition-colors min-h-[44px]
+                className={`flex items-center gap-3 p-3 rounded-lg border text-left transition-colors min-h-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400
                   ${isSelected
                     ? 'bg-indigo-50 border-indigo-200 dark:bg-indigo-900/20 dark:border-indigo-800'
                     : 'bg-white border-slate-200 hover:border-slate-300 dark:bg-slate-900 dark:border-slate-700 dark:hover:border-slate-600'

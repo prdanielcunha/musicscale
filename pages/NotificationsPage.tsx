@@ -235,6 +235,7 @@ const NotificationsPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2 mb-4" role="toolbar" aria-label={t('notifications.actions', 'Ações de notificações')}>
             <button
               type="button"
+              aria-pressed={selectedIds.length === notifications.length}
               onClick={selectedIds.length === notifications.length ? selectNone : selectAll}
               disabled={isBulkActionPending}
               className="premium-interactive mr-auto disabled:cursor-wait disabled:opacity-60 flex min-h-11 items-center gap-2 rounded-xl bg-slate-800 px-3 text-sm font-medium text-slate-300 hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
@@ -315,7 +316,7 @@ const NotificationsPage: React.FC = () => {
               <div
                 key={notification.id}
                 data-testid={`notification-card-${notification.id}`}
-                className={`group flex items-start gap-3 rounded-2xl border p-3 sm:gap-4 sm:p-4 transition-all ${
+                className={`group grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1 rounded-2xl border p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-4 sm:p-4 transition-colors motion-reduce:transition-none ${
                   !notification.isRead
                     ? "bg-indigo-500/10 border-indigo-500/20 shadow-lg shadow-indigo-500/5"
                     : "bg-white/[0.03] border-white/5 hover:bg-white/[0.06]"
@@ -337,18 +338,18 @@ const NotificationsPage: React.FC = () => {
 
                 <button
                   type="button"
-                  className="min-w-0 flex-1 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+                  className="min-h-11 min-w-0 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
                   onClick={() => handleNotificationClick(notification)}
                   aria-label={`${getLocalizedTitle(notification)}. ${getLocalizedMessage(notification)}`}
                 >
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                     {!notification.isRead && (
                       <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0" aria-label={t('notifications.unread', 'Não lida')} />
                     )}
-                    <h4 className={`font-medium truncate ${!notification.isRead ? "text-white" : "text-slate-300"}`}>
+                    <h4 className={`min-w-0 flex-1 break-words text-sm font-semibold ${!notification.isRead ? "text-white" : "text-slate-300"}`}>
                       {getLocalizedTitle(notification)}
                     </h4>
-                    <span className="text-xs text-slate-500 ml-auto shrink-0">
+                    <span className="text-xs text-slate-400 shrink-0">
                       {formatDate(notification.createdAt)}
                     </span>
                   </div>
@@ -357,7 +358,7 @@ const NotificationsPage: React.FC = () => {
                   </p>
                 </button>
 
-                <div className="flex shrink-0 items-center gap-1" role="group" aria-label={t('notifications.itemActions', 'Ações da notificação')}>
+                <div className="col-start-2 flex min-w-0 flex-wrap items-center justify-end gap-1 sm:col-start-auto" role="group" aria-label={t('notifications.itemActions', 'Ações da notificação')}>
                   <button
                     type="button"
                     onClick={(e) => handleShare(notification, e)}

@@ -408,6 +408,7 @@ export const CanonicalHubInviteModal: React.FC<CanonicalHubInviteModalProps> = (
                 <button
                   type="button"
                   disabled={isLoading || !!createdInvite}
+                  aria-pressed={inviteMode === "email"}
                   onClick={() => {
                     setInviteMode("email");
                     resetCreatedInvite();
@@ -420,6 +421,7 @@ export const CanonicalHubInviteModal: React.FC<CanonicalHubInviteModalProps> = (
                 <button
                   type="button"
                   disabled={isLoading || !!createdInvite}
+                  aria-pressed={inviteMode === "link"}
                   onClick={() => {
                     setInviteMode("link");
                     resetCreatedInvite();
@@ -476,13 +478,13 @@ export const CanonicalHubInviteModal: React.FC<CanonicalHubInviteModalProps> = (
                   return (
                     <button
                       key={role}
-                      type="button"
+                      type="button" aria-pressed={selected}
                       disabled={isLoading || !!createdInvite}
                       onClick={() => {
                         setOrganizationRole(role);
                         setError("");
                       }}
-                      className={`w-full rounded-xl border p-4 text-left transition-all disabled:opacity-50 ${selected ? "border-primary bg-primary/10" : "border-white/10 bg-black/20 hover:border-white/20"}`}
+                      className={`w-full rounded-xl border p-4 text-left transition-colors disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 ${selected ? "border-primary bg-primary/10" : "border-white/10 bg-black/20 hover:border-white/20"}`}
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className={`font-semibold ${selected ? "text-primary" : "text-white"}`}>{roleLabel(role)}</span>
@@ -551,10 +553,11 @@ export const CanonicalHubInviteModal: React.FC<CanonicalHubInviteModalProps> = (
 
             {createdInvite && (
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-400">
+                <label htmlFor="generated-team-invite-link" className="mb-2 block text-sm font-medium text-slate-400">
                   {t("users.invite.link_label", "Link do convite")}
                 </label>
                 <input
+                  id="generated-team-invite-link"
                   type="text"
                   readOnly
                   value={createdInvite.url}

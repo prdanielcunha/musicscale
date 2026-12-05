@@ -97,11 +97,11 @@ export default function JoinPage() {
       <img src="/LogoIcon.png" alt="MusicScale" className="mx-auto mb-6 h-16 w-16 object-contain" />
       <h1 className="mb-2 text-2xl font-bold dark:text-white">{t('join.title', 'Você foi convidado(a)')}</h1>
       <p className="mb-8 text-sm text-slate-500">{t('join.generic_invitation', 'Você recebeu um convite para entrar no MusicScale.')}</p>
-      {error && <p className="mb-4 text-sm text-red-500">{error}</p>}
-      <button onClick={handleAccept} disabled={processing} className="flex h-11 w-full items-center justify-center rounded-xl bg-slate-900 font-semibold text-white disabled:opacity-50">
+      {error && <p role="alert" className="mb-4 text-sm text-red-500">{error}</p>}
+      <button type="button" onClick={handleAccept} disabled={processing} aria-busy={processing} className="flex h-11 w-full items-center justify-center rounded-xl bg-slate-900 font-semibold text-white disabled:opacity-50">
         {processing ? <Spinner size="sm" /> : t('join.accept', 'Aceitar convite')}
       </button>
-      <button onClick={() => navigate('/')} className="mt-3 text-sm text-slate-500">{t('common.cancel_btn', 'Cancelar')}</button>
+      <button type="button" onClick={() => navigate('/')} className="mt-3 min-h-11 rounded-lg px-3 text-sm text-slate-600 dark:text-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400">{t('common.cancel_btn', 'Cancelar')}</button>
     </div>
   </div>;
 }
