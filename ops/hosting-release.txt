@@ -1,3 +1,6 @@
+MusicScale 0.11.3-beta.17 — 2026-12-06
+Hotfix do leitor (#632): acordes indivisíveis e alinhados à letra, ajuste responsivo de linhas longas, salvamento do tom no primeiro toque mesmo com controles recolhidos. Preserva beta.16. Publicar somente após QA integral da candidata e integração da #632 em main; confirmar deploy e smoke Firebase. Sem mudanças de motor de transposição, backend, Rules, IAM, permissões ou dados.
+
 MusicScale 0.11.3-beta.16 — 2026-12-06
 Refinamento da Biblioteca Viva: prévias legíveis, rolagem e grade adaptativa; proteção contra início pendente de áudio do Pad; tradução das ações do leitor em PT/EN/ES; testes reais no navegador para Biblioteca, Ferramentas de Palco, metrônomo, Pad, cifra, letra e tablatura. PRs #626–#630. Publicar somente após integração de #628 em main, QA integral da candidata e verificação do deploy Firebase. Sem mudanças em backend, cobrança, regras, IAM ou dados. Validação física de som e microfone não certificada.
 
