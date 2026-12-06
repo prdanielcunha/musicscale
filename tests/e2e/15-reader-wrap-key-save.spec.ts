@@ -44,7 +44,7 @@ test('keeps long chords aligned and opens save on the first tap after idle', asy
     await reader.getByRole('button', { name: 'Subir 1 semitom', exact: true }).click();
     await expect(reader.getByTestId('chords-viewer-transposed-key').locator('[data-musical-note]')).toHaveAttribute('data-musical-note', /^(C#|Db)$/);
     await expect(topControls).toBeHidden({ timeout: 10_000 });
-    const save = reader.getByTestId('performance-save-actions').getByRole('button', { name: /Salvar tom/i });
+    const save = reader.getByTestId('performance-save-actions').getByRole('button', { name: /^Salvar tom /i });
     await expect(save).toBeVisible();
     const bounds = await save.boundingBox();
     if (!bounds) throw new Error('Pending save has no visible bounds');
