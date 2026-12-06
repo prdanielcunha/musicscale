@@ -2027,6 +2027,7 @@ const UsersPage: React.FC = () => {
             type="search"
             value={membersSearch}
             onChange={(event) => setMembersSearch(event.target.value)}
+            aria-label={t("users.members_search", "Buscar integrante por nome ou e-mail...")}
             placeholder={t("users.members_search", "Buscar integrante por nome ou e-mail...")}
             className="input-base mb-4"
           />

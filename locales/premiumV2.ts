@@ -22,12 +22,20 @@ export const premiumV2Translations = {
       empty: "Nenhuma letra cadastrada para esta música.",
     },
     library: {
+      subscriptionInactive: "Sua assinatura do MusicScale não está ativa.",
+      singleImportError: "Não foi possível importar a música. Tente novamente.",
+      crossOrgImportSuccess: "Importação finalizada e enviada para a organização de destino.",
       cardAccessibleLabel: '{{title}}, {{artist}}',
       gestureReleaseToAdd: 'Solte para adicionar',
       gesturePreview: 'Pré-visualizando',
       gestureHint: 'Deslize para adicionar · segure para pré-visualizar',
       updateStatusError: 'Erro ao atualizar status: {{message}}',
       updateLanguageError: 'Erro ao atualizar idioma: {{message}}',
+    },
+    confirmation: {
+      confirm: "Confirmar",
+      wait: "Aguarde...",
+      fixedScaleDeleteError: "Não foi possível excluir a escala fixa. Verifique sua conexão e tente novamente.",
     },
     musicWorkspace: {
       search: 'Buscar',
@@ -128,12 +136,20 @@ export const premiumV2Translations = {
       empty: "No lyrics have been added for this song.",
     },
     library: {
+      subscriptionInactive: "Your MusicScale subscription is not active.",
+      singleImportError: "Could not import the song. Please try again.",
+      crossOrgImportSuccess: "Import completed and sent to the destination organization.",
       cardAccessibleLabel: '{{title}}, {{artist}}',
       gestureReleaseToAdd: 'Release to add',
       gesturePreview: 'Previewing',
       gestureHint: 'Swipe to add · hold to preview',
       updateStatusError: 'Error updating status: {{message}}',
       updateLanguageError: 'Error updating language: {{message}}',
+    },
+    confirmation: {
+      confirm: "Confirm",
+      wait: "Please wait...",
+      fixedScaleDeleteError: "Could not delete the fixed formation. Check your connection and try again.",
     },
     musicWorkspace: {
       search: 'Search',
@@ -234,12 +250,20 @@ export const premiumV2Translations = {
       empty: "No hay letra registrada para esta canción.",
     },
     library: {
+      subscriptionInactive: "Tu suscripción a MusicScale no está activa.",
+      singleImportError: "No se pudo importar la canción. Inténtalo de nuevo.",
+      crossOrgImportSuccess: "Importación completada y enviada a la organización de destino.",
       cardAccessibleLabel: '{{title}}, {{artist}}',
       gestureReleaseToAdd: 'Suelta para añadir',
       gesturePreview: 'Vista previa',
       gestureHint: 'Desliza para añadir · mantén pulsado para previsualizar',
       updateStatusError: 'Error al actualizar el estado: {{message}}',
       updateLanguageError: 'Error al actualizar el idioma: {{message}}',
+    },
+    confirmation: {
+      confirm: "Confirmar",
+      wait: "Espera...",
+      fixedScaleDeleteError: "No se pudo eliminar la formación fija. Comprueba tu conexión e inténtalo de nuevo.",
     },
     musicWorkspace: {
       search: 'Buscar',

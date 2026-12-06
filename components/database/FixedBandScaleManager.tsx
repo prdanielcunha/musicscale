@@ -81,6 +81,7 @@ const FixedBandScaleManager: React.FC<FixedBandScaleManagerProps> = ({
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialCreateOpen) {
@@ -136,7 +137,8 @@ const FixedBandScaleManager: React.FC<FixedBandScaleManagerProps> = ({
   };
 
   const handleDelete = async () => {
-    if (!scaleToDelete || !api) return;
+    if (!scaleToDelete || !api || isSubmitting) return;
+    setDeleteError(null);
     setIsSubmitting(true);
     try {
       await api.fixedBandScales.delete(scaleToDelete.id);
@@ -144,6 +146,7 @@ const FixedBandScaleManager: React.FC<FixedBandScaleManagerProps> = ({
       setScaleToDelete(null);
     } catch (e) {
       logger.error("Failed to delete fixed band scale", e);
+      setDeleteError(t("premiumV2.confirmation.fixedScaleDeleteError", "Não foi possível excluir a escala fixa. Verifique sua conexão e tente novamente."));
     } finally {
       setIsSubmitting(false);
     }
@@ -151,7 +154,7 @@ const FixedBandScaleManager: React.FC<FixedBandScaleManagerProps> = ({
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center mb-4">
         <div>
           <h3 className="text-lg font-bold text-slate-800 dark:text-white">
             {t("bandScalesPage.savedFixedScales", "Escalas Fixas")}
@@ -183,18 +186,19 @@ const FixedBandScaleManager: React.FC<FixedBandScaleManagerProps> = ({
           {fixedBandScales.map((scale) => (
             <div
               key={scale.id}
+              data-testid={`fixed-band-formation-${scale.id}`}
               className="p-4 bg-slate-100/80 dark:bg-white/[0.04] border border-transparent dark:border-white/[0.05] rounded-xl"
             >
-              <div className="flex justify-between items-center mb-2">
-                <h4 className="font-bold text-slate-800 dark:text-white">
+              <div className="flex justify-between items-start gap-2 mb-2">
+                <h4 className="min-w-0 break-words font-bold text-slate-800 dark:text-white">
                   {scale.name}
                 </h4>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <Button
                     size="sm"
                     variant="secondary"
                     onClick={() => handleOpenForm(scale)}
-                    className="!p-2"
+                    className="!p-2 min-h-11 min-w-11"
                     aria-label={t("bandScalesPage.editFixedScale", "Editar escala fixa")}
                   >
                     <EditIcon />
@@ -202,8 +206,8 @@ const FixedBandScaleManager: React.FC<FixedBandScaleManagerProps> = ({
                   <Button
                     size="sm"
                     variant="danger"
-                    onClick={() => setScaleToDelete(scale)}
-                    className="!p-2"
+                    onClick={() => { setDeleteError(null); setScaleToDelete(scale); }}
+                    className="!p-2 min-h-11 min-w-11"
                     aria-label={t("bandScalesPage.deleteFixedScale", "Excluir escala fixa")}
                   >
                     <TrashIcon />
@@ -245,11 +249,12 @@ const FixedBandScaleManager: React.FC<FixedBandScaleManagerProps> = ({
 
       <ConfirmationModal
         isOpen={!!scaleToDelete}
-        onClose={() => setScaleToDelete(null)}
+        onClose={() => { setDeleteError(null); setScaleToDelete(null); }}
         onConfirm={handleDelete}
         title={t("bandScalesPage.deleteTitle", { name: scaleToDelete?.name || "" })}
         message={t("bandScalesPage.deleteDescription", "Tem certeza que deseja excluir esta escala fixa? Esta ação não pode ser desfeita.")}
         isLoading={isSubmitting}
+        errorMessage={deleteError}
         zIndexClass="z-[10040]"
       />
     </div>
