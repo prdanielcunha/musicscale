@@ -288,7 +288,10 @@ export class StagePadEngine {
 
   private async createCustomVoice(key: StagePadKey, asset: CustomPadAssetRow, generation: number): Promise<Voice> {
     const context = this.getContext();
-    const buffer = await this.decodeCustomAsset(asset);
+    const buffer = await this.decodeCustomAsset(asset).catch((error) => {
+      this.assertCurrentStart(generation);
+      throw error;
+    });
     this.assertCurrentStart(generation);
     const path = this.createSignalPath({
       filterFrequency: 5200,
@@ -336,7 +339,10 @@ export class StagePadEngine {
     const context = this.getContext();
     // iOS/WebKit requires resume to happen directly in the user gesture before
     // any asynchronous sample decoding work.
-    if (context.state === 'suspended') await context.resume();
+    if (context.state === 'suspended') {
+      try { await context.resume(); }
+      catch (error) { this.assertCurrentStart(generation); throw error; }
+    }
     this.assertCurrentStart(generation);
     if (context.state !== 'running') throw new Error('PAD_AUDIO_CONTEXT_BLOCKED');
 
