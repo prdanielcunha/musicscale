@@ -121,6 +121,7 @@ import {
   transposeChord,
   isChordLine,
   parseChordsAndLyrics,
+  renderAlignedChartRows,
   TechnicalPassage,
   buildSongSectionNavigatorItems,
   foldSectionLabel,
@@ -553,6 +554,14 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       lastTapYRef.current = touchEndY;
     } else {
       clearTapCandidate();
+    }
+
+    // Horizontal gestures on a genuinely overflowing chart row belong to
+    // that row, not to next/previous song navigation.
+    const alignedRow = (e.target as HTMLElement).closest?.<HTMLElement>("[data-aligned-chart-row]");
+    if (alignedRow && alignedRow.scrollWidth > alignedRow.clientWidth && Math.abs(deltaX) > Math.abs(deltaY)) {
+      finishTouchGesture();
+      return;
     }
 
     const swipeThreshold = isWorshipFlow ? 120 : 60;
@@ -1569,7 +1578,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                       transition: "all 0.3s ease",
                     }}
                   >
-                    {parsedContent.map((line, index) => {
+                    {renderAlignedChartRows(parsedContent, (line, index) => {
                       const isPrevChord =
                         index > 0 && parsedContent[index - 1]?.type === "chord";
                       const isNextLyric =
@@ -1633,7 +1642,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                                 ease: "easeOut",
                               }}
                             >
-                              <MusicalChordLine value={line.content || " "} />
+                              <MusicalChordLine value={line.content || " "} preserveRow />
                             </motion.div>
                           </div>
                         );
@@ -1874,9 +1883,16 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         <footer data-testid="chord-reader-footer" onPointerDown={markControlsActivity}
           className="relative z-40 shrink-0 bg-[#0A0A0C] border-t border-white/[0.06] flex flex-col items-center gap-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
           {showKeySavePrompt && (
-            <div data-testid="performance-save-actions" className="flex w-full justify-end px-3" onClick={event => event.stopPropagation()}>
+            <div data-testid="performance-save-actions" className="flex w-full justify-end px-3"
+              onPointerDown={event => {
+                // If the dock is receded, expanding it before pointer-up
+                // moves the pressed button away from the finger (lost click).
+                event.stopPropagation();
+                if (isUIVisible) markControlsActivity();
+              }}
+              onClick={event => event.stopPropagation()}>
               <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-[#15151a]/95 p-1.5 shadow-xl">
-                  <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white text-black px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap" onClick={() => { markControlsActivity(); setKeySaveOpen(true); }}>
+                  <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white text-black px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap" aria-haspopup="dialog" onClick={() => { setKeySaveOpen(true); markControlsActivity(); }}>
                     <Save size={16} className="hidden sm:block" />{t('premiumV2.performance.saveKey', { key: effectivePerformanceKey })}
                   </button>
                   <button type="button" className="inline-flex h-11 w-8 sm:w-11 shrink-0 items-center justify-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white" aria-label={t('premiumV2.performance.dismissKeySave')} title={t('premiumV2.performance.dismissKeySave')} onClick={() => { markControlsActivity(); setKeySaveDismissed(true); }}>

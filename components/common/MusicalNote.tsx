@@ -29,10 +29,12 @@ export function MusicalNote({value,className=''}:{value:string;className?:string
   </span>;
 }
 /** Keep the accidental cell the same width as the original ASCII character. */
-export function MusicalChordLine({value}:{value:string}) {
-  return <span className="whitespace-pre-wrap" aria-label={value}>
+export function MusicalChordLine({value, preserveRow = false}:{value:string; preserveRow?:boolean}) {
+  return <span className={preserveRow ? "whitespace-pre" : "whitespace-pre-wrap"} aria-label={value}>
     <span aria-hidden="true">{value.split(/(\s+|\|)/).map((token,index)=>
-      <React.Fragment key={index}>{visualNote(formatMusicalNote(token),true)}</React.Fragment>
+      isChordToken(token.replace(/♭/g,'b').replace(/♯/g,'#'))
+        ? <span key={index} data-chord-token={token} className="inline-block whitespace-nowrap">{visualNote(formatMusicalNote(token),true)}</span>
+        : <React.Fragment key={index}>{visualNote(formatMusicalNote(token),true)}</React.Fragment>
     )}</span>
   </span>;
 }
