@@ -49,6 +49,7 @@ export const premiumV2Translations = {
       noLyricsDescription: 'Ajuste os filtros ou adicione letras às músicas do seu repertório para vê-las aqui.',
     },
     performance: {
+      openReader: 'Abrir Performance',
       editingRepertoire: "Editando o repertório · Tom dos acordes: {{key}}. O tom escolhido para a escala não altera este original.",
       keyReviewRequired: "Confirme o tom dos acordes escritos antes de substituir a cifra do repertório.",
       auditKeys: "Verificar tons do repertório",
@@ -154,6 +155,7 @@ export const premiumV2Translations = {
       noLyricsDescription: 'Adjust the filters or add lyrics to songs in your repertoire to see them here.',
     },
     performance: {
+      openReader: 'Open Performance',
       editingRepertoire: "Editing the repertoire · Written chord key: {{key}}. The schedule’s selected key does not change this original.",
       keyReviewRequired: "Confirm the written chord key before replacing the repertoire chart.",
       auditKeys: "Check repertoire keys",
@@ -259,6 +261,7 @@ export const premiumV2Translations = {
       noLyricsDescription: 'Ajusta los filtros o añade letras a las canciones de tu repertorio para verlas aquí.',
     },
     performance: {
+      openReader: 'Abrir Performance',
       editingRepertoire: "Editando el repertorio · Tono de los acordes: {{key}}. El tono elegido para la programación no cambia este original.",
       keyReviewRequired: "Confirma el tono de los acordes escritos antes de sustituir la cifra del repertorio.",
       auditKeys: "Verificar tonos del repertorio",
