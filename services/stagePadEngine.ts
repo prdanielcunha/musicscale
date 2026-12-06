@@ -176,7 +176,16 @@ const KEY_INDEX: Record<StagePadKey, number> = {
   B: 11,
 };
 
-class StagePadEngine {
+export class StagePadEngine {
+  private startGeneration = 0;
+
+  private assertCurrentStart(generation: number) {
+    if (generation !== this.startGeneration) {
+      const error = new Error('PAD_START_CANCELLED');
+      error.name = 'AbortError';
+      throw error;
+    }
+  }
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private activeVoice: Voice | null = null;
@@ -277,9 +286,10 @@ class StagePadEngine {
     return buffer;
   }
 
-  private async createCustomVoice(key: StagePadKey, asset: CustomPadAssetRow): Promise<Voice> {
+  private async createCustomVoice(key: StagePadKey, asset: CustomPadAssetRow, generation: number): Promise<Voice> {
     const context = this.getContext();
     const buffer = await this.decodeCustomAsset(asset);
+    this.assertCurrentStart(generation);
     const path = this.createSignalPath({
       filterFrequency: 5200,
       q: 0.25,
@@ -322,10 +332,12 @@ class StagePadEngine {
     preset: StagePadPreset = 'worship',
     customAsset?: CustomPadAssetRow | null,
   ) {
+    const generation = ++this.startGeneration;
     const context = this.getContext();
     // iOS/WebKit requires resume to happen directly in the user gesture before
     // any asynchronous sample decoding work.
     if (context.state === 'suspended') await context.resume();
+    this.assertCurrentStart(generation);
     if (context.state !== 'running') throw new Error('PAD_AUDIO_CONTEXT_BLOCKED');
 
     const key = normalizePadKey(keyInput);
@@ -333,8 +345,14 @@ class StagePadEngine {
 
     if (preset === 'custom' && !customAsset) throw new Error('CUSTOM_PAD_MISSING');
     const nextVoice = preset === 'custom'
-      ? await this.createCustomVoice(key, customAsset!)
+      ? await this.createCustomVoice(key, customAsset!, generation)
       : this.createSynthVoice(key, preset);
+
+    // A stop or newer start can win between custom decoding and this continuation.
+    if (generation !== this.startGeneration) {
+      this.disposeVoice(nextVoice, 0);
+      this.assertCurrentStart(generation);
+    }
 
     const attack = preset === 'custom' ? 0.7 : PRESET_CONFIG[preset].attack;
     const now = context.currentTime;
@@ -365,6 +383,9 @@ class StagePadEngine {
   }
 
   stop(fadeSeconds?: number) {
+    // Invalidate pending AudioContext unlocks and custom-file decodes even when
+    // no active voice exists yet.
+    ++this.startGeneration;
     const context = this.context;
     const voice = this.activeVoice;
     if (!context || !voice) {
