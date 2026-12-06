@@ -168,7 +168,6 @@ const AppLayout: React.FC = () => {
             className="ms-app-shell flex h-[100dvh] font-sans bg-[var(--color-background)] overflow-hidden relative"
         >
             <PerformanceRecovery />
-            <SyncConfidenceLayer />
 
             {/* Premium Dashboard Background. Mobile uses static radial gradients,
                 avoiding huge filter:blur surfaces in WebKit's compositor. */}
@@ -213,6 +212,7 @@ const AppLayout: React.FC = () => {
                 )}
 
                 {!isNestTunerRoute && <Header onMenuClick={openMobileSidebar} />}
+                <SyncConfidenceLayer />
 
                 <main
                     className={`ms-route-scroll flex-1 overflow-y-auto overflow-x-hidden relative isolate scroll-smooth touch-manipulation ${

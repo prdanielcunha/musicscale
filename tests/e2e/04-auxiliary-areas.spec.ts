@@ -17,7 +17,9 @@ test.describe('Auxiliary Areas and Account', () => {
     await loginAsLeaderA(page);
     await page.goto('/library');
     await page.waitForURL('**/library');
-    await expect(page.getByText('Biblioteca').or(page.getByRole('heading', { name: /Biblioteca/i })).first()).toBeVisible();
+    const main = page.locator('main');
+    await expect(main.getByRole('heading', { name: 'Biblioteca Viva', level: 1 })).toBeVisible({ timeout: 30_000 });
+    await expect(main.getByTestId('library-results').getByRole('heading', { level: 3 }).first()).toBeVisible({ timeout: 30_000 });
     await captureFullPage(page, testInfo, 'library');
   });
 

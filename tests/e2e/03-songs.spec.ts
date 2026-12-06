@@ -16,12 +16,12 @@ test.describe('Songs Management', () => {
     await captureFullPage(page, testInfo, 'songs-list');
 
     await songCard.click();
-    await expect(page.getByText('Artista Teste', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Música Sintética', level: 2 })).toBeVisible({ timeout: 30_000 });
     await captureFullPage(page, testInfo, 'song-detail');
   });
 });
 
-test('opens a two-page score in the song and restores its materials list', async ({page}) => {
+test('opens a two-page score in the song and restores its materials list', async ({page}, testInfo) => {
   await loginAsLeaderA(page);
   await page.goto('/songs');
   await page.getByTestId('song-card-song_a_1').click();
@@ -35,6 +35,8 @@ test('opens a two-page score in the song and restores its materials list', async
   await page.getByRole('button',{name:'material-score.pdf'}).click();
   const reader = page.getByRole('dialog',{name:'material-score.pdf'});
   await expect(reader.getByText('1 / 2')).toBeVisible();
+  await expect(reader.locator('canvas')).toBeVisible();
+  await captureFullPage(page, testInfo, 'score-pdf-reader');
   await reader.getByRole('button',{name:'Próxima página'}).click();
   await expect(reader.getByText('2 / 2')).toBeVisible();
   await reader.getByRole('combobox').selectOption('2');
@@ -42,7 +44,7 @@ test('opens a two-page score in the song and restores its materials list', async
   await expect(page.getByRole('button',{name:'material-score.pdf'})).toBeVisible();
 });
 
-test('pastes and reads a text score and opens an editable copy', async ({page})=>{
+test('pastes and reads a text score and opens an editable copy', async ({page}, testInfo)=>{
   await loginAsLeaderA(page);
   await page.goto('/songs');
   await page.getByTestId('song-card-song_a_1').click();
@@ -56,6 +58,7 @@ test('pastes and reads a text score and opens an editable copy', async ({page})=
   await page.getByRole('button',{name:'Teclado.txt'}).click();
   const reader=page.getByRole('dialog',{name:'Teclado.txt'});
   await expect(reader.locator('pre')).toHaveText('Intro\nA   B');
+  await captureFullPage(page, testInfo, 'score-text-reader');
   await reader.getByRole('button',{name:'Editar uma cópia'}).click();
   await expect(page.getByLabel('Texto musical')).toHaveValue('Intro\nA   B');
 });
