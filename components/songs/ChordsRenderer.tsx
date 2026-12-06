@@ -202,6 +202,44 @@ export type ParsedSongLine = {
   setup?: TablatureSetup;
 };
 
+// Keep each run of chord rows and its following lyric in one responsive
+// monospaced coordinate system. Independent soft wraps destroy chord/lyric
+// alignment. Fit normal rows; exceptionally long rows retain readable text
+// and can be scrolled together rather than clipping or splitting an accord.
+export function renderAlignedChartRows(
+  lines: ParsedSongLine[],
+  renderLine: (line: ParsedSongLine, index: number) => React.ReactNode,
+): React.ReactNode[] {
+  const result: React.ReactNode[] = [];
+  for (let index = 0; index < lines.length;) {
+    const start = index;
+    if (lines[index].type !== "chord") {
+      result.push(renderLine(lines[index], index));
+      index++;
+      continue;
+    }
+    while (index < lines.length && lines[index].type === "chord") index++;
+    if (index < lines.length && lines[index].type === "lyric" && lines[index].content.trim()) index++;
+    const group = lines.slice(start, index);
+    const columns = Math.max(1, ...group.map(line => {
+      let count = 0;
+      for (const char of line.content) count += char === "\t" ? 8 - count % 8 : 1;
+      return count;
+    }));
+    // Tailwind monospace fonts occupy about .6em per column; reserve a small
+    // margin for platform font metrics and keep the user's chosen size as cap.
+    const fit = `min(1em, max(min(12px, 1em), calc(100cqw / ${Math.max(1, columns * 0.63)})))`;
+    result.push(
+      <div key={start} data-aligned-chart-row className="min-w-0 overflow-x-auto" style={{ containerType: "inline-size" }}>
+        <div style={{ fontSize: fit, whiteSpace: "pre", width: "max-content", minWidth: "100%" }}>
+          {group.map((line, offset) => renderLine(line, start + offset))}
+        </div>
+      </div>,
+    );
+  }
+  return result;
+}
+
 export const parseChordsAndLyrics = (
   text: string,
   tabs: Array<{ section?: string | null; content?: string | null; referenceKey?: string; setup?: TablatureSetup }> = [],
@@ -564,7 +602,7 @@ export const ChordsRenderer: React.FC<ChordsRendererProps> = ({
 
   return (
     <div className={`whitespace-pre-wrap ${className || ""}`} style={style}>
-      {parsedContent.map((line, index) => {
+      {renderAlignedChartRows(parsedContent, (line, index) => {
         const isPrevChord = index > 0 && parsedContent[index - 1]?.type === "chord";
         const isPrevSection = index > 0 && parsedContent[index - 1]?.type === "section";
         const isNextLyric = index < parsedContent.length - 1 && parsedContent[index + 1]?.type === "lyric";
@@ -606,7 +644,7 @@ export const ChordsRenderer: React.FC<ChordsRendererProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: isPowerSave ? 0 : 0.2, ease: "easeOut" }}
               >
-                <MusicalChordLine value={line.content || " "} />
+                <MusicalChordLine value={line.content || " "} preserveRow />
               </motion.div>
             </div>
           );

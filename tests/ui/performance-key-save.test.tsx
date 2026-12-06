@@ -30,6 +30,7 @@ vi.mock('../../components/songs/SongMaterials', () => ({
 }));
 import ChordsViewerModal from '../../components/songs/ChordsViewerModal';
 import LyricsViewerModal from '../../components/songs/LyricsViewerModal';
+import { renderAlignedChartRows } from '../../components/songs/ChordsRenderer';
 function mount(onShowLyrics?: () => void) {
   return render(<ChordsViewerModal onShowLyrics={onShowLyrics} isOpen onClose={vi.fn()} song={fixture.song as any} onSave={vi.fn()} isSubmitting={false} scaleContext={{ scaleId: 'scale1', currentIndex: 0, songs: [fixture.song as any] }} onNavigate={vi.fn()} />);
 }
@@ -158,6 +159,36 @@ describe('save a changed performance key', () => {
     expect(switchToChords).toHaveBeenCalledOnce();
   });
 
+  it('keeps the pending save button stationary through pointer-down with the dock receded', async () => {
+    mount();
+    fireEvent.click(screen.getByLabelText('technicalParts.transpose_up'));
+    fireEvent.click(screen.getByTestId('chord-reader-scroll'));
+    expect(screen.queryByTestId('chord-reader-top-controls')).not.toBeInTheDocument();
+    const saveButton = screen.getByText('premiumV2.performance.saveKey');
+    fireEvent.pointerDown(saveButton, { pointerType: 'touch' });
+    expect(screen.queryByTestId('chord-reader-top-controls')).not.toBeInTheDocument();
+    fireEvent.pointerUp(saveButton, { pointerType: 'touch' });
+    fireEvent.click(saveButton);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByText('premiumV2.performance.saveInScale'));
+    await waitFor(() => expect(fixture.save).toHaveBeenCalledWith(expect.objectContaining({ scope: 'scale', targetKey: 'G#' })));
+  });
+  it('keeps chord and lyric rows in a shared responsive coordinate system', () => {
+    const { container } = render(<div>{renderAlignedChartRows([
+      { type: 'chord', content: 'C                          G#m11' },
+      { type: 'lyric', content: 'Synthetic lyrics for a long row' },
+      { type: 'section', content: '[Solo]' },
+      { type: 'chord', content: 'C G Am F' },
+    ], (line, index) => <div key={index}>{line.content}</div>)}</div>);
+    const groups = container.querySelectorAll('[data-aligned-chart-row]');
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toHaveTextContent('G#m11');
+    expect(groups[0]).toHaveTextContent('Synthetic lyrics');
+    expect(groups[0].firstElementChild).toHaveStyle({ whiteSpace: 'pre' });
+    expect(groups[1]).toHaveTextContent('C G Am F');
+    expect(groups[1]).not.toHaveTextContent('[Solo]');
+  });
   it('appears only after transposing; offers both scopes and persists only the chosen scope', async () => {
     mount();
     expect(screen.queryByText('premiumV2.performance.saveKey')).not.toBeInTheDocument();
