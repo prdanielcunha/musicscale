@@ -39,6 +39,51 @@ test.describe('Auxiliary Areas and Account', () => {
       await captureFullPage(page, testInfo, 'library-preview');
       await preview.getByRole('button', { name: 'Fechar', exact: true }).click();
       await expect(preview).toBeHidden();
+
+      // Playwright has no portable native multi-step touchscreen API on WebKit.
+      // Dispatch PointerEvents in the actual browser, then exercise real keyboard
+      // and mouse activation. This verifies the app's gesture state machine, not
+      // the physical touch digitizer.
+      if (testInfo.project.name !== 'desktop-chromium') {
+        const card = results.locator('article').filter({ has: song });
+        const pointer = (type: string, x: number, y: number, id = 1, primary = true) =>
+          card.dispatchEvent(type, {
+            pointerType: 'touch', pointerId: id, isPrimary: primary,
+            clientX: x, clientY: y, bubbles: true,
+            buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1,
+          });
+        await pointer('pointerdown', 180, 100);
+        await expect(preview).toBeVisible();
+        await pointer('pointerup', 180, 100);
+        await preview.getByRole('button', { name: 'Fechar', exact: true }).click();
+        await expect(preview).toBeHidden();
+        await song.focus();
+        await song.press('Enter');
+        await expect(preview).toBeVisible();
+        await preview.getByRole('button', { name: 'Fechar', exact: true }).click();
+        await expect(preview).toBeHidden();
+
+        await pointer('pointerdown', 180, 100);
+        await pointer('pointermove', 90, 100);
+        await expect(card).toHaveAttribute('data-library-gesture', 'add');
+        await captureFullPage(page, testInfo, 'library-swipe-ready');
+        await pointer('pointercancel', 90, 100);
+        await expect(card).toHaveAttribute('data-library-gesture', 'idle');
+        await expect(card.getByRole('button', { name: 'Importar', exact: true })).toBeEnabled();
+
+        await pointer('pointerdown', 180, 100);
+        await pointer('pointerdown', 200, 100, 2, false);
+        await pointer('pointermove', 90, 100);
+        await expect(card).toHaveAttribute('data-library-gesture', 'idle');
+        await pointer('pointerup', 90, 100);
+        await expect(preview).toBeHidden();
+
+        // Explicit fallback still works even if a cancelled touch emitted no click.
+        await song.click();
+        await expect(preview).toBeVisible();
+        await preview.getByRole('button', { name: 'Fechar', exact: true }).click();
+        await expect(preview).toBeHidden();
+      }
     } finally {
       await cleanup();
     }
