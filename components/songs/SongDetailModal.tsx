@@ -681,13 +681,13 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
               <div className="flex flex-col gap-3">
                  <button onClick={() => song.chords ? setIsChordsViewerOpen(true) : setIsWebViewerOpen(true)} className="w-full h-14 rounded-[16px] bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(79,70,229,0.3)] transition-all active:scale-[0.98]">
                     <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                    Abrir Performance
+                    {t('premiumV2.performance.openReader')}
                  </button>
 
                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {(song.chords || song.chordsUrl) && (
                        <button onClick={() => song.chords ? setIsChordsViewerOpen(true) : setIsWebViewerOpen(true)} className="h-12 rounded-[14px] bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] text-white font-semibold text-[14px] flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
-                          <ChordsIcon className="w-4 h-4 text-indigo-400" /> Cifra
+                          <ChordsIcon className="w-4 h-4 text-indigo-400" /> {t('rehearsalClip.chords')}
                        </button>
                     )}
                     {canManageSongs && !song.lyrics?.trim() && !!song.chords?.trim() && !scaleContext && (
@@ -698,7 +698,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
                     )}
                     {readableLyrics && (
                        <button onClick={() => setIsLyricsViewerOpen(true)} className="h-12 rounded-[14px] bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] text-white font-semibold text-[14px] flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
-                          <LyricsIcon className="w-4 h-4 text-emerald-400" /> Letra
+                          <LyricsIcon className="w-4 h-4 text-emerald-400" /> {t('rehearsalClip.lyrics')}
                        </button>
                     )}
                     <Button variant="secondary" onClick={() => setMaterialsOpen(true)}>{t('materials.title')}</Button>
