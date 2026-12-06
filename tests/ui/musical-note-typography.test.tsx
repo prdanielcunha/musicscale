@@ -20,5 +20,8 @@ describe('musical note display',()=>{
     expect(container.textContent).toBe('  A♭   C♯m7 | Fm');
     expect(container.querySelectorAll('[class*="w-[1ch]"]')).toHaveLength(2);
     expect(container.firstElementChild?.getAttribute('aria-label')).toBe(line);
+    const chords = [...container.querySelectorAll('[data-chord-token]')];
+    expect(chords.map(chord => chord.getAttribute('data-chord-token'))).toEqual(['Ab', 'C#m7', 'Fm']);
+    expect(chords.every(chord => chord.classList.contains('whitespace-nowrap') && chord.classList.contains('inline-block'))).toBe(true);
   });
 });
