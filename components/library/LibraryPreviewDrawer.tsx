@@ -189,9 +189,8 @@ export const LibraryPreviewDrawer: React.FC<LibraryPreviewDrawerProps> = ({
                       </span>
                       <h3 className="text-[12px] font-semibold">{t('library.lyrics_preview_header', 'Trecho da Letra')}</h3>
                     </div>
-                    <div className="relative max-h-52 overflow-hidden rounded-[16px] border border-white/[0.055] bg-white/[0.022] p-4 text-[12px] leading-relaxed text-white/48 sm:p-5 sm:text-[13px]">
-                      <div className="whitespace-pre-wrap">{song.lyrics}</div>
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0f1117] to-transparent" />
+                    <div tabIndex={0} role="region" aria-label={t('library.lyrics_preview_header', 'Trecho da Letra')} className="max-h-52 overflow-auto rounded-[16px] border border-white/[0.08] bg-white/[0.025] p-4 text-sm leading-relaxed text-slate-200 focus-visible:outline-2 focus-visible:outline-violet-300 sm:p-5">
+                      <div className="whitespace-pre-wrap break-words">{song.lyrics}</div>
                     </div>
                   </section>
                 )}
@@ -204,9 +203,8 @@ export const LibraryPreviewDrawer: React.FC<LibraryPreviewDrawerProps> = ({
                       </span>
                       <h3 className="text-[12px] font-semibold">{t('library.chords_preview_header', 'Trecho da Cifra')}</h3>
                     </div>
-                    <div className="relative max-h-52 overflow-hidden rounded-[16px] border border-white/[0.055] bg-white/[0.022] p-4 font-mono text-[11px] leading-relaxed text-white/48 sm:p-5 sm:text-xs">
-                      <div className="whitespace-pre-wrap">{song.chords}</div>
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0f1117] to-transparent" />
+                    <div tabIndex={0} role="region" aria-label={t('library.chords_preview_header', 'Trecho da Cifra')} className="max-h-52 overflow-auto rounded-[16px] border border-white/[0.08] bg-white/[0.025] p-4 font-mono text-[13px] leading-relaxed text-slate-200 focus-visible:outline-2 focus-visible:outline-violet-300 sm:p-5">
+                      <div className="whitespace-pre">{song.chords}</div>
                     </div>
                   </section>
                 )}
