@@ -2,6 +2,18 @@ import { test, expect } from './helpers/base';
 import { captureFullPage } from './helpers/visualHelper';
 import { loginAsLeaderA } from './helpers/auth';
 import admin from 'firebase-admin';
+import type { Locator } from '@playwright/test';
+
+
+// Screenshots on slower WebKit runners may outlast the reader's intentional
+// idle timeout. Restore the real controls using the same tap as a musician.
+async function revealControls(reader: Locator, scroll: Locator) {
+  const tools = reader.getByRole('button', { name: 'Ferramentas', exact: true });
+  if (!(await tools.isVisible())) {
+    await scroll.getByText('Cantamos juntos no ensaio', { exact: true }).first().click();
+  }
+  await expect(tools).toBeVisible();
+}
 
 async function seedPerformanceSong(projectName: string) {
   if (!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '') ||
@@ -58,6 +70,7 @@ test('keeps solo accompaniment visible with tablature closed and exposes reader 
     await expect(tab.locator('pre')).toBeHidden();
     await expect(accompaniment).toBeVisible();
 
+    await revealControls(reader, scroll);
     const transpose = reader.getByRole('button', { name: 'Subir 1 semitom', exact: true });
     await transpose.click();
     await expect(reader.getByTestId('chords-viewer-transposed-key').locator('[data-musical-note]')).toHaveAttribute('data-musical-note', /^(C#|Db)$/);
@@ -66,6 +79,7 @@ test('keeps solo accompaniment visible with tablature closed and exposes reader 
     await expect(scroll.locator('details pre').first()).toBeHidden();
     await captureFullPage(page, testInfo, 'performance-transposed');
 
+    await revealControls(reader, scroll);
     await reader.getByRole('button', { name: 'Ferramentas', exact: true }).click();
     const tools = page.getByRole('dialog', { name: 'Ferramentas' });
     await expect(tools).toBeVisible();
@@ -75,6 +89,7 @@ test('keeps solo accompaniment visible with tablature closed and exposes reader 
     await tools.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(tools).toBeHidden();
 
+    await revealControls(reader, scroll);
     await reader.getByTestId('chord-reader-top-controls').getByRole('button', { name: 'Letra', exact: true }).click();
     const lyrics = page.getByTestId('lyrics-reader-scroll');
     await expect(lyrics.getByText('Cantamos juntos no ensaio', { exact: true })).toBeVisible();
