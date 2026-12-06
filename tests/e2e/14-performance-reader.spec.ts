@@ -1,0 +1,87 @@
+import { test, expect } from './helpers/base';
+import { captureFullPage } from './helpers/visualHelper';
+import { loginAsLeaderA } from './helpers/auth';
+import admin from 'firebase-admin';
+
+async function seedPerformanceSong(projectName: string) {
+  if (!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '') ||
+      process.env.GCLOUD_PROJECT !== 'demo-musicscale') {
+    throw new Error('Performance fixtures require the local demo Firestore emulator.');
+  }
+  if (admin.apps.length === 0) admin.initializeApp({ projectId: 'demo-musicscale' });
+  const ref = admin.firestore().collection('songs').doc(`visual_performance_${projectName}`);
+  await ref.set({
+    organizationId: 'org_a',
+    title: 'Ensaio Performance E2E',
+    artist: 'Banda Sintética',
+    key: 'C',
+    originalKey: 'C',
+    selectedKey: 'C',
+    bpm: 120,
+    status: 'active',
+    tagIds: [],
+    lyrics: 'Cantamos juntos no ensaio',
+    chords: '[Intro] C G Am F\n[Verso]\nC        G\nCantamos juntos no ensaio\n[Solo]\nC G Am F\ne|--3--5--|\nB|--------|\n[Refrão]\nC G Am F\nCantamos juntos no ensaio',
+    chordsUrl: '',
+    videoUrl: '',
+    createdAt: new Date().toISOString(),
+    lastPlayed: null,
+    createdBy: { uid: 'user_leader_a', displayName: 'Líder A' },
+  });
+  return { id: ref.id, cleanup: async () => { await ref.delete(); } };
+}
+
+test('keeps solo accompaniment visible with tablature closed and exposes reader tools', async ({ page }, testInfo) => {
+  const fixture = await seedPerformanceSong(testInfo.project.name);
+  try {
+    await loginAsLeaderA(page);
+    await page.goto('/songs');
+    await page.getByTestId(`song-card-${fixture.id}`).click();
+    await expect(page.getByRole('heading', { name: 'Ensaio Performance E2E', level: 2 })).toBeVisible();
+    await page.getByRole('button', { name: 'Abrir Performance', exact: true }).click();
+    const reader = page.locator('[data-performance-mode="true"]');
+    const scroll = reader.getByTestId('chord-reader-scroll');
+    await expect(scroll).toBeVisible();
+    const tab = scroll.locator('details').filter({ has: page.locator('pre').filter({ hasText: 'e|--3--5--|' }) });
+    await expect(tab).toHaveCount(1);
+    const summary = tab.locator('summary');
+    await summary.scrollIntoViewIfNeeded();
+    const accompaniment = tab.locator('..').locator(':scope > div').getByLabel(/^C\s+G\s+Am\s+F$/);
+    await expect(accompaniment).toBeVisible();
+    await expect(tab.locator('pre')).toBeHidden();
+    await captureFullPage(page, testInfo, 'performance-solo-collapsed');
+
+    await summary.click();
+    await expect(tab.locator('pre')).toBeVisible();
+    await captureFullPage(page, testInfo, 'performance-tablature-expanded');
+    await summary.click();
+    await expect(tab.locator('pre')).toBeHidden();
+    await expect(accompaniment).toBeVisible();
+
+    const transpose = reader.getByRole('button', { name: 'Subir 1 semitom', exact: true });
+    await transpose.click();
+    await expect(reader.getByTestId('chords-viewer-transposed-key').locator('[data-musical-note]')).toHaveAttribute('data-musical-note', /^(C#|Db)$/);
+    const shiftedBase = scroll.locator('details').filter({ has: page.locator('summary') }).first().locator('..').locator(':scope > div').getByLabel(/^(C#|Db)\s+(G#|Ab)\s+(A#m|Bbm)\s+(F#|Gb)$/);
+    await expect(shiftedBase).toBeVisible();
+    await expect(scroll.locator('details pre').first()).toBeHidden();
+    await captureFullPage(page, testInfo, 'performance-transposed');
+
+    await reader.getByRole('button', { name: 'Ferramentas', exact: true }).click();
+    const tools = page.getByRole('dialog', { name: 'Ferramentas' });
+    await expect(tools).toBeVisible();
+    await expect(tools.getByRole('button', { name: 'Abrir Pad de palco' })).toBeVisible();
+    await expect(tools.getByRole('button', { name: 'Abrir metrônomo de palco' })).toBeVisible();
+    await captureFullPage(page, testInfo, 'performance-tools');
+    await tools.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(tools).toBeHidden();
+
+    await reader.getByTestId('chord-reader-top-controls').getByRole('button', { name: 'Letra', exact: true }).click();
+    const lyrics = page.getByTestId('lyrics-reader-scroll');
+    await expect(lyrics.getByText('Cantamos juntos no ensaio', { exact: true })).toBeVisible();
+    await captureFullPage(page, testInfo, 'performance-lyrics');
+    await page.getByRole('button', { name: 'Fechar leitor' }).click();
+    await expect(lyrics).toBeHidden();
+  } finally {
+    await fixture.cleanup();
+  }
+});
