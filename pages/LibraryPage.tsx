@@ -1215,7 +1215,7 @@ export default function LibraryPage() {
         </div>
 
         {/* Global Songs Feed */}
-        <div className="animate-fade-in-up" style={{ animationDelay: "200ms" }}>
+        <div data-testid="library-results" className="animate-fade-in-up" style={{ animationDelay: "200ms" }}>
           {loading && songs.length === 0 ? (
             viewMode === "grid" ? (
               <div className="grid grid-cols-1  lg:grid-cols-3 xl:grid-cols-4 gap-6">
