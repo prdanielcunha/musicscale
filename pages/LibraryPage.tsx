@@ -1301,7 +1301,7 @@ export default function LibraryPage() {
               )}
 
               {viewMode === "grid" ? (
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 sm:gap-6">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4 sm:gap-6">
                   {processedSongsWithMatch.map(({ song, searchMatch }) => (
                     <LibrarySongCard
                       key={song.id}

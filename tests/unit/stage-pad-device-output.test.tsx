@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const engine = vi.hoisted(() => ({
@@ -68,6 +68,24 @@ describe('StagePadPlayer device output', () => {
     fireEvent.click(getByTestId('stage-pad-device-output'));
     expect(engine.stop).toHaveBeenCalledWith(0.35);
     expect(getByTestId('stage-pad-device-output')).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('does not report late playback after disabling output during unlock', async () => {
+    let resolveStart!: (key: string) => void;
+    engine.start.mockImplementationOnce(() => new Promise<string>(resolve => { resolveStart = resolve; }));
+    const { getByTestId } = render(<StagePadPlayer />);
+    const play = getByTestId('stage-pad-play');
+    fireEvent.click(play);
+    fireEvent.click(play);
+    expect(engine.start).toHaveBeenCalledTimes(1);
+    fireEvent.click(getByTestId('stage-pad-device-output'));
+    expect(engine.stop).toHaveBeenCalledWith(0.35);
+    await act(async () => { resolveStart('C'); });
+    expect(play).toHaveAttribute('aria-pressed', 'false');
+    expect(play).toBeDisabled();
+    fireEvent.click(getByTestId('stage-pad-device-output'));
+    expect(play).toBeEnabled();
+    expect(play).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('persists the preference only in the current browser storage', () => {

@@ -35,3 +35,15 @@ describe('Library fine polish', () => {
     expect(source).toContain('aria-pressed={viewMode === "list"}');
   });
 });
+
+describe('Library preview reading surface', () => {
+  it('keeps short and long previews legible and keyboard scrollable', () => {
+    const drawer = read('components/library/LibraryPreviewDrawer.tsx');
+    expect(drawer).toContain('role="region" aria-label={t(\'library.lyrics_preview_header\'');
+    expect(drawer).toContain('role="region" aria-label={t(\'library.chords_preview_header\'');
+    expect(drawer.match(/max-h-52 overflow-auto/g)).toHaveLength(2);
+    expect(drawer).not.toContain('h-20 bg-gradient-to-t from-[#0f1117]');
+    expect(drawer).toContain('className="whitespace-pre">{song.chords}');
+    expect(read('pages/LibraryPage.tsx')).toContain('repeat(auto-fill,minmax(min(100%,280px),1fr))');
+  });
+});
