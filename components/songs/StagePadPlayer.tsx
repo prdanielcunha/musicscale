@@ -28,6 +28,7 @@ interface StagePadPlayerProps {
 }
 
 const PRESETS: Exclude<StagePadPreset, never>[] = ['worship', 'warm', 'air', 'deep', 'custom'];
+const isCancelledStart = (error: unknown) => error instanceof Error && error.name === 'AbortError';
 
 const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organizationId }) => {
   const { t, i18n } = useTranslation();
@@ -44,6 +45,8 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
   const [customBaseKey, setCustomBaseKey] = useState<StagePadKey>('C');
   const [audioError, setAudioError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const playbackGeneration = useRef(0);
+  const startPending = useRef(false);
 
   const hasCustomScope = Boolean(userId && organizationId);
 
@@ -77,12 +80,16 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
     const next = normalizePadKey(songKey);
     setSelectedKey(next);
     if (isPlaying && deviceOutputEnabled) {
-      void stagePadEngine.changeKey(next, preset, customAsset).catch(() => setIsPlaying(false));
+      void stagePadEngine.changeKey(next, preset, customAsset).catch((error) => {
+        if (!isCancelledStart(error)) setIsPlaying(false);
+      });
     }
   }, [customAsset, deviceOutputEnabled, followSongKey, hasSongContext, isPlaying, preset, songKey]);
 
   useEffect(() => {
     return () => {
+      ++playbackGeneration.current;
+      startPending.current = false;
       stagePadEngine.stop(0.65);
     };
   }, []);
@@ -95,12 +102,21 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
     return copy.pad.audioBlocked;
   };
 
+  const cancelPendingStart = () => {
+    if (!startPending.current) return;
+    ++playbackGeneration.current;
+    startPending.current = false;
+    stagePadEngine.stop(0.35);
+  };
+
   const selectKey = (key: StagePadKey) => {
+    cancelPendingStart();
     setAudioError(null);
     setFollowSongKey(false);
     setSelectedKey(key);
     if (isPlaying && deviceOutputEnabled) {
       void stagePadEngine.changeKey(key, preset, customAsset).catch((error) => {
+        if (isCancelledStart(error)) return;
         setAudioError(resolveAudioError(error));
         setIsPlaying(false);
       });
@@ -114,42 +130,54 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
     setAudioError(null);
 
     if (!next) {
+      ++playbackGeneration.current;
+      startPending.current = false;
       stagePadEngine.stop(0.35);
       setIsPlaying(false);
     }
   };
 
   const togglePlay = async () => {
-    if (!deviceOutputEnabled) return;
+    if (!deviceOutputEnabled || startPending.current) return;
     setAudioError(null);
 
     if (isPlaying) {
+      ++playbackGeneration.current;
       stagePadEngine.stop();
       setIsPlaying(false);
       return;
     }
 
+    const generation = ++playbackGeneration.current;
+    startPending.current = true;
     try {
       const startedKey = await stagePadEngine.start(selectedKey, preset, customAsset);
+      if (generation !== playbackGeneration.current) return;
       setSelectedKey(startedKey);
       setIsPlaying(true);
     } catch (error) {
+      if (generation !== playbackGeneration.current || isCancelledStart(error)) return;
       setIsPlaying(false);
       setAudioError(resolveAudioError(error));
+    } finally {
+      if (generation === playbackGeneration.current) startPending.current = false;
     }
   };
 
   const selectPreset = (nextPreset: StagePadPreset) => {
+    cancelPendingStart();
     setPreset(nextPreset);
     setAudioError(null);
     if (isPlaying && deviceOutputEnabled) {
       if (nextPreset === 'custom' && !customAsset) {
+        ++playbackGeneration.current;
         stagePadEngine.stop(0.35);
         setIsPlaying(false);
         setAudioError(copy.pad.customMissing);
         return;
       }
       void stagePadEngine.changeKey(selectedKey, nextPreset, customAsset).catch((error) => {
+        if (isCancelledStart(error)) return;
         setAudioError(resolveAudioError(error));
         setIsPlaying(false);
       });
@@ -158,6 +186,8 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
 
   const handleCustomFile = async (file?: File | null) => {
     if (!file || !userId || !organizationId) return;
+    cancelPendingStart();
+    const generation = playbackGeneration.current;
     setAudioError(null);
     try {
       const asset = await saveCustomPadAsset({
@@ -168,17 +198,19 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
       });
       setCustomAsset(asset);
       setPreset('custom');
-      if (isPlaying && deviceOutputEnabled) {
+      if (generation === playbackGeneration.current && isPlaying && deviceOutputEnabled) {
         await stagePadEngine.changeKey(selectedKey, 'custom', asset);
       }
     } catch (error) {
-      setAudioError(resolveAudioError(error));
+      if (!isCancelledStart(error) && generation === playbackGeneration.current) setAudioError(resolveAudioError(error));
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
   const updateCustomBaseKey = async (next: StagePadKey) => {
+    cancelPendingStart();
+    const generation = playbackGeneration.current;
     setCustomBaseKey(next);
     if (!customAsset || !userId || !organizationId) return;
     try {
@@ -190,11 +222,11 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
         baseKey: next,
       });
       setCustomAsset(asset);
-      if (isPlaying && preset === 'custom') {
+      if (generation === playbackGeneration.current && isPlaying && deviceOutputEnabled && preset === 'custom') {
         await stagePadEngine.changeKey(selectedKey, 'custom', asset);
       }
     } catch (error) {
-      setAudioError(resolveAudioError(error));
+      if (!isCancelledStart(error) && generation === playbackGeneration.current) setAudioError(resolveAudioError(error));
     }
   };
 
@@ -203,6 +235,8 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
     await clearCustomPadAsset(userId, organizationId);
     setCustomAsset(null);
     if (preset === 'custom') {
+      ++playbackGeneration.current;
+      startPending.current = false;
       stagePadEngine.stop(0.35);
       setIsPlaying(false);
       setPreset('worship');
@@ -211,11 +245,14 @@ const StagePadPlayer: React.FC<StagePadPlayerProps> = ({ songKey, userId, organi
 
   const returnToConduction = () => {
     if (!hasSongContext) return;
+    cancelPendingStart();
     const next = normalizePadKey(songKey);
     setFollowSongKey(true);
     setSelectedKey(next);
     if (isPlaying && deviceOutputEnabled) {
-      void stagePadEngine.changeKey(next, preset, customAsset).catch(() => setIsPlaying(false));
+      void stagePadEngine.changeKey(next, preset, customAsset).catch((error) => {
+        if (!isCancelledStart(error)) setIsPlaying(false);
+      });
     }
   };
 
