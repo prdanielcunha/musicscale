@@ -1,4 +1,5 @@
 import admin from 'firebase-admin';
+import { buildGlobalSongSearchFields, normalizeSearchText } from '../../../utils/searchEngine';
 
 function getDb() {
   if (!process.env.FIRESTORE_EMULATOR_HOST) {
@@ -145,4 +146,33 @@ export async function countActiveAssignments(bandScaleId: string): Promise<numbe
   const snap = await getBandScaleSnapshot(bandScaleId);
   if (!snap || !snap.assignments) return 0;
   return snap.assignments.length;
+}
+
+/** A scoped, fully indexed fixture, never written outside the E2E emulator. */
+export async function seedVisualLibrarySong(projectName: string): Promise<() => Promise<void>> {
+  const db = getDb();
+  const ref = db.collection('globalSongs').doc(`visual_library_${projectName}`);
+  const song = {
+    title: 'Canção de Ensaio E2E',
+    artist: 'Banda Sintética E2E',
+    key: 'D',
+    bpm: 96,
+    lyrics: 'Uma nova canção para o ensaio',
+    chords: 'D  G  Bm  A',
+    hasChords: true,
+    hasLyrics: true,
+    isComplete: true,
+    language: 'pt',
+    status: 'active',
+    importCount: 12,
+    createdAt: new Date().toISOString(),
+    createdBy: 'e2e-visual-fixture',
+  };
+  await ref.set({
+    ...song,
+    normalizedTitle: normalizeSearchText(song.title),
+    normalizedArtist: normalizeSearchText(song.artist),
+    ...buildGlobalSongSearchFields(song),
+  });
+  return async () => { await ref.delete(); };
 }
