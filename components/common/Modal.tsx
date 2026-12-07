@@ -6,6 +6,7 @@ interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: React.ReactNode;
+  ariaLabel?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
   maxWidth?:
@@ -31,6 +32,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       isOpen,
       onClose,
       title,
+      ariaLabel,
       children,
       footer,
       maxWidth = "max-w-2xl",
@@ -91,6 +93,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       <div
         className={`fixed inset-0 ${zIndexClass} flex touch-none items-end justify-center bg-black/[0.74] p-0 md:items-center md:p-4`}
         aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : ariaLabel}
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
