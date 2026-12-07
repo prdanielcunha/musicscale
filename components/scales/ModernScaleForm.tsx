@@ -164,6 +164,9 @@ const ModernScaleForm: React.FC<ModernScaleFormProps> = ({
   const { enabled: studioV2Enabled } = useMedleyStudioV2Pilot();
 
   const [formData, setFormData] = useState<Partial<Scale & BandScale>>({});
+  // The input mode is independent of the numeric duration: a custom value may
+  // temporarily equal a preset while the musician is typing.
+  const [customDurationSelected, setCustomDurationSelected] = useState(false);
 
   const initialFormDataRef = useRef<string | null>(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
@@ -456,8 +459,10 @@ const ModernScaleForm: React.FC<ModernScaleFormProps> = ({
         songSettings: normalizeScaleSongSettings(activeSongIds, musicScale?.songSettings || {}),
         medleys: musicScale?.medleys || [],
       };
+      setCustomDurationSelected(![30, 60, 90, 120, 150, 180, 240].includes(Number(initialData.durationMinutes)));
       setFormData(initialData);
     } else {
+      setCustomDurationSelected(false);
       const bandScale = scaleToEdit as BandScale;
       initialData = {
         ...baseData,
@@ -1185,7 +1190,7 @@ const ModernScaleForm: React.FC<ModernScaleFormProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <div>
               <label htmlFor="date" className={formLabelClass}>
-                {t('scaleModal.date')} {scaleType === "band" && <span className="text-white/40 text-[11px] font-normal tracking-normal ml-1">(Opcional)</span>}
+                {t('scaleModal.date')} {scaleType === "band" && <span className="text-white/40 text-[11px] font-normal tracking-normal ml-1">({t('scaleModal.optional')})</span>}
               </label>
               <div className="flex gap-3">
                 <input
@@ -1210,7 +1215,7 @@ const ModernScaleForm: React.FC<ModernScaleFormProps> = ({
             </div>
             <div>
               <label htmlFor="eventTypeId" className={formLabelClass}>
-                {t('scaleModal.eventType')} {scaleType === "band" && <span className="text-white/40 text-[11px] font-normal tracking-normal ml-1">(Opcional)</span>}
+                {t('scaleModal.eventType')} {scaleType === "band" && <span className="text-white/40 text-[11px] font-normal tracking-normal ml-1">({t('scaleModal.optional')})</span>}
               </label>
               <select
                 name="eventTypeId"
@@ -1233,7 +1238,7 @@ const ModernScaleForm: React.FC<ModernScaleFormProps> = ({
             </div>
             <div>
               <label htmlFor="locationId" className={formLabelClass}>
-                {t('scaleModal.location')} {scaleType === "band" && <span className="text-white/40 text-[11px] font-normal tracking-normal ml-1">(Opcional)</span>}
+                {t('scaleModal.location')} {scaleType === "band" && <span className="text-white/40 text-[11px] font-normal tracking-normal ml-1">({t('scaleModal.optional')})</span>}
               </label>
               <select
                 ref={locationInputRef}
@@ -1333,38 +1338,31 @@ const ModernScaleForm: React.FC<ModernScaleFormProps> = ({
             {scaleType === "music" && (
               <div>
                 <label htmlFor="durationSelect" className={formLabelClass}>
-                  Tempo do evento
+                  {t('scaleModal.eventDuration', 'Tempo do evento')}
                 </label>
                 <div className="flex gap-3">
                   <select
                     name="durationSelect"
                     id="durationSelect"
-                    value={
-                      [30, 60, 90, 120, 150, 180, 240].includes(Number(formData.durationMinutes))
-                        ? String(formData.durationMinutes)
-                        : "custom"
-                    }
+                    value={customDurationSelected ? "custom" : String(formData.durationMinutes ?? 120)}
                     onChange={(e) => {
                       const val = e.target.value;
-                      if (val === "custom") {
-                        setFormData((prev) => ({ ...prev, durationMinutes: prev.durationMinutes || 120 }));
-                      } else {
+                      setCustomDurationSelected(val === "custom");
+                      if (val !== "custom") {
                         setFormData((prev) => ({ ...prev, durationMinutes: Number(val) }));
                       }
                     }}
                     className={formInputClass}
                   >
-                    <option value="30" className={formOptionClass}>30 minutos</option>
-                    <option value="60" className={formOptionClass}>1 hora</option>
-                    <option value="90" className={formOptionClass}>1h 30m</option>
-                    <option value="120" className={formOptionClass}>2 horas (Padrão)</option>
-                    <option value="150" className={formOptionClass}>2h 30m</option>
-                    <option value="180" className={formOptionClass}>3 horas</option>
-                    <option value="240" className={formOptionClass}>4 horas</option>
-                    <option value="custom" className={formOptionClass}>Outra duração...</option>
+                    {[30, 60, 90, 120, 150, 180, 240].map(minutes => (
+                      <option key={minutes} value={minutes} className={formOptionClass}>
+                        {t(`scaleModal.durationPreset${minutes}`)}
+                      </option>
+                    ))}
+                    <option value="custom" className={formOptionClass}>{t('scaleModal.durationCustom', 'Outra duração...')}</option>
                   </select>
                   
-                  {![30, 60, 90, 120, 150, 180, 240].includes(Number(formData.durationMinutes)) && (
+                  {customDurationSelected && (
                     <div className="flex items-center gap-2">
                       <input
                         type="number"
@@ -1375,11 +1373,12 @@ const ModernScaleForm: React.FC<ModernScaleFormProps> = ({
                           const val = e.target.value;
                           setFormData((prev) => ({ ...prev, durationMinutes: val === "" ? "" as any : Number(val) }));
                         }}
-                        placeholder="Minutos"
+                        aria-label={t('scaleModal.durationMinutes', 'Duração em minutos')}
+                        placeholder={t('scaleModal.durationMinutesUnit', 'Minutos')}
                         min="1"
                         className={`${formInputClass} w-32`}
                       />
-                      <span className="text-xs text-slate-400 mt-1 whitespace-nowrap">minutos</span>
+                      <span className="text-xs text-slate-400 mt-1 whitespace-nowrap">{t('scaleModal.durationMinutesUnit', 'Minutos')}</span>
                     </div>
                   )}
                 </div>

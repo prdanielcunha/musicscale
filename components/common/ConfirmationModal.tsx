@@ -2,6 +2,7 @@ import React from "react";
 import Modal from "./Modal";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { motion } from "motion/react";
+import { useTranslation } from "react-i18next";
 
 interface ConfirmationModalProps {
   isOpen: boolean;
@@ -12,6 +13,7 @@ interface ConfirmationModalProps {
   confirmText?: string;
   cancelText?: string;
   isLoading?: boolean;
+  errorMessage?: string | null;
   zIndexClass?: string;
 }
 
@@ -21,15 +23,18 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   onConfirm,
   title,
   message,
-  confirmText = "Confirmar",
-  cancelText = "Cancelar",
+  confirmText,
+  cancelText,
   isLoading = false,
+  errorMessage,
   zIndexClass,
 }) => {
+  const { t } = useTranslation();
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={isLoading ? () => {} : onClose}
+      ariaLabel={title}
       title="" // Passes empty to use a fully unified, elegant Apple-style center-aligned layout
       maxWidth="max-w-md"
       noPadding={true}
@@ -59,6 +64,12 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             {message}
           </p>
 
+          {errorMessage && (
+            <p role="alert" className="mb-4 w-full rounded-xl border border-rose-500/25 bg-rose-500/10 p-3 text-sm text-rose-700 dark:text-rose-200">
+              {errorMessage}
+            </p>
+          )}
+
           {/* Apple Action Buttons layout - Vertical stack for supreme mobile ergonomic reachability, horizontal for desktop */}
           <div className="flex flex-col sm:flex-row-reverse sm:items-center gap-3 w-full">
             {/* Primary Destructive Button - Absolute contrast & vibrant red */}
@@ -70,10 +81,10 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
               {isLoading ? (
                 <div className="flex items-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
-                  <span>Aguarde...</span>
+                  <span>{t('premiumV2.confirmation.wait', 'Aguarde...')}</span>
                 </div>
               ) : (
-                confirmText
+                confirmText ?? t('premiumV2.confirmation.confirm', 'Confirmar')
               )}
             </button>
 
@@ -83,7 +94,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
               disabled={isLoading}
               className="h-12 w-full sm:flex-1 border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 font-bold text-[14px] tracking-wide rounded-2xl transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center cursor-pointer"
             >
-              {cancelText}
+              {cancelText ?? t('common.cancel', 'Cancelar')}
             </button>
           </div>
         </motion.div>

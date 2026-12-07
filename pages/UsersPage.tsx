@@ -1454,6 +1454,7 @@ const UsersPage: React.FC = () => {
   const {
     user: currentUser,
     userProfile,
+    effectiveOrganizationId,
     organization,
     isOwner: isCurrentOrganizationOwner,
     isAdmin: isCurrentOrganizationAdmin,
@@ -1466,6 +1467,11 @@ const UsersPage: React.FC = () => {
   const consumedIntentLocationKeyRef = useRef<string | null>(null);
   const activeScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   
+  const directoryScope = effectiveOrganizationId ? `${currentUser?.uid || ''}:${effectiveOrganizationId}` : null;
+  const directoryScopeRef = useRef(directoryScope);
+  directoryScopeRef.current = directoryScope;
+  const directoryRequestRef = useRef(0);
+  const [loadedDirectoryScope, setLoadedDirectoryScope] = useState<string | null>(null);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1575,25 +1581,26 @@ const UsersPage: React.FC = () => {
 
 
   const fetchJoinRequests = async () => {
-    const organizationId = userProfile?.activeOrganizationId || userProfile?.primaryOrganizationId || userProfile?.organizationId;
-    if (!organizationId) return;
+    const organizationId = effectiveOrganizationId;
+    if (!organizationId || !directoryScope) return;
+    const scope = directoryScope;
     try {
       const q = query(
         collection(db, 'organizations', organizationId, 'join_requests'),
         where('status', '==', 'pending')
       );
       const snap = await getDocs(q);
-      setJoinRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      if (directoryScopeRef.current === scope) setJoinRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     } catch (e) {
       logger.error("Failed to load canonical join requests", e);
-      setJoinRequests([]);
+      if (directoryScopeRef.current === scope) setJoinRequests([]);
     }
   };
 
   const handleProcessRequest = async (req: any, approve: boolean) => {
     try {
       if (!currentUser) throw new Error(t("users.auth_error", "Usuário não autenticado."));
-      const organizationId = userProfile?.activeOrganizationId || userProfile?.primaryOrganizationId || userProfile?.organizationId;
+      const organizationId = effectiveOrganizationId;
       const requestId = typeof req?.requestId === 'string' ? req.requestId : req?.id;
       if (!organizationId || typeof requestId !== 'string' || !requestId) {
         throw new Error(t("users.join_request_invalid", "Solicitação inválida."));
@@ -1624,36 +1631,56 @@ const UsersPage: React.FC = () => {
   };
 
   const fetchUsers = async () => {
-    if (!api) return;
+    if (!api || !directoryScope || directoryScopeRef.current !== directoryScope) return;
+    const scope = directoryScope;
+    const request = ++directoryRequestRef.current;
+    const isCurrent = () => directoryScopeRef.current === scope && directoryRequestRef.current === request;
     if (!selectedRole) setLoading(true);
+    setError(null);
     try {
       const userProfiles = await api.users.list();
+      if (!isCurrent()) return;
       const normalizedProfiles = userProfiles.map(u => ({
         ...u, roleId: resolveMemberMusicRoleId(u, roles)
       }));
       setAllUsers(normalizedProfiles);
     } catch (err) {
+      if (!isCurrent()) return;
       setError(t("users.load_err", "Falha ao carregar os usuários."));
       logger.error(err);
     } finally {
-      setLoading(false);
+      if (isCurrent()) {
+        setLoadedDirectoryScope(scope);
+        setLoading(false);
+      }
     }
   };
+
+  useEffect(() => {
+    setAllUsers([]);
+    setJoinRequests([]);
+    setSelectedRole(null);
+    setSelectedMemberForDetail(null);
+    setIsExistingMemberSetupOpen(false);
+    setIsHubInviteOpen(false);
+    setError(null);
+    setLoadedDirectoryScope(null);
+    setLoading(true);
+    return () => { directoryRequestRef.current++; };
+  }, [directoryScope]);
 
   useEffect(() => {
     if (musicDataLoading) {
       setLoading(true);
       return;
     }
-    if (roles.length === 0) {
-      setLoading(false);
-    } else if (userProfile?.organizationId) {
-      fetchUsers();
-      fetchJoinRequests();
+    if (directoryScope && api) {
+      void fetchUsers();
+      void fetchJoinRequests();
     } else {
       setLoading(false);
     }
-  }, [musicDataLoading, roles, userProfile?.organizationId]);
+  }, [musicDataLoading, roles, directoryScope, Boolean(api)]);
 
   const userCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -1837,10 +1864,7 @@ const UsersPage: React.FC = () => {
     if (!currentUser) throw new Error("UNAUTHENTICATED");
     if (uid === currentUser.uid) throw new Error("SELF_REMOVAL_REQUIRES_LEAVE_COMMAND");
 
-    const organizationId =
-      userProfile?.activeOrganizationId ||
-      userProfile?.primaryOrganizationId ||
-      userProfile?.organizationId;
+    const organizationId = effectiveOrganizationId;
     if (!organizationId) throw new Error("ORGANIZATION_CONTEXT_REQUIRED");
 
     setIsMemberSubmitting(true);
@@ -1885,7 +1909,7 @@ const UsersPage: React.FC = () => {
     });
   };
 
-  if (loading) {
+  if (loading || (directoryScope && loadedDirectoryScope !== directoryScope)) {
     return <OperationalWorkspaceSkeleton variant="team" />;
   }
 
@@ -2027,6 +2051,7 @@ const UsersPage: React.FC = () => {
             type="search"
             value={membersSearch}
             onChange={(event) => setMembersSearch(event.target.value)}
+            aria-label={t("users.members_search", "Buscar integrante por nome ou e-mail...")}
             placeholder={t("users.members_search", "Buscar integrante por nome ou e-mail...")}
             className="input-base mb-4"
           />

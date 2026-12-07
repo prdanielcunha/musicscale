@@ -520,7 +520,9 @@ export default function LibraryPage() {
             cta: t("library.limit_block.bulk_pro_only_cta", "Ativar Pro — R$ 34,90/mês")
           });
         } else if (result.errorCode === 'SUBSCRIPTION_INACTIVE') {
-          showToast(result.errorMessage || "Sua assinatura do MusicScale não está ativa.", "error");
+          showToast(result.errorMessage || t("premiumV2.library.subscriptionInactive", "Sua assinatura do MusicScale não está ativa."), "error");
+        } else {
+          showToast(t("premiumV2.library.singleImportError", "Não foi possível importar a música. Tente novamente."), "error");
         }
         return;
       }
@@ -534,6 +536,7 @@ export default function LibraryPage() {
       refreshEntitlements();
     } catch (error) {
       logger.error("Error importing song", error);
+      showToast(t("premiumV2.library.singleImportError", "Não foi possível importar a música. Tente novamente."), "error");
     } finally {
       setImportingId(null);
     }
@@ -622,7 +625,7 @@ export default function LibraryPage() {
         } else if (result.errorCode === 'INSUFFICIENT_IMPORT_QUOTA') {
           showToast(result.errorMessage || t("library.limit_exceeded", "Limite excedido."), "error");
         } else if (result.errorCode === 'SUBSCRIPTION_INACTIVE') {
-          showToast(result.errorMessage || "Sua assinatura do MusicScale não está ativa.", "error");
+          showToast(result.errorMessage || t("premiumV2.library.subscriptionInactive", "Sua assinatura do MusicScale não está ativa."), "error");
         }
         return;
       }
@@ -1531,7 +1534,7 @@ export default function LibraryPage() {
           setAdminImportContext([]);
           setSelectedSongIds(new Set());
           setIsSelectionMode(false);
-          showToast("Importação finalizada e enviada para a organização de destino.", "success");
+          showToast(t("premiumV2.library.crossOrgImportSuccess", "Importação finalizada e enviada para a organização de destino."), "success");
         }}
       />
 

@@ -1133,6 +1133,17 @@
     "add_another_song_btn": "Agregar otra canción"
   },
   "scaleModal": {
+    "eventDuration": "Duración del evento",
+    "durationPreset30": "30 minutos",
+    "durationPreset60": "1 hora",
+    "durationPreset90": "1h 30m",
+    "durationPreset120": "2 horas (Predeterminado)",
+    "durationPreset150": "2h 30m",
+    "durationPreset180": "3 horas",
+    "durationPreset240": "4 horas",
+    "durationCustom": "Otra duración...",
+    "durationMinutes": "Duración en minutos",
+    "durationMinutesUnit": "Minutos",
     "lineupHeading": "Formación",
     "reuseScale": "Reutilizar la planificación",
     "musicScaleTitleNew": "Nueva Escala Musical",

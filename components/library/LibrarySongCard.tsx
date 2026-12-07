@@ -92,12 +92,14 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
   };
 
   const handleCardClick = (e: React.MouseEvent) => {
-    if (suppressClickRef.current) {
+    if (suppressClickRef.current && e.detail !== 0) {
       suppressClickRef.current = false;
       e.preventDefault();
       e.stopPropagation();
       return;
     }
+    // Keyboard activation has detail=0 and must never be swallowed by a touch gesture.
+    suppressClickRef.current = false;
     if (selectable) {
       if (isImported) return;
       onToggleSelection?.(song.id, e);
@@ -114,10 +116,17 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (!e.isPrimary) {
+      if (pointerStartRef.current) {
+        suppressClickRef.current = true;
+        resetGesture();
+      }
+      return;
+    }
+    suppressClickRef.current = false;
     const control = (e.target as HTMLElement).closest('button, a, select, input');
     if (selectable || e.pointerType === 'mouse' || (control && !control.hasAttribute('data-library-preview-trigger'))) return;
     pointerStartRef.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    suppressClickRef.current = false;
     clearLongPress();
     longPressTimerRef.current = window.setTimeout(() => {
       if (!pointerStartRef.current) return;
@@ -144,11 +153,8 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
 
   const handlePointerUp = (e: React.PointerEvent<HTMLElement>) => {
     const start = pointerStartRef.current;
+    if (!start || start.id !== e.pointerId) return;
     clearLongPress();
-    if (!start || start.id !== e.pointerId) {
-      resetGesture();
-      return;
-    }
 
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
@@ -160,6 +166,7 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
       dx <= -SWIPE_ADD_THRESHOLD_PX &&
       Math.abs(dy) <= MAX_VERTICAL_SWIPE_PX;
 
+    if (Math.hypot(dx, dy) > GESTURE_CANCEL_DISTANCE_PX) suppressClickRef.current = true;
     if (shouldImport) {
       suppressClickRef.current = true;
       navigator.vibrate?.(10);
@@ -168,7 +175,11 @@ export const LibrarySongCard: React.FC<LibrarySongCardProps> = ({
     resetGesture();
   };
 
-  const handlePointerCancel = () => resetGesture();
+  const handlePointerCancel = (e: React.PointerEvent<HTMLElement>) => {
+    if (pointerStartRef.current?.id !== e.pointerId) return;
+    suppressClickRef.current = true;
+    resetGesture();
+  };
 
   return (
     <article

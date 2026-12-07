@@ -176,3 +176,22 @@ export async function seedVisualLibrarySong(projectName: string): Promise<() => 
   });
   return async () => { await ref.delete(); };
 }
+
+/** Scoped fixed formation for operational QA; never touch real customer records. */
+export async function seedVisualFixedFormation(projectName: string) {
+  if (!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '')) {
+    throw new Error('Visual fixtures require a local Firestore emulator.');
+  }
+  const id = `visual_fixed_formation_${projectName}`;
+  const db = getDb();
+  const ref = db.collection('fixedBandScales').doc(id);
+  await ref.set({
+    organizationId: 'org_a',
+    name: 'Formação de Ensaio E2E',
+    assignments: [{ userId: 'user_leader_a', instrumentId: 'instrument_guitar' }],
+    createdBy: { uid: 'user_leader_a', displayName: 'Líder A', photoURL: null },
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+  return { id, cleanup: async () => { await ref.delete(); } };
+}
