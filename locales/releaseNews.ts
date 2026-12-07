@@ -1,5 +1,16 @@
 export const releaseNewsTranslations = {
   pt: {
+    operationalFixesBeta0114: {
+      refinements: {
+        title: "Estabilidade e ajustes operacionais",
+        items: [
+          { date: '07/12', text: "A opção de duração personalizada da escala permanece editável, inclusive quando o valor coincide com uma opção pronta." },
+          { date: '07/12', text: "Gestos da Biblioteca Viva evitam ações involuntárias e preservam o acesso por teclado e mouse." },
+          { date: '07/12', text: "Falhas de importação e exclusão ficam visíveis; confirmações e busca de usuários recebem melhorias de acessibilidade." },
+          { date: '07/12', text: "O diretório usa a organização ativa correta e descarta respostas desatualizadas ao trocar de organização." },
+        ],
+      },
+    },
     label: 'Novidades',
     currentVersion: 'Versão instalada',
     view: 'Conhecer novidades',
@@ -246,6 +257,17 @@ export const releaseNewsTranslations = {
     },
   },
   en: {
+    operationalFixesBeta0114: {
+      refinements: {
+        title: "Stability and operational fixes",
+        items: [
+          { date: '07/12', text: "Custom schedule duration remains editable, including when the value matches a preset." },
+          { date: '07/12', text: "Living Library gestures avoid unintended actions and preserve keyboard and mouse access." },
+          { date: '07/12', text: "Import and deletion failures are visible; confirmations and user search are more accessible." },
+          { date: '07/12', text: "The directory uses the correct active organization and discards stale responses when switching organizations." },
+        ],
+      },
+    },
     label: 'What’s new',
     currentVersion: 'Installed version',
     view: 'Explore what’s new',
@@ -492,6 +514,17 @@ export const releaseNewsTranslations = {
     },
   },
   es: {
+    operationalFixesBeta0114: {
+      refinements: {
+        title: "Estabilidad y ajustes operativos",
+        items: [
+          { date: '07/12', text: "La duración personalizada de la programación sigue siendo editable, incluso si coincide con un valor predefinido." },
+          { date: '07/12', text: "Los gestos de la Biblioteca Viva evitan acciones involuntarias y conservan el acceso por teclado y ratón." },
+          { date: '07/12', text: "Los errores de importación y eliminación son visibles; las confirmaciones y la búsqueda de usuarios mejoran su accesibilidad." },
+          { date: '07/12', text: "El directorio usa la organización activa correcta y descarta respuestas obsoletas al cambiar de organización." },
+        ],
+      },
+    },
     label: 'Novedades',
     currentVersion: 'Versión instalada',
     view: 'Conocer novedades',
