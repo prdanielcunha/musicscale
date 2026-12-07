@@ -11,6 +11,7 @@ export type LiveSearchSelection<T extends Song> =
   | { kind: 'repertoire'; song: T };
 
 interface Props<T extends Song> {
+  key?: React.Key;
   isOpen: boolean;
   organizationId: string;
   library: readonly T[];
