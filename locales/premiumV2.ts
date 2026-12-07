@@ -1,6 +1,13 @@
 export const premiumV2Translations = {
   pt: {
     liveSearch: {
+      temporaryTitle: "Leitura temporária",
+      backToSearch: "Voltar à busca",
+      temporaryHint: "Esta leitura não altera a escala nem a direção ao vivo. Volte ao leitor para continuar de onde parou.",
+      format: "Formato de leitura",
+      storedChart: "Cifra original cadastrada, sem transposição nesta prévia.",
+      unavailable: "Esta música não está mais disponível no repertório ativo.",
+      returnToReader: "Voltar à música da escala",
       title: "Buscar música",
       input: "Buscar no repertório",
       placeholder: "Título, artista ou trecho da letra",
@@ -136,6 +143,13 @@ export const premiumV2Translations = {
   },
   en: {
     liveSearch: {
+      temporaryTitle: "Temporary reading",
+      backToSearch: "Back to search",
+      temporaryHint: "This reading does not change the setlist or live direction. Return to the reader to continue where you left off.",
+      format: "Reading format",
+      storedChart: "Original saved chord chart, not transposed in this preview.",
+      unavailable: "This song is no longer available in the active repertoire.",
+      returnToReader: "Back to the setlist song",
       title: "Find a song",
       input: "Search repertoire",
       placeholder: "Title, artist or lyric excerpt",
@@ -271,6 +285,13 @@ export const premiumV2Translations = {
   },
   es: {
     liveSearch: {
+      temporaryTitle: "Lectura temporal",
+      backToSearch: "Volver a la búsqueda",
+      temporaryHint: "Esta lectura no modifica la programación ni la dirección en vivo. Vuelve al lector para continuar donde estabas.",
+      format: "Formato de lectura",
+      storedChart: "Cifra original guardada, sin transposición en esta vista previa.",
+      unavailable: "Esta canción ya no está disponible en el repertorio activo.",
+      returnToReader: "Volver a la canción de la programación",
       title: "Buscar canción",
       input: "Buscar en el repertorio",
       placeholder: "Título, artista o fragmento de letra",

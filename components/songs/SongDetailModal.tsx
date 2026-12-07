@@ -53,6 +53,7 @@ import { clearPerformanceState } from "../../services/offline/database";
 import { getReadableLyrics } from "../../utils/readableLyrics";
 import { RehearsalReferenceCard } from "./RehearsalReferenceCard";
 import Spinner from "../common/Spinner";
+import { LiveRepertoireSearchDialog } from "./LiveRepertoireSearchDialog";
 
 // Icons
 const EditIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
@@ -336,6 +337,13 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   const [isGenerateLyricsOpen, setIsGenerateLyricsOpen] = useState(false);
   const [materialsOpen, setMaterialsOpen] = useState(false);
   const [isTechnicalPartsOpen, setIsTechnicalPartsOpen] = useState(false);
+  const [liveSearchScope, setLiveSearchScope] = useState<string | null>(null);
+  const readerFormat = isLyricsViewerOpen ? "lyrics" : "chords";
+  const canSearchLive = !!(user?.uid && !isSupportMode && effectiveOrganizationId && song?.organizationId === effectiveOrganizationId && scaleContext?.scaleId && (isChordsViewerOpen || isLyricsViewerOpen));
+  const liveScope = canSearchLive ? JSON.stringify([user?.uid, effectiveOrganizationId, scaleContext?.scaleId, song?.id, readerFormat]) : null;
+  const liveSearchOpen = !!liveScope && liveSearchScope === liveScope;
+  useEffect(() => { setLiveSearchScope(null); }, [liveScope]);
+  const openLiveSearch = canSearchLive ? () => setLiveSearchScope(liveScope) : undefined;
   const songParts = useMemo(() => buildSongParts(song), [song]);
   const focusedSongParts = useMemo(
     () => getFocusedSongParts(songParts, scaleContext?.assignmentNames),
@@ -885,6 +893,8 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         isSubmitting={isSubmitting}
         scaleContext={scaleContext}
         onNavigate={onNavigate}
+        onOpenLiveSearch={openLiveSearch}
+        liveSearchOpen={liveSearchOpen}
       />
 
       {isGenerateLyricsOpen && (
@@ -904,7 +914,20 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         song={song}
         scaleContext={scaleContext}
         onNavigate={onNavigate}
+        onOpenLiveSearch={openLiveSearch}
+        liveSearchOpen={liveSearchOpen}
       />
+      {liveSearchOpen && effectiveOrganizationId && scaleContext && (
+        <LiveRepertoireSearchDialog isOpen organizationId={effectiveOrganizationId} library={songs}
+          scaleSongs={scaleContext.songs} currentIndex={scaleContext.currentIndex}
+          preferredFormat={readerFormat} previewOutsideScale
+          onClose={() => setLiveSearchScope(null)}
+          onSelect={selection => {
+            if (selection.kind !== "scale") return;
+            setLiveSearchScope(null);
+            if (selection.index !== scaleContext.currentIndex) onNavigate(selection.index);
+          }} />
+      )}
 
       <TechnicalPartsModal
         isOpen={isTechnicalPartsOpen}

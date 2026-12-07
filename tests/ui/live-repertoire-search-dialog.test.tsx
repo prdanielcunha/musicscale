@@ -47,6 +47,22 @@ describe('Live repertoire search dialog', () => {
     expect(screen.queryByText('Esperança local')).not.toBeInTheDocument();
     expect(screen.getByRole('searchbox')).toHaveValue('');
   });
+  it('opens temporary local lyrics without changing the scale and returns to search', async () => {
+    const local = song('local', 'Esperança local');
+    const onSelect = vi.fn(), onClose = vi.fn();
+    render(<LiveRepertoireSearchDialog isOpen organizationId="org_a" library={[local]}
+      scaleSongs={[]} currentIndex={0} onSelect={onSelect} onClose={onClose} previewOutsideScale preferredFormat="lyrics" />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'esperanca' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Abrir Esperança local do repertório' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir Esperança local do repertório' }));
+    expect(screen.getByTestId('live-repertoire-preview')).toBeVisible();
+    expect(screen.getByText('Cantamos no ensaio')).toBeVisible();
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar à busca' }));
+    expect(screen.getByRole('searchbox')).toHaveValue('esperanca');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('has complete translated labels in all three languages', () => {
     const keys = Object.keys(premiumV2Translations.pt.liveSearch);
     for (const language of ['pt', 'en', 'es'] as const) {
