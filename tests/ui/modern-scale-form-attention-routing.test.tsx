@@ -120,6 +120,30 @@ describe('ModernScaleForm Attention Routing & Focus', () => {
     await i18n.changeLanguage('pt');
   });
 
+  it.each([
+    ['pt', 'Tempo do evento', 'Duração em minutos', 'Outra duração...'],
+    ['en', 'Event duration', 'Duration in minutes', 'Custom duration...'],
+    ['es', 'Duración del evento', 'Duración en minutos', 'Otra duración...'],
+  ])('allows custom duration independently of the preset in %s', async (lang, label, minutesLabel, customLabel) => {
+    await i18n.changeLanguage(lang);
+    render(<ModernScaleForm isOpen scaleType="music" initialStep="event" onSave={vi.fn()} onClose={vi.fn()} isSubmitting={false} />);
+    const select = screen.getByLabelText(label);
+    expect(select).toHaveValue('120');
+    expect(screen.getByRole('option', { name: customLabel })).toBeInTheDocument();
+    fireEvent.change(select, { target: { value: 'custom' } });
+    const input = screen.getByLabelText(minutesLabel);
+    expect(input).toBeVisible();
+    expect(input).toHaveValue(120);
+    fireEvent.change(input, { target: { value: '90' } });
+    expect(select).toHaveValue('custom');
+    expect(input).toHaveValue(90);
+    fireEvent.change(input, { target: { value: '77' } });
+    expect(input).toHaveValue(77);
+    fireEvent.change(select, { target: { value: '60' } });
+    expect(select).toHaveValue('60');
+    expect(screen.queryByLabelText(minutesLabel)).not.toBeInTheDocument();
+  });
+
   it('1. escala musical com missing-team abre Banda', () => {
     render(
       <ModernScaleForm
