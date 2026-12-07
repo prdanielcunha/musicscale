@@ -7,7 +7,7 @@ function song(id: string, title: string, options: Partial<Song> = {}): Song {
     id, title, organizationId: 'org_a', artist: 'Banda Teste',
     key: 'C', status: 'active', tagIds: [], lyrics: '', chords: '',
     chordsUrl: '', videoUrl: '', createdAt: '2026-12-01T00:00:00Z',
-    lastPlayed: null, createdBy: { uid: 'test', displayName: 'Test' },
+    lastPlayed: null, createdBy: { uid: 'test', displayName: 'Test', photoURL: null },
     ...options,
   };
 }
