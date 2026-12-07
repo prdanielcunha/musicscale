@@ -112,11 +112,12 @@ const mockCurrentUser: Partial<UserProfile> = {
   displayName: 'Current User'
 };
 
+let mockLegacyProfile = true;
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({
     user: mockCurrentUser,
     effectiveOrganizationId: 'org-1',
-    userProfile: { activeOrganizationId: 'org-1' },
+    userProfile: mockLegacyProfile ? { organizationId: 'org-1' } : { activeOrganizationId: 'org-1' },
     loading: false
   }),
   useLimits: () => ({ limits: {}, usage: {} })
@@ -192,6 +193,7 @@ vi.mock("../../components/billing/UserUsageBanner", () => ({
 describe('UsersPage Team Setup Integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockLegacyProfile = true;
     mockJoinRequests = [];
     mockLocation = createLocation(null);
     mockMusicRoles = [adminRole];
@@ -211,6 +213,7 @@ describe('UsersPage Team Setup Integration', () => {
   });
 
   it('loads the directory using canonical scope even without a legacy profile organizationId', async () => {
+    mockLegacyProfile = false;
     mockUsers = [createProfile({ uid: 'canonical-member', displayName: 'Canonical Member', email: 'canonical@example.test' })];
     render(<UsersPage />);
     await waitFor(() => expect(screen.getByText('canonical@example.test')).toBeVisible());
