@@ -109,6 +109,7 @@ let mockOrgOwnerId = 'owner-123';
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({
     user: mockCurrentUser,
+    effectiveOrganizationId: 'org-1',
     userProfile: { organizationId: 'org-1' }, organization: { ownerUserId: mockOrgOwnerId },
     loading: false
   }),

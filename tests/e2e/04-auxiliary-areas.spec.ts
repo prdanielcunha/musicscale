@@ -22,6 +22,8 @@ test.describe('Auxiliary Areas and Account', () => {
       await page.waitForURL('**/library');
       const main = page.locator('main');
       await expect(main.getByRole('heading', { name: 'Biblioteca Viva', level: 1 })).toBeVisible({ timeout: 30_000 });
+      // Exercise the grid gesture surface regardless of a persisted list preference.
+      await main.getByRole('button', { name: 'Visualização em Grade', exact: true }).click();
       const results = main.getByTestId('library-results');
       const title = 'Canção de Ensaio E2E';
       const song = results.getByRole('button', { name: title, exact: true });
@@ -45,7 +47,8 @@ test.describe('Auxiliary Areas and Account', () => {
       // and mouse activation. This verifies the app's gesture state machine, not
       // the physical touch digitizer.
       if (testInfo.project.name !== 'desktop-chromium') {
-        const card = results.locator('article').filter({ has: song });
+        const card = song.locator('xpath=ancestor::article[1]');
+        await expect(card).toBeVisible();
         const pointer = (type: string, x: number, y: number, id = 1, primary = true) =>
           card.dispatchEvent(type, {
             pointerType: 'touch', pointerId: id, isPrimary: primary,
