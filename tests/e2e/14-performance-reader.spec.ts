@@ -100,3 +100,70 @@ test('keeps solo accompaniment visible with tablature closed and exposes reader 
     await fixture.cleanup();
   }
 });
+
+test('searches from both scale readers, previews an unplanned song and preserves the stored setlist', async ({ page }, testInfo) => {
+  if (!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '') ||
+      process.env.GCLOUD_PROJECT !== 'demo-musicscale') {
+    throw new Error('Live search fixtures require the local demo Firestore emulator.');
+  }
+  if (!admin.apps.length) admin.initializeApp({ projectId: 'demo-musicscale' });
+  const db = admin.firestore();
+  const suffix = testInfo.project.name;
+  const first = db.collection('songs').doc('live_search_first_' + suffix);
+  const extra = db.collection('songs').doc('live_search_extra_' + suffix);
+  const scale = db.collection('scales').doc('live_search_scale_' + suffix);
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + 7);
+  const songFields = { organizationId: 'org_a', artist: 'Banda Sintética', key: 'C',
+    originalKey: 'C', selectedKey: 'C', bpm: 120, status: 'active', tagIds: [],
+    chordsUrl: '', videoUrl: '', createdAt: new Date().toISOString(), lastPlayed: null,
+    createdBy: { uid: 'user_leader_a', displayName: 'Líder A', photoURL: null } };
+  try {
+    const batch = db.batch();
+    batch.set(first, { ...songFields, title: 'Ensaio principal E2E ' + suffix,
+      lyrics: 'Cantamos juntos no ensaio', chords: '[Verso]\nC G\nCantamos juntos no ensaio' });
+    batch.set(extra, { ...songFields, title: 'Canção espontânea E2E ' + suffix,
+      lyrics: 'Letra espontânea de teste', chords: '[Verso]\nC G\nLetra espontânea de teste' });
+    batch.set(scale, { organizationId: 'org_a', title: 'Escala Live Search ' + suffix,
+      date: date.toISOString().split('T')[0], time: '19:00', startTime: '19:00',
+      status: 'published', songIds: [first.id], eventTypeId: 'type_a', locationId: 'loc_a',
+      eventNameId: 'name_a', createdAt: admin.firestore.FieldValue.serverTimestamp(), createdBy: 'user_leader_a' });
+    await batch.commit();
+    await loginAsLeaderA(page);
+    await page.goto('/scales/' + scale.id);
+    await page.getByTestId('performance-mode-button-' + first.id).click();
+    const reader = page.locator('[data-performance-mode="true"]');
+    const scroll = reader.getByTestId('chord-reader-scroll');
+    await expect(scroll).toBeVisible();
+    await revealControls(reader, scroll);
+    await reader.getByTestId('chords-live-search').click();
+    const dialog = page.getByRole('dialog', { name: 'Buscar música' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('searchbox').fill('canção espontânea e2e ' + suffix);
+    const open = dialog.getByRole('button', { name: 'Abrir Canção espontânea E2E ' + suffix + ' do repertório' });
+    await expect(open).toBeEnabled();
+    await captureFullPage(page, testInfo, 'live-search-chords');
+    await open.click();
+    const preview = page.getByTestId('live-repertoire-preview');
+    await expect(preview).toBeVisible();
+    await expect(preview.getByText('Letra espontânea de teste', { exact: true })).toBeVisible();
+    await captureFullPage(page, testInfo, 'live-search-temporary-chart');
+    await preview.getByRole('button', { name: 'Voltar à música da escala' }).click();
+    await expect(preview).toBeHidden();
+    await expect(scroll.getByText('Cantamos juntos no ensaio', { exact: true })).toBeVisible();
+    await revealControls(reader, scroll);
+    await reader.getByTestId('chord-reader-top-controls').getByRole('button', { name: 'Letra', exact: true }).click();
+    const lyrics = page.getByTestId('lyrics-reader-scroll');
+    await expect(lyrics.getByText('Cantamos juntos no ensaio', { exact: true })).toBeVisible();
+    await page.getByTestId('lyrics-live-search').click();
+    await dialog.getByRole('searchbox').fill('canção espontânea e2e ' + suffix);
+    await open.click();
+    await expect(preview.getByText('Letra espontânea de teste', { exact: true })).toBeVisible();
+    await captureFullPage(page, testInfo, 'live-search-temporary-lyrics');
+    await preview.getByRole('button', { name: 'Voltar à música da escala' }).click();
+    await expect(lyrics.getByText('Cantamos juntos no ensaio', { exact: true })).toBeVisible();
+    expect((await scale.get()).data()?.songIds).toEqual([first.id]);
+  } finally {
+    await Promise.all([scale.delete(), first.delete(), extra.delete()]);
+  }
+});
