@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { APP_VERSION, FEATURE_RELEASE } from '../../lib/appRelease';
 import { releaseNewsTranslations } from '../../locales/releaseNews';
+import { PINNED_PRODUCT_HIGHLIGHTS, RELEASE_DETAIL_GROUPS } from '../../lib/releaseSpotlight';
 // @ts-ignore Node ESM release utility intentionally has no TypeScript declaration.
 import { parseReleaseVersion, compareReleaseVersions } from '../../scripts/release-version-utils.mjs';
 
@@ -50,6 +51,32 @@ describe('release metadata', () => {
     expect(revision.pkg.version).toBe('0.2.1-beta.2');
     expect(revision.lock.version).toBe(revision.pkg.version);
     expect(revision.lock.packages[''].version).toBe(revision.pkg.version);
+  });
+
+  it('keeps operational corrections in the secondary release notes in every language', () => {
+    expect(RELEASE_DETAIL_GROUPS).toContain('operationalFixesBeta0114');
+    expect(PINNED_PRODUCT_HIGHLIGHTS.map(item => String(item.translationKey))).not.toContain('operationalFixesBeta0114');
+    for (const language of ['pt', 'en', 'es'] as const) {
+      const notes = releaseNewsTranslations[language].operationalFixesBeta0114.refinements;
+      expect(notes.title.trim().length).toBeGreaterThan(0);
+      expect(notes.items).toHaveLength(4);
+      for (const item of notes.items) {
+        expect(item.date).toMatch(/^\d{2}\/\d{2}$/);
+        expect(item.text.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('keeps the library stability hotfix secondary in every language', () => {
+    expect(RELEASE_DETAIL_GROUPS).toContain('libraryStabilityBeta0115');
+    expect(PINNED_PRODUCT_HIGHLIGHTS.map(item => String(item.translationKey))).not.toContain('libraryStabilityBeta0115');
+    for (const language of ['pt', 'en', 'es'] as const) {
+      const notes = releaseNewsTranslations[language].libraryStabilityBeta0115.refinements;
+      expect(notes.title.trim()).not.toBe('');
+      expect(notes.items).toHaveLength(1);
+      expect(notes.items[0].date).toBe('08/12');
+      expect(notes.items[0].text.trim()).not.toBe('');
+    }
   });
 
   it('provides the three NestTuner highlights and refinements in every language', () => {

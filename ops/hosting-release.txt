@@ -1,3 +1,9 @@
+MusicScale 0.11.5-beta.0 — candidata (08/12/2026)
+Correção funcional #643: invalidar resultados assíncronos de pesquisa e métricas da Biblioteca Viva ao sair da tela; regressão de navegação com leituras pendentes. Sem alterações em backend, permissões, regras, cobrança ou dados. Manter destaque de novidades existente. Publicar somente após QA integral do SHA candidato e da main, smoke Firebase e sincronização posterior.
+
+MusicScale 0.11.4-beta.0 — candidata (07/12/2026)
+Correção funcional da edição de duração personalizada de escalas e traduções PT/EN/ES (#635); gestos seguros da Biblioteca Viva com fallback acessível (#636); feedback de falhas de importação/exclusão, confirmação acessível, carregamento do diretório pela organização ativa canônica e verificação das superfícies operacionais (#637). Preserva integralmente beta.17. Publicar somente após QA completo dos SHAs exatos, integração em main e conferência das capturas reais, seguida por deploy Firebase, smoke, API e sincronização. Sem mudanças em backend, dados, regras, IAM ou cobrança. Não certifica hardware físico.
+
 MusicScale 0.11.3-beta.17 — 2026-12-06
 Hotfix do leitor (#632): acordes indivisíveis e alinhados à letra, ajuste responsivo de linhas longas, salvamento do tom no primeiro toque mesmo com controles recolhidos. Preserva beta.16. Publicar somente após QA integral da candidata e integração da #632 em main; confirmar deploy e smoke Firebase. Sem mudanças de motor de transposição, backend, Rules, IAM, permissões ou dados.
 
