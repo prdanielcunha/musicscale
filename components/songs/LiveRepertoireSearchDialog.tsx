@@ -6,6 +6,7 @@ import Modal from '../common/Modal';
 import { MusicalNote } from '../common/MusicalNote';
 import { buildLiveRepertoireIndex, searchLiveRepertoire } from '../../utils/liveRepertoireSearch';
 import { getReadableLyrics } from '../../utils/readableLyrics';
+import { LiveScaleInsertApiError } from '../../services/liveScaleInsertApi';
 import { ChordsRenderer, parseChordsAndLyrics } from './ChordsRenderer';
 
 export type LiveSearchSelection<T extends Song> =
@@ -23,6 +24,8 @@ interface Props<T extends Song> {
   onSelect: (selection: LiveSearchSelection<T>) => void;
   previewOutsideScale?: boolean;
   preferredFormat?: 'chords' | 'lyrics';
+  onSaveInsertion?: (song: T, placement: 'next' | 'end', idempotencyKey: string) => Promise<{ reconciled: boolean; changed: boolean }>;
+  canInsertNext?: boolean;
 }
 
 /** Keep the index and the query out of the live reader's idle render path. */
@@ -33,7 +36,7 @@ export function LiveRepertoireSearchDialog<T extends Song>(props: Props<T>) {
 
 function SearchSurface<T extends Song>({
   organizationId, library, scaleSongs, currentIndex, onClose, onSelect,
-  previewOutsideScale = false, preferredFormat = 'chords',
+  previewOutsideScale = false, preferredFormat = 'chords', onSaveInsertion, canInsertNext = false,
 }: Props<T>) {
   const { t } = useTranslation();
   const tr = (key: string, options?: Record<string, string | number>) =>
@@ -42,6 +45,12 @@ function SearchSurface<T extends Song>({
   const [query, setQuery] = useState('');
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [format, setFormat] = useState<'chords' | 'lyrics'>(preferredFormat);
+  const [saving, setSaving] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const savingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const requestKeys = useRef(new Map<string, string>());
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
   const inputRef = useRef<HTMLInputElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const preview = previewId ? library.find(item => item.id === previewId && item.organizationId === organizationId && item.status === 'active') : undefined;
@@ -59,10 +68,33 @@ function SearchSurface<T extends Song>({
     () => searchLiveRepertoire(index, organizationId, deferredQuery),
     [index, organizationId, deferredQuery],
   );
+  const save = async (placement: 'next' | 'end') => {
+    if (!preview || !onSaveInsertion || savingRef.current || (placement === 'next' && !canInsertNext)) return;
+    const scope = JSON.stringify([preview.id, placement, scaleSongs[currentIndex]?.id]);
+    let key = requestKeys.current.get(scope);
+    if (!key) { key = crypto.randomUUID(); requestKeys.current.set(scope, key); }
+    savingRef.current = true;
+    setSaving(true);
+    setSaveNotice(null);
+    try {
+      const result = await onSaveInsertion(preview, placement, key);
+      if (!mountedRef.current) return;
+      setSaveNotice(result.reconciled ? (result.changed ? 'insertSaved' : 'insertAlready') : 'insertRefreshRequired');
+      requestKeys.current.delete(scope);
+    } catch (error) {
+      if (!mountedRef.current) return;
+      setSaveNotice(error instanceof LiveScaleInsertApiError && error.status === 403 ? 'insertDenied' :
+        error instanceof LiveScaleInsertApiError && error.code === 'ANCHOR_CHANGED' ? 'insertAnchorChanged' : 'insertUnknown');
+    } finally {
+      savingRef.current = false;
+      if (mountedRef.current) setSaving(false);
+    }
+  };
   const select = (selection: LiveSearchSelection<T>) => {
     if (pending) return;
     if (previewOutsideScale && selection.kind === 'repertoire') {
       setFormat(preferredFormat);
+      setSaveNotice(null);
       setPreviewId(selection.song.id);
       return;
     }
@@ -70,10 +102,10 @@ function SearchSurface<T extends Song>({
   };
 
   return (
-    <Modal isOpen onClose={onClose} title={previewId ? tr('temporaryTitle') : tr('title')} maxWidth="max-w-lg" zIndexClass="z-[180]">
+    <Modal isOpen onClose={() => { if (!savingRef.current) onClose(); }} title={previewId ? tr('temporaryTitle') : tr('title')} maxWidth="max-w-lg" zIndexClass="z-[180]">
       {previewId ? (
         <div className="space-y-4" data-testid="live-repertoire-preview">
-          <button ref={backRef} type="button" onClick={() => setPreviewId(null)}
+          <button ref={backRef} type="button" disabled={saving} onClick={() => { setPreviewId(null); setSaveNotice(null); }}
             className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-violet-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300">
             <ChevronLeft size={18} aria-hidden="true" />{tr('backToSearch')}
           </button>
@@ -97,8 +129,21 @@ function SearchSurface<T extends Song>({
                 <ChordsRenderer parsedContent={parsedPreview} transpose={0} activeChordsColor="#fbbf24" activeLyricsColor="#f8fafc" className="text-base leading-relaxed" />
               </div>
             ) : <div className="whitespace-pre-wrap break-words text-base leading-relaxed text-slate-100">{previewLyrics || tr('noContent')}</div>}
+            {onSaveInsertion && (
+              <div className="space-y-2 rounded-[18px] border border-white/10 bg-white/[0.035] p-3">
+                <p className="text-xs text-slate-300">{tr('insertHint')}</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {canInsertNext && <button type="button" disabled={saving || scaleSongs.some(item => item.id === preview.id)}
+                    onClick={() => void save('next')} className="min-h-11 rounded-xl bg-violet-500/20 px-3 text-xs font-semibold text-violet-100 hover:bg-violet-500/30 disabled:opacity-40">{tr('insertNext')}</button>}
+                  <button type="button" disabled={saving || scaleSongs.some(item => item.id === preview.id)}
+                    onClick={() => void save('end')} className="min-h-11 rounded-xl border border-white/10 px-3 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40">{tr('insertEnd')}</button>
+                </div>
+                {saving && <p role="status" className="text-xs text-slate-300">{tr('insertSaving')}</p>}
+                {saveNotice && <p role={['insertDenied','insertAnchorChanged','insertUnknown'].includes(saveNotice) ? 'alert' : 'status'} className="text-xs leading-relaxed text-slate-200">{tr(saveNotice)}</p>}
+              </div>
+            )}
           </> : <p role="status" className="text-sm text-slate-400">{tr('unavailable')}</p>}
-          <button type="button" onClick={onClose} className="min-h-11 w-full rounded-xl bg-violet-400/15 px-3 text-sm font-semibold text-violet-100 hover:bg-violet-400/25 focus-visible:outline-2 focus-visible:outline-violet-300">{tr('returnToReader')}</button>
+          <button type="button" disabled={saving} onClick={onClose} className="min-h-11 w-full rounded-xl bg-violet-400/15 px-3 text-sm font-semibold text-violet-100 hover:bg-violet-400/25 focus-visible:outline-2 focus-visible:outline-violet-300">{tr('returnToReader')}</button>
         </div>
       ) : <div className="space-y-4" data-testid="live-repertoire-search">
         <label htmlFor={inputId} className="sr-only">{tr('input')}</label>

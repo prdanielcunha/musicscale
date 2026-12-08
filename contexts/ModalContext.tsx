@@ -285,6 +285,18 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   // In-modal navigation state
   const [scaleNavigationContext, setScaleNavigationContext] = useState<ScaleSongNavigationContext | null>(null);
+  const liveNavigationRef = React.useRef({ organizationId: effectiveOrganizationId, actorUid: user?.uid, context: scaleNavigationContext, currentSongId: songToView?.id });
+  liveNavigationRef.current = { organizationId: effectiveOrganizationId, actorUid: user?.uid, context: scaleNavigationContext, currentSongId: songToView?.id };
+  const reconcileReaderSetlist = useCallback((scope: { organizationId: string; actorUid: string; scaleId: string; currentSongId: string }, next: ScaleSongNavigationContext, mode: "chords" | "lyrics") => {
+    const active = liveNavigationRef.current;
+    if (active.organizationId !== scope.organizationId || active.actorUid !== scope.actorUid ||
+        active.context?.scaleId !== scope.scaleId || active.currentSongId !== scope.currentSongId ||
+        active.context.songs[active.context.currentIndex]?.id !== scope.currentSongId ||
+        next.scaleId !== scope.scaleId || next.songs[next.currentIndex]?.id !== scope.currentSongId) return false;
+    setSongOpenMode(mode);
+    setScaleNavigationContext(next);
+    return true;
+  }, []);
 
 
   // Chord Modals State
@@ -1113,6 +1125,7 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             onCreateScale={(song) => { setSongToView(null); setScaleNavigationContext(null); setStartInPerformanceMode(false); setSongOpenMode(undefined); navigate('/scales', { state: { preselectedSongIds: [song.id] } }); }}
             scaleContext={scaleNavigationContext}
             onNavigate={navigateToSongInScale}
+            onReconcileLiveSetlist={reconcileReaderSetlist}
             startInPerformanceMode={startInPerformanceMode}
             openMode={songOpenMode}
           />

@@ -63,6 +63,26 @@ describe('Live repertoire search dialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('keeps one idempotency key for a retry and only confirms a server-confirmed insertion', async () => {
+    const local = song('local', 'Esperança local');
+    const original = song('old', 'Canção da escala');
+    const onSaveInsertion = vi.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce({ changed: true, reconciled: true });
+    render(<LiveRepertoireSearchDialog isOpen organizationId="org_a" library={[local, original]}
+      scaleSongs={[original]} currentIndex={0} onSelect={vi.fn()} onClose={vi.fn()} previewOutsideScale
+      onSaveInsertion={onSaveInsertion} canInsertNext />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'esperanca' } });
+    const open = await screen.findByRole('button', { name: 'Abrir Esperança local do repertório' });
+    await waitFor(() => expect(open).toBeEnabled());
+    fireEvent.click(open);
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar como próxima' }));
+    await screen.findByText('Não foi possível confirmar a gravação. Tente novamente com a mesma ação.');
+    expect(screen.queryByText('Música incluída na escala.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar como próxima' }));
+    await screen.findByText('Música incluída na escala.');
+    expect(onSaveInsertion).toHaveBeenCalledTimes(2);
+    expect(onSaveInsertion.mock.calls[0][2]).toBe(onSaveInsertion.mock.calls[1][2]);
+  });
+
   it('has complete translated labels in all three languages', () => {
     const keys = Object.keys(premiumV2Translations.pt.liveSearch);
     for (const language of ['pt', 'en', 'es'] as const) {

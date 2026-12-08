@@ -75,6 +75,7 @@ export async function insertLiveScaleSong(params: {
           receipt.requestFingerprint !== fingerprint || !receipt.result) {
         throw new LiveInsertCommandError('IDEMPOTENCY_CONFLICT');
       }
+      if (scale.status !== 'published' || !scale.songIds?.includes(request.songId)) throw new LiveInsertCommandError('IDEMPOTENCY_CONFLICT');
       return { ...receipt.result, correlationId, fromCache: true } as LiveInsertResult;
     }
     const songSnap = await transaction.get(songRef);

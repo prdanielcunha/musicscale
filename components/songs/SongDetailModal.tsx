@@ -17,7 +17,7 @@ import { toEpochMillis } from "../../utils/chordEngine";
 import { useNavigate } from "react-router-dom";
 import { Layers3 } from "lucide-react";
 import { useMedleyStudioV2Pilot } from "../../hooks/useMedleyStudioV2Pilot";
-import type { PopulatedSong, PopulatedScale, ScaleSongNavigationContext } from "../../types";
+import type { PopulatedSong, PopulatedScale, Scale, ScaleSongNavigationContext } from "../../types";
 import { useApi } from "../../contexts/ApiContext";
 import { useMusic } from "../../contexts/MusicDataContext";
 import { useModals } from "../../contexts/ModalContext";
@@ -54,6 +54,10 @@ import { getReadableLyrics } from "../../utils/readableLyrics";
 import { RehearsalReferenceCard } from "./RehearsalReferenceCard";
 import Spinner from "../common/Spinner";
 import { LiveRepertoireSearchDialog } from "./LiveRepertoireSearchDialog";
+import { saveLiveScaleInsertion, LiveScaleInsertApiError } from "../../services/liveScaleInsertApi";
+import { doc, getDocFromServer } from "firebase/firestore";
+import { db } from "../../services/firebase";
+import { reconcileLiveSetlist } from "../../utils/reconcileLiveSetlist";
 
 // Icons
 const EditIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
@@ -271,6 +275,7 @@ interface SongDetailModalProps {
   onCreateScale: (song: PopulatedSong) => void;
   scaleContext: ScaleSongNavigationContext | null;
   onNavigate: (direction: "next" | "previous" | number) => void;
+  onReconcileLiveSetlist?: (scope: { organizationId: string; actorUid: string; scaleId: string; currentSongId: string }, next: ScaleSongNavigationContext, mode: "chords" | "lyrics") => boolean;
   startInPerformanceMode?: boolean;
   openMode?: "detail" | "lyrics" | "chords" | "performance";
 }
@@ -311,6 +316,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   onCreateScale,
   scaleContext,
   onNavigate,
+  onReconcileLiveSetlist,
   startInPerformanceMode,
   openMode,
 }) => {
@@ -344,6 +350,38 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   const liveSearchOpen = !!liveScope && liveSearchScope === liveScope;
   useEffect(() => { setLiveSearchScope(null); }, [liveScope]);
   const openLiveSearch = canSearchLive ? () => setLiveSearchScope(liveScope) : undefined;
+  const latestLiveScope = useRef(liveScope);
+  latestLiveScope.current = liveScope;
+  useEffect(() => () => { latestLiveScope.current = null; }, []);
+  const activeScale = scales.find(item => item.id === scaleContext?.scaleId);
+  const currentAnchor = scaleContext?.songs[scaleContext.currentIndex]?.id;
+  const mayRequestInsertion = !!(user?.uid && effectiveOrganizationId && scaleContext?.scaleId &&
+    activeScale?.status === "published" && onReconcileLiveSetlist &&
+    (canManageScales || activeScale.eventAssignments?.some(assignment =>
+      assignment.active === true && assignment.userId === user.uid &&
+      ["musical_instrument", "vocal", "leadership"].includes(assignment.functionCategory))));
+  const saveInsertion = async (candidate: PopulatedSong, placement: "next" | "end", idempotencyKey: string) => {
+    const scope = liveScope;
+    const scaleId = scaleContext?.scaleId;
+    const organizationId = effectiveOrganizationId;
+    const actorUid = user?.uid;
+    if (!scope || latestLiveScope.current !== scope || !mayRequestInsertion || !scaleId || !organizationId || !actorUid || !currentAnchor ||
+        candidate.organizationId !== organizationId || !scaleContext) throw new LiveScaleInsertApiError("SESSION_CHANGED", 401);
+    const result = await saveLiveScaleInsertion({ organizationId, scaleId, actorUid, idempotencyKey,
+      request: placement === "next" ? { songId: candidate.id, placement, anchorSongId: currentAnchor } : { songId: candidate.id, placement } });
+    if (latestLiveScope.current !== scope) return { changed: result.changed, reconciled: false };
+    try {
+      const snapshot = await getDocFromServer(doc(db, "scales", scaleId));
+      if (!snapshot.exists() || latestLiveScope.current !== scope) return { changed: result.changed, reconciled: false };
+      const savedScale = { ...snapshot.data(), id: snapshot.id } as Scale;
+      const next = reconcileLiveSetlist({ organizationId, savedScale, current: scaleContext, library: songs, insertedId: candidate.id });
+      const reconciled = !!next && !!onReconcileLiveSetlist?.({ organizationId, actorUid, scaleId, currentSongId: currentAnchor }, next, readerFormat);
+      return { changed: result.changed, reconciled };
+    } catch (error) {
+      logger.warn("Live insertion saved but reader refresh could not be confirmed", error);
+      return { changed: result.changed, reconciled: false };
+    }
+  };
   const songParts = useMemo(() => buildSongParts(song), [song]);
   const focusedSongParts = useMemo(
     () => getFocusedSongParts(songParts, scaleContext?.assignmentNames),
@@ -921,7 +959,9 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         <LiveRepertoireSearchDialog isOpen organizationId={effectiveOrganizationId} library={songs}
           scaleSongs={scaleContext.songs} currentIndex={scaleContext.currentIndex}
           preferredFormat={readerFormat} previewOutsideScale
-          onClose={() => setLiveSearchScope(null)}
+          onSaveInsertion={mayRequestInsertion ? saveInsertion : undefined}
+          canInsertNext={!!currentAnchor && !!activeScale?.songs.some(item => item.id === currentAnchor)}
+          onClose={() => { setLiveSearchScope(null); }}
           onSelect={selection => {
             if (selection.kind !== "scale") return;
             setLiveSearchScope(null);
