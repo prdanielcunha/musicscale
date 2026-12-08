@@ -67,6 +67,18 @@ describe('release metadata', () => {
     }
   });
 
+  it('keeps the library stability hotfix secondary in every language', () => {
+    expect(RELEASE_DETAIL_GROUPS).toContain('libraryStabilityBeta0115');
+    expect(PINNED_PRODUCT_HIGHLIGHTS.map(item => String(item.translationKey))).not.toContain('libraryStabilityBeta0115');
+    for (const language of ['pt', 'en', 'es'] as const) {
+      const notes = releaseNewsTranslations[language].libraryStabilityBeta0115.refinements;
+      expect(notes.title.trim()).not.toBe('');
+      expect(notes.items).toHaveLength(1);
+      expect(notes.items[0].date).toBe('08/12');
+      expect(notes.items[0].text.trim()).not.toBe('');
+    }
+  });
+
   it('provides the three NestTuner highlights and refinements in every language', () => {
     for (const language of ['pt', 'en', 'es'] as const) {
       const copy = releaseNewsTranslations[language].nestTunerBeta010;

@@ -364,9 +364,10 @@ export default function LibraryPage() {
   }, [viewMode]);
 
   useEffect(() => {
-    if (hasAccess) {
-      getGlobalLibraryMetrics().then(setMetrics).catch(console.error);
-    }
+    if (!hasAccess) return;
+    let active = true;
+    getGlobalLibraryMetrics().then(metrics => { if (active) setMetrics(metrics); }).catch(error => { if (active) console.error(error); });
+    return () => { active = false; };
   }, [hasAccess]);
 
   const loadSongs = async (
@@ -450,7 +451,12 @@ export default function LibraryPage() {
       void loadSongs(true, searchTerm);
     }, delay);
 
-    return () => window.clearTimeout(handler);
+    return () => {
+      window.clearTimeout(handler);
+      // Invalidate pending results on unmount, including the finally block.
+      requestGenerationRef.current++;
+      firstPageGenerationInFlightRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasAccess, searchTerm]);
 

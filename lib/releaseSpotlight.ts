@@ -44,6 +44,7 @@ export const PINNED_PRODUCT_HIGHLIGHTS = [
  * published, localized release copy rather than speculative marketing text.
  */
 export const RELEASE_DETAIL_GROUPS = [
+  'libraryStabilityBeta0115',
   'operationalFixesBeta0114',
   'nestTunerBeta010',
   'canonicalInvitesBeta09',
