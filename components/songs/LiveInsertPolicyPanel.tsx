@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Key } from 'react';
 import { ListMusic, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../common/Button';
@@ -6,6 +6,7 @@ import { accessLiveInsertionPolicy, LiveScaleInsertApiError } from '../../servic
 
 type State = { status: 'loading' | 'denied' | 'error' } | { status: 'ready'; enabled: boolean };
 export default function LiveInsertPolicyPanel({ organizationId, actorUid }: {
+  key?: Key;
   organizationId: string; actorUid: string;
 }) {
   const { t } = useTranslation();
