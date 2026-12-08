@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MusicScaleCommandService, ValidationError, PublishCommandError } from '../../services/server/scale/musicScaleCommandService.js';
 import { insertLiveScaleSong, LIVE_INSERT_PERMISSION } from '../../services/server/scale/liveScaleInsertCommand.js';
+import { accessLiveInsertPolicy, LIVE_INSERT_POLICIES, LIVE_INSERT_RECEIPTS, LIVE_INSERT_AUDIT } from '../../services/server/scale/liveScaleInsertPolicy.js';
 import { medleySourceRevision } from '../../utils/medleyModel.js';
 
 interface DocumentState {
@@ -1215,7 +1216,7 @@ describe('live insertion command — canonical transaction boundary', () => {
     });
     expect(dbState.get('songs/new')?.data.lastScheduledAt).toBe('2026-12-08');
     expect(await command()).toMatchObject({ changed: true, fromCache: true });
-    expect([...dbState.keys()].filter(key => key.includes('/audit_logs/'))).toHaveLength(1);
+    expect([...dbState.keys()].filter(key => key.startsWith(LIVE_INSERT_AUDIT + '/'))).toHaveLength(1);
     await expect(command({ songId: 'extra', placement: 'end' })).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' });
   });
   it('rejects replay after canonical permission revocation', async () => {
@@ -1238,6 +1239,27 @@ describe('live insertion command — canonical transaction boundary', () => {
     expect(txStats.conflicts).toBeGreaterThan(0);
     await command({ songId: 'extra', placement: 'end' }, 'req-2');
     expect(dbState.get('scales/live-scale')?.data.songIds).toEqual(['old', 'new', 'extra']);
-    expect([...dbState.keys()].filter(key => key.includes('/audit_logs/'))).toHaveLength(2);
+    expect([...dbState.keys()].filter(key => key.startsWith(LIVE_INSERT_AUDIT + '/'))).toHaveLength(2);
   });
+  it('allows canonical leadership to enable and revoke the organization-wide assigned-musician policy', async () => {
+    dbState.set('users/owner', { data: { name: 'Owner' }, version: 1 });
+    dbState.set('organizations/org-1/members/musician', { data: { status: 'active', organizationRole: 'member' }, version: 2 });
+    const db = mockDb as unknown as FirebaseFirestore.Firestore;
+    await expect(accessLiveInsertPolicy(db, { organizationId: 'org-1', uid: 'musician', allowAssignedMusicians: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(command()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(await accessLiveInsertPolicy(db, { organizationId: 'org-1', uid: 'owner' })).toMatchObject({ allowAssignedMusicians: false });
+    expect(await accessLiveInsertPolicy(db, { organizationId: 'org-1', uid: 'owner', allowAssignedMusicians: true })).toMatchObject({ allowAssignedMusicians: true });
+    expect(dbState.get(LIVE_INSERT_POLICIES + '/org-1')?.data.allowAssignedMusicians).toBe(true);
+    await command();
+    expect([...dbState.keys()].filter(key => key.startsWith(LIVE_INSERT_RECEIPTS + '/'))).toHaveLength(1);
+    expect([...dbState.keys()].filter(key => key.includes('/_commandReceipts/'))).toHaveLength(0);
+    await accessLiveInsertPolicy(db, { organizationId: 'org-1', uid: 'owner', allowAssignedMusicians: false });
+    await expect(command()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+  it('does not accept a mutable role-catalog grant as canonical leadership', async () => {
+    dbState.set('organizations/org-1/members/musician', { data: { status: 'active', organizationRole: 'member', roleId: 'legacy-leader' }, version: 2 });
+    dbState.set('roles/legacy-leader', { data: { organizationId: 'org-1', name: 'Líder', permissions: { canManageScales: true } }, version: 1 });
+    await expect(command()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
 });

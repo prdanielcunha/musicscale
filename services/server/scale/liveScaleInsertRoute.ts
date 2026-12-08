@@ -7,6 +7,7 @@ import { organizationHasEcosystemAccess } from '../ecosystemEntitlements.js';
 import { insertLiveScaleSong } from './liveScaleInsertCommand.js';
 import { parseLiveScaleInsertRequest } from './liveScaleInsertPlan.js';
 import { logger } from '../../../lib/logger.js';
+import { accessLiveInsertPolicy } from './liveScaleInsertPolicy.js';
 
 const validId = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
@@ -71,6 +72,39 @@ export function createLiveScaleInsertHandler(deps: Dependencies) {
       const code = String((error as { code?: string })?.code || '');
       if (Object.prototype.hasOwnProperty.call(errorStatus, code)) return reject(errorStatus[code], code);
       logger.error('[LiveScaleInsert] command failed', { correlationId, error });
+      return reject(503, 'LIVE_INSERT_UNAVAILABLE');
+    }
+  };
+}
+
+/** Read or set the tenant's dedicated opt-in; authorization is transactional. */
+export function createLiveScaleInsertPolicyHandler(deps: Dependencies) {
+  return async (req: Request, res: Response) => {
+    const correlationId = randomUUID();
+    res.set('Cache-Control', 'private, no-store');
+    const reject = (status: number, code: string) => res.status(status).json({ error: code, code, correlationId });
+    try {
+      const bearer = req.headers.authorization;
+      const orgId = req.headers['x-organization-id'];
+      if (typeof bearer !== 'string' || !/^Bearer\s+\S+$/.test(bearer)) return reject(401, 'UNAUTHORIZED');
+      if (!validId(orgId)) return reject(400, 'INVALID_REQUEST');
+      let enabled: boolean | undefined;
+      if (req.method === 'PUT') {
+        if (!req.body || typeof req.body.allowAssignedMusicians !== 'boolean' ||
+            Object.keys(req.body).length !== 1) return reject(400, 'INVALID_REQUEST');
+        enabled = req.body.allowAssignedMusicians;
+      } else if (req.method !== 'GET') return reject(405, 'METHOD_NOT_ALLOWED');
+      const decision = await (deps.authorize || resolveOrganizationAuthorization)(bearer, orgId, deps.db, deps.auth);
+      if (!decision.context || decision.error || !decision.context.isActive)
+        return reject(decision.statusCode || 403, decision.error || 'FORBIDDEN');
+      if (!(await (deps.entitled || canUseLiveInsertion)(deps.db, orgId))) return reject(403, 'MUSICSCALE_INACTIVE');
+      const result = await accessLiveInsertPolicy(deps.db, {
+        organizationId: orgId, uid: decision.context.uid, allowAssignedMusicians: enabled,
+      });
+      return res.status(200).json(result);
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'FORBIDDEN') return reject(403, 'FORBIDDEN');
+      logger.error('[LiveScaleInsert] policy request failed', { correlationId, error });
       return reject(503, 'LIVE_INSERT_UNAVAILABLE');
     }
   };

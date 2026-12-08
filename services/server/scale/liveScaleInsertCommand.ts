@@ -1,8 +1,8 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import type { Scale, Song } from '../../../types.js';
-import { normalizeOrganizationRole } from '../../../utils/rbac.js';
 import { IdempotencyService } from '../bandScale/idempotencyService.js';
 import { parseLiveScaleInsertRequest, planLiveScaleInsert } from './liveScaleInsertPlan.js';
+import { readLiveInsertActor, liveInsertPolicyRef, LIVE_INSERT_RECEIPTS, LIVE_INSERT_AUDIT } from './liveScaleInsertPolicy.js';
 
 export const LIVE_INSERT_PERMISSION = 'musicscale.live.insertSong';
 
@@ -14,9 +14,6 @@ class LiveInsertCommandError extends Error {
 }
 
 const validId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
-const blocked = (record: Record<string, unknown>) =>
-  record.disabled === true || record.removed === true || record.archived === true ||
-  ['disabled', 'suspended', 'archived', 'removed', 'inactive', 'cancelled'].includes(String(record.status || '').trim().toLowerCase());
 
 export interface LiveInsertResult {
   organizationId: string;
@@ -46,64 +43,39 @@ export async function insertLiveScaleSong(params: {
   const db = getFirestore();
   const fingerprint = IdempotencyService.getRequestFingerprint(request);
   const receiptId = IdempotencyService.getReceiptId(orgId, 'musicScale.liveInsert:' + idempotencyKey);
-  const orgRef = db.collection('organizations').doc(orgId);
-  const userRef = db.collection('users').doc(authUid);
-  const memberRef = orgRef.collection('members').doc(authUid);
+  const policyRef = liveInsertPolicyRef(db, orgId);
+  const receiptRef = db.collection(LIVE_INSERT_RECEIPTS).doc(receiptId);
   const scaleRef = db.collection('scales').doc(musicScaleId);
   const songRef = db.collection('songs').doc(request.songId);
 
   return db.runTransaction(async transaction => {
-    const [orgSnap, userSnap, memberSnap, scaleSnap] = await Promise.all([
-      transaction.get(orgRef), transaction.get(userRef), transaction.get(memberRef), transaction.get(scaleRef),
+    const [actor, scaleSnap, policySnap] = await Promise.all([
+      readLiveInsertActor(db, transaction, orgId, authUid),
+      transaction.get(scaleRef), transaction.get(policyRef),
     ]);
-    if (!orgSnap.exists || !userSnap.exists) throw new LiveInsertCommandError('FORBIDDEN');
-    const org = orgSnap.data() || {};
-    const user = userSnap.data() || {};
-    const member = memberSnap.data() || {};
-    if (blocked(org) || blocked(user) ||
-        [user.systemRole, user.ecosystemRole, user.globalRole].some(role => String(role || '').trim().toLowerCase() === 'ecosystem_support')) {
-      throw new LiveInsertCommandError('FORBIDDEN');
-    }
-    const owner = [org.ownerUid, org.ownerUserId, org.ownerId].includes(authUid);
-    const activeMember = memberSnap.exists && !blocked(member) &&
-      ['active', 'ativo'].includes(String(member.status || '').trim().toLowerCase()) &&
-      (!member.organizationId || member.organizationId === orgId) &&
-      (!member.uid || member.uid === authUid) && (!member.userId || member.userId === authUid);
-    if (!owner && !activeMember) throw new LiveInsertCommandError('FORBIDDEN');
-    if (memberSnap.exists && !activeMember) throw new LiveInsertCommandError('FORBIDDEN');
+    if (!actor) throw new LiveInsertCommandError('FORBIDDEN');
     if (!scaleSnap.exists) throw new LiveInsertCommandError('NOT_FOUND');
     const scale = scaleSnap.data() as Scale;
     if (scale.organizationId !== orgId) throw new LiveInsertCommandError('FORBIDDEN');
-    const role = normalizeOrganizationRole(member.organizationRole || member.role);
-    let manages = owner || ['owner', 'admin', 'leader'].includes(role);
-    // Preserve canonical MusicScale leadership when the Hub role is member.
-    if (!manages && activeMember && role === 'member') {
-      const projection = await transaction.get(orgRef.collection('musicscale_members').doc(authUid));
-      const profile = projection.data() || {};
-      const roleId = profile.roleId || profile.internalRoleId || member.roleId || member.internalRoleId;
-      if (validId(roleId)) {
-        const roleSnap = await transaction.get(db.collection('roles').doc(roleId));
-        const roleData = roleSnap.data() || {};
-        manages = roleSnap.exists && roleData.organizationId === orgId &&
-          normalizeOrganizationRole(roleData.name) === 'leader' && roleData.permissions?.canManageScales === true;
-      }
-    }
-    // Explicit, tenant-scoped opt-in is read from the server-owned Hub
-    // membership; an active musical assignment is required as well.
-    const delegated = activeMember && role === 'member' &&
-      member.permissions?.[LIVE_INSERT_PERMISSION] === true &&
+    const { user, member, role, manages } = actor;
+    const allowAssigned = policySnap.data()?.organizationId === orgId &&
+      policySnap.data()?.allowAssignedMusicians === true;
+    const delegated = role === 'member' &&
+      (member.permissions?.[LIVE_INSERT_PERMISSION] === true || allowAssigned) &&
       Array.isArray(scale.eventAssignments) && scale.eventAssignments.some(assignment =>
         assignment.active === true && assignment.userId === authUid &&
         ['musical_instrument', 'vocal', 'leadership'].includes(assignment.functionCategory));
     if (!manages && !delegated) throw new LiveInsertCommandError('FORBIDDEN');
 
-    const receipt = await IdempotencyService.getReceiptInTransaction<LiveInsertResult>(transaction, orgId, receiptId);
-    if (receipt) {
-      if (receipt.commandType !== 'musicScale.liveInsert' || receipt.authenticatedUserId !== authUid ||
-          receipt.entityId !== musicScaleId || receipt.requestFingerprint !== fingerprint) {
+    const receiptSnap = await transaction.get(receiptRef);
+    const receipt = receiptSnap.data();
+    if (receiptSnap.exists) {
+      if (!receipt || receipt.commandType !== 'musicScale.liveInsert' || receipt.organizationId !== orgId ||
+          receipt.authenticatedUserId !== authUid || receipt.entityId !== musicScaleId ||
+          receipt.requestFingerprint !== fingerprint || !receipt.result) {
         throw new LiveInsertCommandError('IDEMPOTENCY_CONFLICT');
       }
-      return { ...receipt.result, correlationId, fromCache: true };
+      return { ...receipt.result, correlationId, fromCache: true } as LiveInsertResult;
     }
     const songSnap = await transaction.get(songRef);
     if (!songSnap.exists) throw new LiveInsertCommandError('NOT_FOUND');
@@ -116,7 +88,7 @@ export async function insertLiveScaleSong(params: {
         lastModifiedAt: FieldValue.serverTimestamp(),
         lastModifiedBy: { uid: authUid, displayName: user.displayName || user.name || null, photoURL: user.photoURL || null },
       });
-      transaction.set(orgRef.collection('audit_logs').doc(), {
+      transaction.set(db.collection(LIVE_INSERT_AUDIT).doc(), {
         action: 'musicScale.liveInsert', entityType: 'scale', entityId: musicScaleId,
         organizationId: orgId, userId: authUid, songId: request.songId,
         placement: request.placement, correlationId, createdAt: FieldValue.serverTimestamp(),
@@ -128,9 +100,10 @@ export async function insertLiveScaleSong(params: {
     }
     const result: LiveInsertResult = { organizationId: orgId, musicScaleId, songId: request.songId,
       changed: planned.changed, fromCache: false, correlationId };
-    IdempotencyService.writeReceiptInTransaction(transaction, orgId, receiptId, {
+    transaction.set(receiptRef, {
       commandType: 'musicScale.liveInsert', organizationId: orgId, authenticatedUserId: authUid,
       entityId: musicScaleId, requestFingerprint: fingerprint, correlationId, result,
+      completedAt: FieldValue.serverTimestamp(),
     });
     return result;
   });
