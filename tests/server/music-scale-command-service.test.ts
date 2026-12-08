@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MusicScaleCommandService, ValidationError, PublishCommandError } from '../../services/server/scale/musicScaleCommandService.js';
+import { insertLiveScaleSong, LIVE_INSERT_PERMISSION } from '../../services/server/scale/liveScaleInsertCommand.js';
 import { medleySourceRevision } from '../../utils/medleyModel.js';
 
 interface DocumentState {
@@ -1183,4 +1184,60 @@ describe('MusicScaleCommandService (Backend)', () => {
     expect(dbState.get('bandScales/band-new')!.data.musicScaleId).toBeNull();
   });
 
+});
+
+describe('live insertion command — canonical transaction boundary', () => {
+  beforeEach(() => {
+    dbState.clear();
+    Object.assign(txStats, { callbackExecutions: 0, commitAttempts: 0, successfulCommits: 0, conflicts: 0 });
+    globalThis.resetMocks();
+    dbState.set('organizations/org-1', { data: { ownerUid: 'owner', status: 'active' }, version: 1 });
+    dbState.set('users/musician', { data: { name: 'Músico' }, version: 1 });
+    dbState.set('organizations/org-1/members/musician', { data: {
+      status: 'active', organizationRole: 'member', permissions: { [LIVE_INSERT_PERMISSION]: true },
+    }, version: 1 });
+    dbState.set('scales/live-scale', { data: {
+      organizationId: 'org-1', status: 'published', date: '2026-12-08',
+      songIds: ['old'], publishRevision: 3, observations: 'preserve',
+      songSettings: { old: { key: 'D' } },
+      eventAssignments: [{ active: true, userId: 'musician', functionCategory: 'vocal' }],
+    }, version: 1 });
+    for (const id of ['new', 'extra']) dbState.set('songs/' + id, { data: {
+      organizationId: 'org-1', status: 'active', lyrics: 'Letra', chords: 'C G',
+    }, version: 1 });
+  });
+  const command = (payload: unknown = { songId: 'new', placement: 'end' }, idempotencyKey = 'req-1') =>
+    insertLiveScaleSong({ authUid: 'musician', orgId: 'org-1', musicScaleId: 'live-scale', payload, idempotencyKey, correlationId: 'test' });
+  it('allows an explicitly delegated assigned vocalist, preserves scale fields and records one audit', async () => {
+    expect(await command()).toMatchObject({ changed: true, fromCache: false });
+    expect(dbState.get('scales/live-scale')?.data).toMatchObject({
+      songIds: ['old', 'new'], publishRevision: 3, observations: 'preserve', songSettings: { old: { key: 'D' } },
+    });
+    expect(dbState.get('songs/new')?.data.lastScheduledAt).toBe('2026-12-08');
+    expect(await command()).toMatchObject({ changed: true, fromCache: true });
+    expect([...dbState.keys()].filter(key => key.includes('/audit_logs/'))).toHaveLength(1);
+    await expect(command({ songId: 'extra', placement: 'end' })).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' });
+  });
+  it('rejects replay after canonical permission revocation', async () => {
+    await command();
+    dbState.set('organizations/org-1/members/musician', { data: { status: 'inactive', organizationRole: 'member' }, version: 2 });
+    await expect(command()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+  it('rejects ordinary members without explicit permission or musical assignment', async () => {
+    dbState.set('organizations/org-1/members/musician', { data: { status: 'active', organizationRole: 'member' }, version: 2 });
+    await expect(command()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    dbState.set('organizations/org-1/members/musician', { data: { status: 'active', organizationRole: 'member', permissions: { [LIVE_INSERT_PERMISSION]: true } }, version: 3 });
+    const current = dbState.get('scales/live-scale')!.data;
+    dbState.set('scales/live-scale', { data: { ...current, eventAssignments: [] }, version: 2 });
+    await expect(command()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(dbState.get('scales/live-scale')?.data.songIds).toEqual(['old']);
+  });
+  it('retries a conflict without duplicating writes, and preserves subsequent additions', async () => {
+    injectConflictBeforeCommitOnce('scales/live-scale');
+    await command();
+    expect(txStats.conflicts).toBeGreaterThan(0);
+    await command({ songId: 'extra', placement: 'end' }, 'req-2');
+    expect(dbState.get('scales/live-scale')?.data.songIds).toEqual(['old', 'new', 'extra']);
+    expect([...dbState.keys()].filter(key => key.includes('/audit_logs/'))).toHaveLength(2);
+  });
 });
