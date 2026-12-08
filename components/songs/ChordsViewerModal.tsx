@@ -1346,7 +1346,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             <CloseIcon className="size-5" />
           </button>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[18px] font-semibold leading-tight tracking-tight text-white md:text-[21px]" title={song.title}>{song.title}</h2>
+            <h2 className="truncate text-[18px] font-semibold leading-tight tracking-tight text-white md:text-[21px]" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={song.title}>{song.title}</h2>
             <p className="truncate text-[13px] leading-snug text-slate-400">{song.artist}</p>
           </div>
           {(isStagePadOpen || isStageMetronomeOpen) && (
@@ -1365,12 +1365,13 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
           <button
             type="button"
             aria-expanded={activeTab === "font"}
+            aria-label={t("readerDesign.tools")}
             aria-haspopup="dialog"
             onClick={openReaderTools}
             className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-violet-300/20 bg-violet-300/10 px-2.5 text-xs font-semibold text-violet-100 hover:bg-violet-300/20 focus-visible:outline-2 focus-visible:outline-violet-300"
           >
             <SlidersHorizontal size={16} aria-hidden="true" />
-            {t("readerDesign.tools")}
+            <span className="hidden sm:inline">{t("readerDesign.tools")}</span>
           </button>
         </div>
       </header>

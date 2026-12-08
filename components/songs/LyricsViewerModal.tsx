@@ -287,7 +287,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
             className={`flex-none h-[var(--reader-header)] pt-[env(safe-area-inset-top)] border-b border-white/[0.06] flex items-center justify-between gap-2 px-3 sm:px-6 bg-[#0A0A0C]/95 absolute top-0 inset-x-0 z-20 ${isNavVisible ? "" : "pointer-events-none"}` }
           >
             <div className="flex flex-col min-w-0 flex-1">
-              <h2 className="text-lg md:text-xl font-bold text-white tracking-tight truncate">
+              <h2 className="text-lg md:text-xl font-bold text-white tracking-tight truncate" title={song.title} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {song.title}
               </h2>
               <p className="text-xs sm:text-sm font-medium text-white/60 truncate tracking-wide mt-0.5">

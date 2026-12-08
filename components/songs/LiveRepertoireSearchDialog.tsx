@@ -103,9 +103,10 @@ function SearchSurface<T extends Song>({
   };
 
   return (
-    <Modal isOpen onClose={() => { if (!savingRef.current) onClose(); }} title={previewId ? tr('temporaryTitle') : tr('title')} maxWidth="max-w-lg" zIndexClass="z-[180]">
+    <Modal isOpen onClose={() => { if (!savingRef.current) onClose(); }} title={previewId ? tr('temporaryTitle') : tr('title')} maxWidth={previewId ? "max-w-4xl" : "max-w-lg"} fullHeight={!!previewId} noPadding={!!previewId} zIndexClass="z-[180]">
       {previewId ? (
-        <div className="space-y-4" data-testid="live-repertoire-preview">
+        <div className="flex h-full min-h-0 flex-col" data-testid="live-repertoire-preview">
+          <div className="shrink-0 space-y-2 border-b border-white/[0.06] px-4 pb-3 pt-2 sm:px-6">
           <button ref={backRef} type="button" disabled={saving} onClick={() => { setPreviewId(null); setSaveNotice(null); }}
             className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-violet-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300">
             <ChevronLeft size={18} aria-hidden="true" />{tr('backToSearch')}
@@ -114,7 +115,7 @@ function SearchSurface<T extends Song>({
             <div className="space-y-1">
               <h4 className="break-words text-xl font-semibold text-white">{preview.title}</h4>
               <p className="text-sm text-slate-400">{preview.artist}</p>
-              <p className="rounded-xl border border-violet-300/15 bg-violet-300/[0.06] p-3 text-xs leading-relaxed text-violet-100">{tr('temporaryHint')}</p>
+              <p className="text-xs leading-relaxed text-slate-400">{tr('temporaryHint')}</p>
             </div>
             {preview.chords?.trim() && previewLyrics && (
               <div role="group" aria-label={tr('format')} className="flex gap-1 rounded-xl border border-white/10 p-1">
@@ -124,14 +125,19 @@ function SearchSurface<T extends Song>({
                 ))}
               </div>
             )}
-            {showChords ? (
-              <div className="space-y-3">
+          </> : <p role="status" className="text-sm text-slate-400">{tr('unavailable')}</p>}
+          </div>
+          <div data-testid="live-preview-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 py-4 sm:px-6 sm:py-6">
+            {preview && (showChords ? (
+              <div className="mx-auto max-w-3xl space-y-3">
                 <p className="text-xs text-slate-400">{tr('storedChart')}</p>
-                <ChordsRenderer parsedContent={parsedPreview} transpose={0} activeChordsColor="#fbbf24" activeLyricsColor="#f8fafc" className="text-base leading-relaxed" />
+                <ChordsRenderer parsedContent={parsedPreview} transpose={0} activeChordsColor="#fbbf24" activeLyricsColor="#f8fafc" className="text-[19px] leading-relaxed" />
               </div>
-            ) : <div className="whitespace-pre-wrap break-words text-base leading-relaxed text-slate-100">{previewLyrics || tr('noContent')}</div>}
-            {onSaveInsertion && (
-              <div className="space-y-2 rounded-[18px] border border-white/10 bg-white/[0.035] p-3">
+            ) : <div className="mx-auto max-w-3xl whitespace-pre-wrap break-words text-[20px] font-semibold leading-relaxed text-slate-100">{previewLyrics || tr('noContent')}</div>)}
+          </div>
+          <div className="shrink-0 space-y-1.5 border-t border-white/[0.07] bg-[#121218] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+            {preview && onSaveInsertion && (
+              <div className="space-y-2">
                 <p className="text-xs text-slate-300">{tr('insertHint')}</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {canInsertNext && <Button type="button" disabled={saving || scaleSongs.some(item => item.id === preview.id)}
@@ -143,8 +149,8 @@ function SearchSurface<T extends Song>({
                 {saveNotice && <p role={['insertDenied','insertAnchorChanged','insertUnknown'].includes(saveNotice) ? 'alert' : 'status'} className="text-xs leading-relaxed text-slate-200">{tr(saveNotice)}</p>}
               </div>
             )}
-          </> : <p role="status" className="text-sm text-slate-400">{tr('unavailable')}</p>}
           <Button type="button" variant="ghost" disabled={saving} onClick={onClose} className="w-full whitespace-normal">{tr('returnToReader')}</Button>
+          </div>
         </div>
       ) : <div className="space-y-4" data-testid="live-repertoire-search">
         <label htmlFor={inputId} className="sr-only">{tr('input')}</label>
@@ -154,6 +160,7 @@ function SearchSurface<T extends Song>({
             autoComplete="off" spellCheck={false} enterKeyHint="search"
             onChange={event => setQuery(event.target.value)}
             placeholder={tr('placeholder')}
+            style={{ background: 'transparent', boxShadow: 'none', borderColor: 'transparent' }}
             className="min-h-12 min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-slate-400 [&::-webkit-search-cancel-button]:hidden" />
           {query && <button type="button" onClick={() => setQuery('')} aria-label={tr('clear')}
             className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-300 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300"><X size={17} aria-hidden="true" /></button>}
