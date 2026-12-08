@@ -123,7 +123,7 @@ test('searches from both scale readers, previews an unplanned song and preserves
     batch.set(first, { ...songFields, title: 'Ensaio principal E2E ' + suffix,
       lyrics: 'Cantamos juntos no ensaio', chords: '[Verso]\nC G\nCantamos juntos no ensaio' });
     batch.set(extra, { ...songFields, title: 'Canção espontânea E2E ' + suffix,
-      lyrics: 'Letra espontânea de teste', chords: '[Verso]\nC G\nLetra espontânea de teste' });
+      lyrics: 'Letra espontânea de teste', chords: '[Verso]\nC G Am F\nLetra espontânea de teste\n' + Array.from({ length: 28 }, (_, i) => 'C G Am F\nEstrofe sintética ' + (i + 1)).join('\n') });
     batch.set(scale, { organizationId: 'org_a', title: 'Escala Live Search ' + suffix,
       date: date.toISOString().split('T')[0], time: '19:00', startTime: '19:00',
       status: 'published', songIds: [first.id], eventTypeId: 'type_a', locationId: 'loc_a',
@@ -147,6 +147,23 @@ test('searches from both scale readers, previews an unplanned song and preserves
     const preview = page.getByTestId('live-repertoire-preview');
     await expect(preview).toBeVisible();
     await expect(preview.getByText('Letra espontânea de teste', { exact: true })).toBeVisible();
+    const temporaryScroll = preview.getByTestId('live-preview-scroll');
+    await expect(temporaryScroll).toBeVisible();
+    const key = preview.getByTestId('live-preview-key').locator('[data-musical-note]');
+    await expect(key).toHaveAttribute('data-musical-note', 'C');
+    await preview.getByRole('button', { name: 'Subir um semitom temporário' }).click();
+    await expect(key).toHaveAttribute('data-musical-note', /^(C#|Db)$/);
+    await expect(temporaryScroll.getByLabel(/^(C#|Db)\s+(G#|Ab)\s+(A#m|Bbm)\s+(F#|Gb)$/).first()).toBeVisible();
+    await preview.getByRole('button', { name: 'Aumentar texto temporário' }).click();
+    await expect(temporaryScroll.locator('[style*="font-size: 22px"]').first()).toBeVisible();
+    await preview.getByRole('button', { name: 'Iniciar rolagem temporária' }).click();
+    await expect.poll(async () => temporaryScroll.evaluate(el => el.scrollTop), { timeout: 8000 }).toBeGreaterThan(8);
+    await preview.getByRole('button', { name: 'Pausar rolagem temporária' }).click();
+    await expect(preview.getByRole('button', { name: 'Salvar como próxima' })).toBeInViewport();
+    await expect(preview.getByRole('button', { name: 'Voltar à música da escala' })).toBeInViewport();
+    expect((await extra.get()).data()?.key).toBe('C');
+    expect((await scale.get()).data()?.songIds).toEqual([first.id]);
+    await temporaryScroll.evaluate(el => { el.scrollTop = 0; });
     await captureFullPage(page, testInfo, 'live-search-temporary-chart');
     await preview.getByRole('button', { name: 'Voltar à música da escala' }).click();
     await expect(preview).toBeHidden();

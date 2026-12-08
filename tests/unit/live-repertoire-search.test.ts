@@ -63,3 +63,32 @@ describe('live repertoire search — read-only stage foundation', () => {
     expect(searchLiveRepertoire(index, 'org_a', '')).toEqual([]);
   });
 });
+
+describe('live search local latency budget — synthetic 1500-song repertoire', () => {
+  it('records index build and query p95, with representative title, artist, lyric and typo queries', () => {
+    const library = Array.from({ length: 1500 }, (_, i) => song('latency-' + i, 'Canção de esperança ' + i, {
+      artist: 'Grupo ' + (i % 67),
+      lyrics: Array.from({ length: 24 }, (_, line) => 'Verso ' + line + ' cantamos com alegria na presença de Deus ' + i).join('\n'),
+      chords: '[Verso]\nC G Am F\nCantamos com alegria\n'.repeat(18),
+    }));
+    const begin = performance.now();
+    const index = buildLiveRepertoireIndex('org_a', library, library.slice(0, 10));
+    const indexMs = performance.now() - begin;
+    const queries = ['esperança 1200', 'grupo 42', 'presença de Deus 1140', 'espernça', 'cancao de esperanca', ''];
+    // Warm up once; record twenty-four mixed queries, including fuzzy search.
+    for (const query of queries) searchLiveRepertoire(index, 'org_a', query);
+    const samples = Array.from({ length: 24 }, (_, i) => {
+      const start = performance.now();
+      const result = searchLiveRepertoire(index, 'org_a', queries[i % queries.length]);
+      const duration = performance.now() - start;
+      expect(result.length).toBeGreaterThan(0);
+      expect(result.length).toBeLessThanOrEqual(12);
+      return duration;
+    }).sort((a,b) => a-b);
+    const p95 = samples[Math.ceil(samples.length * .95) - 1];
+    console.info('LIVE_SEARCH_LATENCY', JSON.stringify({ songs: library.length, indexMs, queryP95Ms: p95, samples: samples.length }));
+    // CPU-only budget, not a claim about physical device or total UI latency.
+    expect(indexMs).toBeLessThan(500);
+    expect(p95).toBeLessThan(150);
+  }, 15000);
+});
