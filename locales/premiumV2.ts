@@ -1,5 +1,20 @@
 export const premiumV2Translations = {
   pt: {
+    liveInsertPolicy: {
+      title: "Inclusão de músicas durante o culto",
+      description: "Permitir que músicos e vocais escalados adicionem músicas ao repertório publicado, sem precisar editar a escala inteira.",
+      scope: "Acesso limitado a integrantes ativos com função musical na escala. As permissões individuais do Hub continuam válidas.",
+      loading: "Consultando permissão…",
+      loadError: "Não foi possível consultar a configuração.",
+      retry: "Tentar novamente",
+      enabled: "Permitido para integrantes escalados",
+      disabled: "Apenas responsáveis e integrantes com autorização individual",
+      enable: "Permitir inclusão",
+      disable: "Desativar inclusão coletiva",
+      saving: "Salvando…",
+      saved: "Configuração salva.",
+      saveError: "Não foi possível confirmar a gravação. Tente novamente.",
+    },
     syncStatus: {
       offline: "Offline (protegido)",
       slow: "Conexão lenta",
@@ -114,6 +129,21 @@ export const premiumV2Translations = {
     },
   },
   en: {
+    liveInsertPolicy: {
+      title: "Add songs during worship",
+      description: "Let scheduled musicians and singers add songs to the published setlist without granting full scale editing.",
+      scope: "Limited to active members with a musical assignment. Individual Hub grants remain valid.",
+      loading: "Checking permission…",
+      loadError: "Could not load the setting.",
+      retry: "Try again",
+      enabled: "Allowed for scheduled members",
+      disabled: "Managers and individually authorized members only",
+      enable: "Allow insertion",
+      disable: "Disable collective access",
+      saving: "Saving…",
+      saved: "Setting saved.",
+      saveError: "Could not confirm the save. Try again.",
+    },
     syncStatus: {
       offline: "Offline (protected)",
       slow: "Slow connection",
@@ -228,6 +258,21 @@ export const premiumV2Translations = {
     },
   },
   es: {
+    liveInsertPolicy: {
+      title: "Añadir canciones durante el culto",
+      description: "Permite a músicos y vocalistas programados añadir canciones al repertorio publicado sin editar toda la programación.",
+      scope: "Limitado a miembros activos con una asignación musical. Los permisos individuales del Hub siguen vigentes.",
+      loading: "Consultando permiso…",
+      loadError: "No se pudo consultar la configuración.",
+      retry: "Reintentar",
+      enabled: "Permitido para integrantes programados",
+      disabled: "Solo responsables e integrantes autorizados individualmente",
+      enable: "Permitir inclusión",
+      disable: "Desactivar acceso colectivo",
+      saving: "Guardando…",
+      saved: "Configuración guardada.",
+      saveError: "No se pudo confirmar el guardado. Inténtalo de nuevo.",
+    },
     syncStatus: {
       offline: "Sin conexión (protegido)",
       slow: "Conexión lenta",

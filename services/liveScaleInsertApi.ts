@@ -34,3 +34,27 @@ export async function saveLiveScaleInsertion(input: {
   }
   return body as LiveInsertResult;
 }
+
+export async function accessLiveInsertionPolicy(input: {
+  organizationId: string; actorUid: string; allowAssignedMusicians?: boolean; signal?: AbortSignal;
+}): Promise<{ organizationId: string; allowAssignedMusicians: boolean }> {
+  const actor = auth.currentUser;
+  if (!actor || actor.uid !== input.actorUid) throw new LiveScaleInsertApiError('SESSION_CHANGED', 401);
+  const token = await actor.getIdToken();
+  if (input.signal?.aborted || auth.currentUser?.uid !== input.actorUid) throw new LiveScaleInsertApiError('SESSION_CHANGED', 401);
+  const write = typeof input.allowAssignedMusicians === 'boolean';
+  const response = await fetch('/api/v1/music-scales/live-insert-policy', {
+    method: write ? 'PUT' : 'GET', cache: 'no-store', signal: input.signal,
+    headers: {
+      Authorization: 'Bearer ' + token, 'X-Organization-Id': input.organizationId,
+      ...(write ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(write ? { body: JSON.stringify({ allowAssignedMusicians: input.allowAssignedMusicians }) } : {}),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new LiveScaleInsertApiError(body?.code || body?.error || 'LIVE_INSERT_UNAVAILABLE', response.status, body?.correlationId);
+  if (input.signal?.aborted || auth.currentUser?.uid !== input.actorUid ||
+      body?.organizationId !== input.organizationId || typeof body.allowAssignedMusicians !== 'boolean')
+    throw new LiveScaleInsertApiError('INVALID_SERVER_RESPONSE', 502);
+  return body;
+}
