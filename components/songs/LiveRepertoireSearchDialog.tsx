@@ -1,5 +1,5 @@
 import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, ChevronLeft, Search, X } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, Minus, Plus, Play, Pause, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Song } from '../../types';
 import Modal from '../common/Modal';
@@ -9,6 +9,7 @@ import { buildLiveRepertoireIndex, searchLiveRepertoire } from '../../utils/live
 import { getReadableLyrics } from '../../utils/readableLyrics';
 import { LiveScaleInsertApiError } from '../../services/liveScaleInsertApi';
 import { ChordsRenderer, parseChordsAndLyrics } from './ChordsRenderer';
+import { prepareTemporaryLiveChart } from '../../utils/temporaryLiveChart';
 
 export type LiveSearchSelection<T extends Song> =
   | { kind: 'scale'; index: number }
@@ -46,6 +47,11 @@ function SearchSurface<T extends Song>({
   const [query, setQuery] = useState('');
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [format, setFormat] = useState<'chords' | 'lyrics'>(preferredFormat);
+  const [shift, setShift] = useState(0);
+  const [fontSize, setFontSize] = useState(20);
+  const [autoScroll, setAutoScroll] = useState(false);
+  const [scrollSpeed, setScrollSpeed] = useState(24);
+  const previewScrollRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const savingRef = useRef(false);
@@ -56,9 +62,30 @@ function SearchSurface<T extends Song>({
   const backRef = useRef<HTMLButtonElement>(null);
   const preview = previewId ? library.find(item => item.id === previewId && item.organizationId === organizationId && item.status === 'active') : undefined;
   const previewLyrics = useMemo(() => preview ? getReadableLyrics(preview) : '', [preview]);
-  const parsedPreview = useMemo(() => preview ? parseChordsAndLyrics(preview.chords || '', preview.tabs || []) : [], [preview]);
+  const chart = useMemo(() => preview ? prepareTemporaryLiveChart(preview, shift) : null, [preview, shift]);
+  const parsedPreview = useMemo(() => preview && chart ? parseChordsAndLyrics(chart.chords, preview.tabs || []) : [], [preview, chart]);
   const showChords = !!preview?.chords?.trim() && (format === 'chords' || !previewLyrics);
   useEffect(() => { if (previewId) backRef.current?.focus(); else inputRef.current?.focus(); }, [previewId]);
+  useEffect(() => {
+    if (!previewId || !preview || !autoScroll || saving) return;
+    const container = previewScrollRef.current;
+    if (!container) return;
+    let frame = 0, last: number | null = null, position = container.scrollTop;
+    const stop = () => setAutoScroll(false);
+    const visibility = () => { if (document.hidden) stop(); };
+    const step = (now: number) => {
+      if (document.hidden || !container.isConnected) { stop(); return; }
+      const max = Math.max(0, container.scrollHeight - container.clientHeight);
+      if (last !== null) position = Math.min(max, position + Math.min(48, Math.max(0, now - last)) * scrollSpeed / 1000);
+      container.scrollTop = position;
+      if (position >= max) { stop(); return; }
+      last = now;
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    document.addEventListener('visibilitychange', visibility);
+    return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', visibility); };
+  }, [previewId, preview, autoScroll, scrollSpeed, saving]);
   const deferredQuery = useDeferredValue(query);
   const pending = query !== deferredQuery;
   const index = useMemo(
@@ -76,6 +103,7 @@ function SearchSurface<T extends Song>({
     if (!key) { key = crypto.randomUUID(); requestKeys.current.set(scope, key); }
     savingRef.current = true;
     setSaving(true);
+    setAutoScroll(false);
     setSaveNotice(null);
     try {
       const result = await onSaveInsertion(preview, placement, key);
@@ -95,6 +123,8 @@ function SearchSurface<T extends Song>({
     if (pending) return;
     if (previewOutsideScale && selection.kind === 'repertoire') {
       setFormat(preferredFormat);
+      setShift(0);
+      setAutoScroll(false);
       setSaveNotice(null);
       setPreviewId(selection.song.id);
       return;
@@ -107,7 +137,7 @@ function SearchSurface<T extends Song>({
       {previewId ? (
         <div className="flex h-full min-h-0 flex-col" data-testid="live-repertoire-preview">
           <div className="shrink-0 space-y-2 border-b border-white/[0.06] px-4 pb-3 pt-2 sm:px-6">
-          <button ref={backRef} type="button" disabled={saving} onClick={() => { setPreviewId(null); setSaveNotice(null); }}
+          <button ref={backRef} type="button" disabled={saving} onClick={() => { setAutoScroll(false); setPreviewId(null); setSaveNotice(null); }}
             className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-violet-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300">
             <ChevronLeft size={18} aria-hidden="true" />{tr('backToSearch')}
           </button>
@@ -120,20 +150,46 @@ function SearchSurface<T extends Song>({
             {preview.chords?.trim() && previewLyrics && (
               <div role="group" aria-label={tr('format')} className="flex gap-1 rounded-xl border border-white/10 p-1">
                 {(['chords', 'lyrics'] as const).map(item => (
-                  <button key={item} type="button" aria-pressed={format === item} onClick={() => setFormat(item)}
+                  <button key={item} type="button" aria-pressed={format === item} onClick={() => { setAutoScroll(false); setFormat(item); }}
                     className="min-h-11 flex-1 rounded-lg text-sm font-semibold text-slate-300 hover:bg-white/10 aria-pressed:bg-violet-400/15 aria-pressed:text-white focus-visible:outline-2 focus-visible:outline-violet-300">{tr(item)}</button>
                 ))}
               </div>
             )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {showChords && chart?.key && <div role="group" aria-label={tr('temporaryKey')} className="flex items-center rounded-xl border border-white/10">
+                <button type="button" aria-label={tr('lowerKey')} disabled={!chart.canTranspose || shift <= -12 || saving} onClick={() => setShift(value => value - 1)}
+                  className="grid size-11 place-items-center text-slate-300 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-violet-300"><Minus size={16} /></button>
+                <span data-testid="live-preview-key" aria-live="polite" className="min-w-10 text-center text-sm font-semibold text-violet-200"><MusicalNote value={chart.key} /></span>
+                <button type="button" aria-label={tr('raiseKey')} disabled={!chart.canTranspose || shift >= 12 || saving} onClick={() => setShift(value => value + 1)}
+                  className="grid size-11 place-items-center text-slate-300 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-violet-300"><Plus size={16} /></button>
+              </div>}
+              <div role="group" aria-label={tr('textSize')} className="flex items-center rounded-xl border border-white/10">
+                <button type="button" aria-label={tr('smallerText')} disabled={fontSize <= 14} onClick={() => setFontSize(value => Math.max(14, value - 2))}
+                  className="grid size-11 place-items-center text-slate-300 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-violet-300"><Minus size={15} /></button>
+                <span className="min-w-10 text-center text-sm tabular-nums text-slate-200" aria-live="polite">{fontSize}</span>
+                <button type="button" aria-label={tr('largerText')} disabled={fontSize >= 44} onClick={() => setFontSize(value => Math.min(44, value + 2))}
+                  className="grid size-11 place-items-center text-slate-300 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-violet-300"><Plus size={15} /></button>
+              </div>
+              <button type="button" aria-pressed={autoScroll} aria-label={tr(autoScroll ? 'pauseScroll' : 'startScroll')} disabled={saving}
+                onClick={() => setAutoScroll(value => !value)} className="premium-interactive grid size-11 place-items-center rounded-xl border border-violet-300/20 bg-violet-300/10 text-violet-100 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-violet-300">
+                {autoScroll ? <Pause size={18} /> : <Play size={18} />}
+              </button>
+            </div>
+            {autoScroll && <label className="flex items-center gap-3 text-xs text-slate-400">{tr('scrollSpeed')}
+              <input type="range" min={12} max={60} step={12} value={scrollSpeed} onChange={event => setScrollSpeed(Number(event.target.value))}
+                className="min-w-0 flex-1 accent-violet-400" />
+            </label>}
           </> : <p role="status" className="text-sm text-slate-400">{tr('unavailable')}</p>}
           </div>
-          <div data-testid="live-preview-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 py-4 sm:px-6 sm:py-6">
+          <div ref={previewScrollRef} data-testid="live-preview-scroll" onPointerDown={() => setAutoScroll(false)} onWheel={() => setAutoScroll(false)}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 py-4 sm:px-6 sm:py-6">
             {preview && (showChords ? (
               <div className="mx-auto max-w-3xl space-y-3">
-                <p className="text-xs text-slate-400">{tr('storedChart')}</p>
-                <ChordsRenderer parsedContent={parsedPreview} transpose={0} activeChordsColor="#fbbf24" activeLyricsColor="#f8fafc" className="text-[19px] leading-relaxed" />
+                <p className="text-xs text-slate-400">{tr(chart?.canTranspose ? 'localChart' : 'storedChart')}</p>
+                <ChordsRenderer parsedContent={parsedPreview} transpose={chart?.shifted ? shift : 0} baseKey={chart?.baseKey} performanceKey={chart?.key}
+                  activeChordsColor="#fbbf24" activeLyricsColor="#f8fafc" className="leading-relaxed" style={{ fontSize }} />
               </div>
-            ) : <div className="mx-auto max-w-3xl whitespace-pre-wrap break-words text-[20px] font-semibold leading-relaxed text-slate-100">{previewLyrics || tr('noContent')}</div>)}
+            ) : <div className="mx-auto max-w-3xl whitespace-pre-wrap break-words font-semibold leading-relaxed text-slate-100" style={{ fontSize }}>{previewLyrics || tr('noContent')}</div>)}
           </div>
           <div className="shrink-0 space-y-1.5 border-t border-white/[0.07] bg-[#121218] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
             {preview && onSaveInsertion && (

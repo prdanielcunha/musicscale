@@ -83,6 +83,29 @@ describe('Live repertoire search dialog', () => {
     expect(onSaveInsertion.mock.calls[0][2]).toBe(onSaveInsertion.mock.calls[1][2]);
   });
 
+  it('adjusts a temporary chart without saving or mutating the repertoire', async () => {
+    const local = song('local', 'Esperança local', { chords: '[Verso]\nC G Am F\nCantamos no ensaio' });
+    const original = JSON.stringify(local);
+    const onSaveInsertion = vi.fn(), onSelect = vi.fn();
+    render(<LiveRepertoireSearchDialog isOpen organizationId="org_a" library={[local]}
+      scaleSongs={[]} currentIndex={0} onSelect={onSelect} onClose={vi.fn()} previewOutsideScale onSaveInsertion={onSaveInsertion} />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'esperanca' } });
+    const open = await screen.findByRole('button', { name: 'Abrir Esperança local do repertório' });
+    await waitFor(() => expect(open).toBeEnabled());
+    fireEvent.click(open);
+    expect(screen.getByTestId('live-preview-key')).toHaveTextContent('C');
+    fireEvent.click(screen.getByRole('button', { name: 'Subir um semitom temporário' }));
+    expect(screen.getByTestId('live-preview-key').querySelector('[data-musical-note]')).toHaveAttribute('data-musical-note', expect.stringMatching(/^(C#|Db)$/));
+    fireEvent.click(screen.getByRole('button', { name: 'Aumentar texto temporário' }));
+    expect(screen.getByTestId('live-preview-scroll').querySelector('[style*="font-size: 22px"]')).not.toBeNull();
+    expect(JSON.stringify(local)).toBe(original);
+    expect(onSaveInsertion).not.toHaveBeenCalled();
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar à busca' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir Esperança local do repertório' }));
+    expect(screen.getByTestId('live-preview-key').querySelector('[data-musical-note]')).toHaveAttribute('data-musical-note', 'C');
+  });
+
   it('has complete translated labels in all three languages', () => {
     const keys = Object.keys(premiumV2Translations.pt.liveSearch);
     for (const language of ['pt', 'en', 'es'] as const) {
