@@ -1,7 +1,13 @@
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import LibraryPage from '../../pages/LibraryPage';
+import * as libraryService from '../../services/globalLibraryService';
+vi.mock('../../services/globalLibraryService', async () => ({
+  ...await vi.importActual<typeof import('../../services/globalLibraryService')>('../../services/globalLibraryService'),
+  getGlobalSongs: vi.fn(),
+  getGlobalLibraryMetrics: vi.fn(),
+}));
 import * as AuthContext from '../../contexts/AuthContext';
 import * as MusicDataContext from '../../contexts/MusicDataContext';
 import * as CapabilityHook from '../../hooks/useCapability';
@@ -48,6 +54,8 @@ beforeEach(() => {
   cleanup();
   vi.clearAllMocks();
   searchParamsMock = new URLSearchParams();
+  vi.mocked(libraryService.getGlobalSongs).mockResolvedValue({ songs: [], lastVisible: undefined, hasMore: false } as Awaited<ReturnType<typeof libraryService.getGlobalSongs>>);
+  vi.mocked(libraryService.getGlobalLibraryMetrics).mockResolvedValue({ total: 0, completa: 0, cifra: 0, letra: 0 });
   
   vi.spyOn(AuthContext, 'useAuth').mockReturnValue({ organization: { id: 'org_1' } } as any);
   vi.spyOn(AuthContext, 'useFeatures').mockReturnValue({ canAccessGlobalLibrary: () => true } as any);
@@ -99,5 +107,23 @@ describe('LibraryPage intent=import', () => {
       // It should not focus if access is denied
       expect(mockSetSearchParams).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('LibraryPage async navigation', () => {
+  it('settles a pending search and initial metrics after unmount without issuing another request', async () => {
+    let finishSongs!: (value: Awaited<ReturnType<typeof libraryService.getGlobalSongs>>) => void;
+    let finishMetrics!: (value: Awaited<ReturnType<typeof libraryService.getGlobalLibraryMetrics>>) => void;
+    vi.mocked(libraryService.getGlobalSongs).mockImplementationOnce(() => new Promise(resolve => { finishSongs = resolve; }));
+    vi.mocked(libraryService.getGlobalLibraryMetrics).mockImplementationOnce(() => new Promise(resolve => { finishMetrics = resolve; }));
+    const view = render(<MemoryRouter><LibraryPage /></MemoryRouter>);
+    await waitFor(() => expect(libraryService.getGlobalSongs).toHaveBeenCalledTimes(1));
+    expect(libraryService.getGlobalLibraryMetrics).toHaveBeenCalled();
+    view.unmount();
+    await act(async () => {
+      finishSongs({ songs: [], lastVisible: undefined, hasMore: false } as Awaited<ReturnType<typeof libraryService.getGlobalSongs>>);
+      finishMetrics({ total: 12, completa: 5, cifra: 6, letra: 7 });
+    });
+    expect(libraryService.getGlobalSongs).toHaveBeenCalledTimes(1);
   });
 });
