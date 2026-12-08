@@ -163,7 +163,31 @@ test('searches from both scale readers, previews an unplanned song and preserves
     await preview.getByRole('button', { name: 'Voltar à música da escala' }).click();
     await expect(lyrics.getByText('Cantamos juntos no ensaio', { exact: true })).toBeVisible();
     expect((await scale.get()).data()?.songIds).toEqual([first.id]);
+
+    // Save through the real browser/API/emulator boundary, then confirm the
+    // active reader sees the server's setlist, without leaving the song.
+    await page.getByTestId('lyrics-live-search').click();
+    await dialog.getByRole('searchbox').fill('canção espontânea e2e ' + suffix);
+    await open.click();
+    await expect(preview.getByRole('button', { name: 'Salvar como próxima' })).toBeEnabled();
+    await preview.getByRole('button', { name: 'Salvar como próxima' }).click();
+    await expect(preview.getByText('Música incluída na escala.', { exact: true })).toBeVisible();
+    await expect.poll(async () => (await scale.get()).data()?.songIds).toEqual([first.id, extra.id]);
+    await captureFullPage(page, testInfo, 'live-search-saved');
+    await preview.getByRole('button', { name: 'Voltar à música da escala' }).click();
+    await expect(lyrics.getByText('Cantamos juntos no ensaio', { exact: true })).toBeVisible();
+    await page.getByTestId('lyrics-live-search').click();
+    const second = dialog.getByRole('button', { name: 'Abrir Canção espontânea E2E ' + suffix + ', posição 2' });
+    await expect(second).toBeEnabled();
+    await second.click();
+    await expect(lyrics.getByText('Letra espontânea de teste', { exact: true })).toBeVisible();
+    expect((await scale.get()).data()?.songIds).toEqual([first.id, extra.id]);
   } finally {
+    // Clean up only records for this synthetic scale, never shared fixtures.
+    for (const name of ['musicscale_live_insert_receipts', 'musicscale_live_insert_audit']) {
+      const records = await db.collection(name).where('entityId', '==', scale.id).get();
+      await Promise.all(records.docs.map(record => record.ref.delete()));
+    }
     await Promise.all([scale.delete(), first.delete(), extra.delete()]);
   }
 });

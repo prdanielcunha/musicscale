@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronLeft, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Song } from '../../types';
 import Modal from '../common/Modal';
+import Button from '../common/Button';
 import { MusicalNote } from '../common/MusicalNote';
 import { buildLiveRepertoireIndex, searchLiveRepertoire } from '../../utils/liveRepertoireSearch';
 import { getReadableLyrics } from '../../utils/readableLyrics';
@@ -133,17 +134,17 @@ function SearchSurface<T extends Song>({
               <div className="space-y-2 rounded-[18px] border border-white/10 bg-white/[0.035] p-3">
                 <p className="text-xs text-slate-300">{tr('insertHint')}</p>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {canInsertNext && <button type="button" disabled={saving || scaleSongs.some(item => item.id === preview.id)}
-                    onClick={() => void save('next')} className="min-h-11 rounded-xl bg-violet-500/20 px-3 text-xs font-semibold text-violet-100 hover:bg-violet-500/30 disabled:opacity-40">{tr('insertNext')}</button>}
-                  <button type="button" disabled={saving || scaleSongs.some(item => item.id === preview.id)}
-                    onClick={() => void save('end')} className="min-h-11 rounded-xl border border-white/10 px-3 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40">{tr('insertEnd')}</button>
+                  {canInsertNext && <Button type="button" disabled={saving || scaleSongs.some(item => item.id === preview.id)}
+                    onClick={() => void save('next')} className="min-w-0 whitespace-normal">{tr('insertNext')}</Button>}
+                  <Button type="button" variant={canInsertNext ? 'secondary' : 'primary'} disabled={saving || scaleSongs.some(item => item.id === preview.id)}
+                    onClick={() => void save('end')} className="min-w-0 whitespace-normal">{tr('insertEnd')}</Button>
                 </div>
                 {saving && <p role="status" className="text-xs text-slate-300">{tr('insertSaving')}</p>}
                 {saveNotice && <p role={['insertDenied','insertAnchorChanged','insertUnknown'].includes(saveNotice) ? 'alert' : 'status'} className="text-xs leading-relaxed text-slate-200">{tr(saveNotice)}</p>}
               </div>
             )}
           </> : <p role="status" className="text-sm text-slate-400">{tr('unavailable')}</p>}
-          <button type="button" disabled={saving} onClick={onClose} className="min-h-11 w-full rounded-xl bg-violet-400/15 px-3 text-sm font-semibold text-violet-100 hover:bg-violet-400/25 focus-visible:outline-2 focus-visible:outline-violet-300">{tr('returnToReader')}</button>
+          <Button type="button" variant="ghost" disabled={saving} onClick={onClose} className="w-full whitespace-normal">{tr('returnToReader')}</Button>
         </div>
       ) : <div className="space-y-4" data-testid="live-repertoire-search">
         <label htmlFor={inputId} className="sr-only">{tr('input')}</label>
@@ -170,17 +171,24 @@ function SearchSurface<T extends Song>({
               result.hasLocalChords ? tr('chords') : result.hasExternalChords ? tr('external') : '',
               result.hasReadableLyrics ? tr('lyrics') : '',
             ].filter(Boolean).join(' · ') || tr('noContent');
+            const note = result.key && <span className="grid min-h-10 min-w-10 shrink-0 place-items-center rounded-[13px] border border-indigo-400/15 bg-indigo-400/[0.08] px-2 text-sm font-semibold tabular-nums text-indigo-200"><MusicalNote value={result.key} /></span>;
+            const identity = <span className="min-w-0 flex-1 text-left">
+              <span className="block break-words text-[15px] font-semibold leading-snug tracking-[-0.015em] text-white">{song.title}</span>
+              <span className="mt-1 block break-words text-xs text-slate-400">{song.artist}</span>
+              <span className="mt-1.5 block text-[11px] leading-relaxed text-slate-400">{availability}</span>
+            </span>;
+            if (!result.occurrences.length) return (
+              <button key={song.id} type="button" disabled={pending || !(result.hasLocalChords || result.hasReadableLyrics)}
+                aria-label={tr('openNamed', { title: song.title })}
+                onClick={() => select({ kind: 'repertoire', song })}
+                className="premium-interactive flex min-h-[76px] w-full items-center gap-3 rounded-[16px] px-3 py-3 text-left hover:bg-white/[0.045] focus-visible:outline-2 focus-visible:outline-indigo-300 disabled:opacity-40 sm:px-4">
+                {identity}{note}<ArrowUpRight size={17} className="shrink-0 text-slate-400" aria-hidden="true" />
+              </button>
+            );
             return (
-              <div key={song.id} className="space-y-2 px-3 py-3 sm:px-4">
-                <div className="flex min-w-0 items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="break-words text-sm font-semibold leading-snug text-white">{song.title}</p>
-                    <p className="mt-1 break-words text-xs text-slate-400">{song.artist}</p>
-                    <p className="mt-1 text-xs text-slate-400">{availability}</p>
-                  </div>
-                  {result.key && <span className="shrink-0 rounded-xl bg-violet-400/10 px-3 py-2 text-sm font-semibold text-violet-200"><MusicalNote value={result.key} /></span>}
-                </div>
-                {result.occurrences.length ? (
+              <div key={song.id} className="space-y-2.5 px-3 py-3 sm:px-4">
+                <div className="flex min-w-0 items-center justify-between gap-3">{identity}{note}</div>
+                {(
                   <div className="flex flex-wrap gap-2">
                     {result.occurrences.map(occurrence => (
                       <button key={occurrence.index} type="button" disabled={pending}
@@ -193,13 +201,6 @@ function SearchSurface<T extends Song>({
                       </button>
                     ))}
                   </div>
-                ) : (
-                  <button type="button" disabled={pending || !(result.hasLocalChords || result.hasReadableLyrics)}
-                    aria-label={tr('openNamed', { title: song.title })}
-                    onClick={() => select({ kind: 'repertoire', song })}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-violet-400/10 px-3 text-xs font-semibold text-violet-100 hover:bg-violet-400/20 focus-visible:outline-2 focus-visible:outline-violet-300 disabled:opacity-40">
-                    <span>{tr('open')}</span><ArrowUpRight size={16} aria-hidden="true" />
-                  </button>
                 )}
               </div>
             );
