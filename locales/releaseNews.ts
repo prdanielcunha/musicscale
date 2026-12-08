@@ -1,5 +1,11 @@
 export const releaseNewsTranslations = {
   pt: {
+    libraryStabilityBeta0115: {
+      refinements: {
+        title: "Estabilidade da Biblioteca Viva",
+        items: [{ date: '08/12', text: "Melhor estabilidade ao sair da Biblioteca Viva enquanto uma pesquisa ou o carregamento inicial de métricas está em andamento." }],
+      },
+    },
     operationalFixesBeta0114: {
       refinements: {
         title: "Estabilidade e ajustes operacionais",
@@ -257,6 +263,12 @@ export const releaseNewsTranslations = {
     },
   },
   en: {
+    libraryStabilityBeta0115: {
+      refinements: {
+        title: "Live Library stability",
+        items: [{ date: '08/12', text: "Improved stability when leaving the Live Library while a search or the initial metrics request is still running." }],
+      },
+    },
     operationalFixesBeta0114: {
       refinements: {
         title: "Stability and operational fixes",
@@ -514,6 +526,12 @@ export const releaseNewsTranslations = {
     },
   },
   es: {
+    libraryStabilityBeta0115: {
+      refinements: {
+        title: "Estabilidad de la Biblioteca Viva",
+        items: [{ date: '08/12', text: "Mayor estabilidad al salir de la Biblioteca Viva mientras se realiza una búsqueda o la carga inicial de métricas." }],
+      },
+    },
     operationalFixesBeta0114: {
       refinements: {
         title: "Estabilidad y ajustes operativos",
