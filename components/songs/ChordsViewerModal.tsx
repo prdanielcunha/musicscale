@@ -14,7 +14,7 @@ import { motion, AnimatePresence } from "motion/react";
 import type { PopulatedSong, ScaleSongNavigationContext, ScoreDescriptor } from "../../types";
 import Button from "../common/Button";
 import Modal from "../common/Modal";
-import { AudioLines, ChevronLeft, ChevronRight, FileMusic, ListMusic, Pencil, Plus, Timer, Save, SlidersHorizontal, X } from "lucide-react";
+import { AudioLines, ChevronLeft, ChevronRight, FileMusic, ListMusic, Pencil, Plus, Timer, Save, SlidersHorizontal, Search, X } from "lucide-react";
 import { useToast } from "../../contexts/ToastContext";
 import { requestChordRepair } from "../../services/chordRepairClient";
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
@@ -220,6 +220,8 @@ import { RehearsalReferenceCard } from "./RehearsalReferenceCard";
 
 interface ChordsViewerModalProps {
   onShowLyrics?: () => void;
+  onOpenLiveSearch?: () => void;
+  liveSearchOpen?: boolean;
   isOpen: boolean;
   onClose: () => void;
   song: PopulatedSong | null;
@@ -235,7 +237,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   onClose,
   song,
   onSave,
-  onSongUpdate, onShowLyrics,
+  onSongUpdate, onShowLyrics, onOpenLiveSearch, liveSearchOpen = false,
   isSubmitting,
   scaleContext,
   onNavigate,
@@ -384,6 +386,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       isEditing ||
       isKeySaveOpen ||
       materialsOpen ||
+      liveSearchOpen ||
       isWorshipFlow ||
       isAutoScrolling ||
       activeTab !== "none" ||
@@ -409,6 +412,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     isStagePadOpen,
     isKeySaveOpen,
     materialsOpen,
+    liveSearchOpen,
     controlsActivityTick,
     song?.id,
   ]);
@@ -598,7 +602,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (materialsOpen || songOrderOpen || activeTab !== "none") return;
+      if (liveSearchOpen || materialsOpen || songOrderOpen || activeTab !== "none") return;
       if (isStagePadOpen || isStageMetronomeOpen) {
         if (e.key === "Escape") {
           setIsStagePadOpen(false);
@@ -672,7 +676,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isEditing, isKeySaveOpen, scaleContext, onNavigate, materialsOpen, songOrderOpen, activeTab, isStagePadOpen, isStageMetronomeOpen, markControlsActivity]);
+  }, [isOpen, isEditing, isKeySaveOpen, scaleContext, onNavigate, materialsOpen, songOrderOpen, activeTab, isStagePadOpen, isStageMetronomeOpen, markControlsActivity, liveSearchOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -1342,7 +1346,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             <CloseIcon className="size-5" />
           </button>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[18px] font-semibold leading-tight tracking-tight text-white md:text-[21px]" title={song.title}>{song.title}</h2>
+            <h2 className="truncate text-[18px] font-semibold leading-tight tracking-tight text-white md:text-[21px]" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={song.title}>{song.title}</h2>
             <p className="truncate text-[13px] leading-snug text-slate-400">{song.artist}</p>
           </div>
           {(isStagePadOpen || isStageMetronomeOpen) && (
@@ -1351,15 +1355,23 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               {isStagePadOpen ? 'PAD' : t('readerDesign.metronome')} <span aria-hidden="true">×</span>
             </button>
           )}
+          {onOpenLiveSearch && !isEditing && !isStagePadOpen && !isStageMetronomeOpen && (
+            <button type="button" aria-label={t("premiumV2.liveSearch.title")} aria-haspopup="dialog"
+              data-testid="chords-live-search" onClick={() => { setIsAutoScrolling(false); markControlsActivity(); onOpenLiveSearch(); }}
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-violet-200 hover:bg-violet-300/15 focus-visible:outline-2 focus-visible:outline-violet-300">
+              <Search size={19} aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             aria-expanded={activeTab === "font"}
+            aria-label={t("readerDesign.tools")}
             aria-haspopup="dialog"
             onClick={openReaderTools}
             className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-violet-300/20 bg-violet-300/10 px-2.5 text-xs font-semibold text-violet-100 hover:bg-violet-300/20 focus-visible:outline-2 focus-visible:outline-violet-300"
           >
             <SlidersHorizontal size={16} aria-hidden="true" />
-            {t("readerDesign.tools")}
+            <span className="hidden sm:inline">{t("readerDesign.tools")}</span>
           </button>
         </div>
       </header>

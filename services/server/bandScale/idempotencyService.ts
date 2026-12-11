@@ -6,7 +6,7 @@ import type { ConnectScaleReceiptOutbox } from '../connect/durableScaleOutbox.js
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue | undefined };
 
 export interface CommandReceipt<TResult = unknown> {
-  commandType: "bandScale.create" | "bandScale.update" | "musicScale.publish" | "musicScale.save" | "musicScale.respondOwn";
+  commandType: "bandScale.create" | "bandScale.update" | "musicScale.publish" | "musicScale.save" | "musicScale.respondOwn" | "musicScale.liveInsert";
   organizationId: string;
   userId?: string;
   authenticatedUserId?: string;

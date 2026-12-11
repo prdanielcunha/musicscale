@@ -12,7 +12,7 @@ import {
 } from "./ChordsRenderer";
 import { 
   CopyIcon, X, Settings2, Play, Pause, ChevronLeft, ChevronRight,
-  AlignLeft, AlignCenter, Type, Minus, Plus, Maximize, Minimize 
+  AlignLeft, AlignCenter, Type, Minus, Plus, Maximize, Minimize, Search 
 } from "lucide-react";
 
 interface LyricsViewerModalProps {
@@ -22,6 +22,8 @@ interface LyricsViewerModalProps {
   scaleContext?: ScaleSongNavigationContext | null;
   onNavigate?: (direction: "next" | "previous" | number) => void;
   onShowChords?: () => void;
+  onOpenLiveSearch?: () => void;
+  liveSearchOpen?: boolean;
 }
 
 interface LyricsSettings {
@@ -68,7 +70,7 @@ const useFullscreen = () => {
 const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
   isOpen,
   onClose,
-  song, scaleContext, onNavigate, onShowChords,
+  song, scaleContext, onNavigate, onShowChords, onOpenLiveSearch, liveSearchOpen = false,
 }) => {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
@@ -238,7 +240,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
   const navTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    if (isAutoScrolling && isFullscreen && !showSettings) {
+    if (isAutoScrolling && isFullscreen && !showSettings && !liveSearchOpen) {
       navTimeoutRef.current = setTimeout(() => setIsNavVisible(false), 3000);
     } else {
       setIsNavVisible(true);
@@ -246,11 +248,11 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
     return () => {
       if (navTimeoutRef.current) clearTimeout(navTimeoutRef.current);
     };
-  }, [isAutoScrolling, isFullscreen, showSettings]);
+  }, [isAutoScrolling, isFullscreen, showSettings, liveSearchOpen]);
 
   const handleInteraction = () => {
     setIsNavVisible(true);
-    if (isAutoScrolling && isFullscreen && !showSettings) {
+    if (isAutoScrolling && isFullscreen && !showSettings && !liveSearchOpen) {
       if (navTimeoutRef.current) clearTimeout(navTimeoutRef.current);
       navTimeoutRef.current = setTimeout(() => setIsNavVisible(false), 3000);
     }
@@ -285,7 +287,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
             className={`flex-none h-[var(--reader-header)] pt-[env(safe-area-inset-top)] border-b border-white/[0.06] flex items-center justify-between gap-2 px-3 sm:px-6 bg-[#0A0A0C]/95 absolute top-0 inset-x-0 z-20 ${isNavVisible ? "" : "pointer-events-none"}` }
           >
             <div className="flex flex-col min-w-0 flex-1">
-              <h2 className="text-lg md:text-xl font-bold text-white tracking-tight truncate">
+              <h2 className="text-lg md:text-xl font-bold text-white tracking-tight truncate" title={song.title} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {song.title}
               </h2>
               <p className="text-xs sm:text-sm font-medium text-white/60 truncate tracking-wide mt-0.5">
@@ -468,6 +470,9 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
                         disabled={scaleContext.currentIndex <= 0} onClick={() => onNavigate("previous")}>
                         <ChevronLeft size={18} aria-hidden />
                       </button>
+                      {onOpenLiveSearch && <button type="button" aria-label={t("premiumV2.liveSearch.title")} aria-haspopup="dialog" data-testid="lyrics-live-search"
+                        onClick={() => { setIsAutoScrolling(false); setShowSettings(false); onOpenLiveSearch(); }}
+                        className="grid size-11 place-items-center rounded-xl text-violet-200 hover:bg-violet-300/10 focus-visible:outline-2 focus-visible:outline-violet-300"><Search size={18} aria-hidden="true" /></button>}
                       <span aria-live="polite" className="px-1 text-xs font-semibold tabular-nums text-slate-300">
                         {scaleContext.currentIndex + 1} / {scaleContext.songs.length}
                       </span>
