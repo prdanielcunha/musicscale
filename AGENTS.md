@@ -144,3 +144,9 @@ Current conformance: MusicScale already provides native Google entry. Preserve i
 
 ## Connect source recovery
 The independent worker is `services/server/connect/runIndependentScaleRecovery.ts`, bundled into the Cloud Run image. Only the protected production workflow may invoke its IAM-authenticated job; copy approved source-only configuration from the exact Ready serving revision. Never enable the source flag, install credentials, broaden IAM or infer operator mappings as a side effect. Tenant receipt cursor and event leases must stay durable. GitHub cron is best effort; OFF/no-op and synthetic tests are not evidence of live recovery.
+
+## Autoridade comercial MillionsNest — leitura obrigatória
+
+Antes de modificar preços, produtos, serviços, planos, promoções, vitrine, orçamento, checkout ou atendimento comercial, leia a [norma comercial permanente do Hub](https://github.com/prdanielcunha/millionsnest/blob/main/docs/ECOSYSTEM_COMMERCIAL_CATALOG_STANDARD.md). O MusicScale ainda utiliza o catálogo SaaS do Hub em `prdanielcunha/millionsnest/src/lib/pricingCatalog.ts` e a configuração Stripe efetiva. Para alterar planos, adicionais ou promoções, coordene a mudança no Hub/Stripe e valide checkout, assinatura e entitlements. Não edite apenas a landing page ou um preço local. A migração para a Central Comercial Firestore não foi realizada; não altere assinaturas existentes.
+
+Não crie tabelas comerciais paralelas. Preserve contratos existentes, regras de segurança e release deste repositório; valide a fonte vigente e a paridade dos canais. Esta diretriz não autoriza novas cobranças ou mudanças de infraestrutura.
