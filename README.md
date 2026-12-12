@@ -112,3 +112,9 @@ Consulte os documentos em `/docs` para manuais técnicos focados:
 
 ### Recuperação independente Connect
 O worker de origem pode recuperar `scale.published` e `scale.presence_pending` sem visitas ao app, pelo job IAM autenticado e cron protegido descritos em `docs/CONNECT_DURABLE_SCALE_OUTBOX.md`. Mantém a origem OFF por padrão e não ativa WhatsApp ou Push.
+
+## Autoridade comercial MillionsNest — leitura obrigatória
+
+Antes de modificar preços, produtos, serviços, planos, promoções, vitrine, orçamento, checkout ou atendimento comercial, leia a [norma comercial permanente do Hub](https://github.com/prdanielcunha/millionsnest/blob/main/docs/ECOSYSTEM_COMMERCIAL_CATALOG_STANDARD.md). O MusicScale ainda utiliza o catálogo SaaS do Hub em `prdanielcunha/millionsnest/src/lib/pricingCatalog.ts` e a configuração Stripe efetiva. Para alterar planos, adicionais ou promoções, coordene a mudança no Hub/Stripe e valide checkout, assinatura e entitlements. Não edite apenas a landing page ou um preço local. A migração para a Central Comercial Firestore não foi realizada; não altere assinaturas existentes.
+
+Não crie tabelas comerciais paralelas. Preserve contratos existentes, regras de segurança e release deste repositório; valide a fonte vigente e a paridade dos canais. Esta diretriz não autoriza novas cobranças ou mudanças de infraestrutura.
