@@ -149,6 +149,9 @@ test('searches from both scale readers, previews an unplanned song and preserves
     await expect(preview.getByText('Letra espontânea de teste', { exact: true })).toBeVisible();
     const temporaryScroll = preview.getByTestId('live-preview-scroll');
     await expect(temporaryScroll).toBeVisible();
+    // Presence in the DOM does not prove the sticky controls leave room to read.
+    await expect(temporaryScroll.getByLabel(/^C\s+G\s+Am\s+F$/).first()).toBeInViewport({ ratio: 0.9 });
+    await expect(temporaryScroll.getByText('Letra espontânea de teste', { exact: true })).toBeInViewport({ ratio: 0.9 });
     const key = preview.getByTestId('live-preview-key').locator('[data-musical-note]');
     await expect(key).toHaveAttribute('data-musical-note', 'C');
     await preview.getByRole('button', { name: 'Subir um semitom temporário' }).click();
@@ -164,6 +167,7 @@ test('searches from both scale readers, previews an unplanned song and preserves
     expect((await extra.get()).data()?.key).toBe('C');
     expect((await scale.get()).data()?.songIds).toEqual([first.id]);
     await temporaryScroll.evaluate(el => { el.scrollTop = 0; });
+    await expect(temporaryScroll.getByLabel(/^(C#|Db)\s+(G#|Ab)\s+(A#m|Bbm)\s+(F#|Gb)$/).first()).toBeInViewport({ ratio: 0.9 });
     await captureFullPage(page, testInfo, 'live-search-temporary-chart');
     await preview.getByRole('button', { name: 'Voltar à música da escala' }).click();
     await expect(preview).toBeHidden();
@@ -176,6 +180,7 @@ test('searches from both scale readers, previews an unplanned song and preserves
     await dialog.getByRole('searchbox').fill('canção espontânea e2e ' + suffix);
     await open.click();
     await expect(preview.getByText('Letra espontânea de teste', { exact: true })).toBeVisible();
+    await expect(preview.getByTestId('live-preview-scroll').getByText('Letra espontânea de teste', { exact: true })).toBeInViewport({ ratio: 0.9 });
     await captureFullPage(page, testInfo, 'live-search-temporary-lyrics');
     await preview.getByRole('button', { name: 'Voltar à música da escala' }).click();
     await expect(lyrics.getByText('Cantamos juntos no ensaio', { exact: true })).toBeVisible();

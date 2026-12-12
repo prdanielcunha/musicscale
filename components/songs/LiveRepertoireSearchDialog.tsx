@@ -136,17 +136,19 @@ function SearchSurface<T extends Song>({
     <Modal isOpen onClose={() => { if (!savingRef.current) onClose(); }} title={previewId ? tr('temporaryTitle') : tr('title')} maxWidth={previewId ? "max-w-4xl" : "max-w-lg"} fullHeight={!!previewId} noPadding={!!previewId} zIndexClass="z-[180]">
       {previewId ? (
         <div className="flex h-full min-h-0 flex-col" data-testid="live-repertoire-preview">
-          <div className="shrink-0 space-y-2 border-b border-white/[0.06] px-4 pb-3 pt-2 sm:px-6">
-          <button ref={backRef} type="button" disabled={saving} onClick={() => { setAutoScroll(false); setPreviewId(null); setSaveNotice(null); }}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-violet-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300">
-            <ChevronLeft size={18} aria-hidden="true" />{tr('backToSearch')}
-          </button>
-          {preview ? <>
-            <div className="space-y-1">
-              <h4 className="break-words text-xl font-semibold text-white">{preview.title}</h4>
-              <p className="text-sm text-slate-400">{preview.artist}</p>
-              <p className="text-xs leading-relaxed text-slate-400">{tr('temporaryHint')}</p>
+          <div className="shrink-0 space-y-2 border-b border-white/[0.06] px-3 pb-2 pt-2 sm:px-6 sm:pb-3">
+            <div className="flex items-start gap-2 sm:block">
+              <button ref={backRef} type="button" disabled={saving} onClick={() => { setAutoScroll(false); setPreviewId(null); setSaveNotice(null); }}
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-violet-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300 sm:px-3">
+                <ChevronLeft size={18} aria-hidden="true" /><span className="sr-only sm:not-sr-only">{tr('backToSearch')}</span>
+              </button>
+              {preview && <div className="min-w-0 flex-1 sm:mt-1">
+                <h4 className="break-words text-base font-semibold leading-snug text-white sm:text-xl">{preview.title}</h4>
+                <p className="text-xs text-slate-400 sm:text-sm">{preview.artist}</p>
+              </div>}
             </div>
+            {preview ? <>
+              <p className="text-xs leading-snug text-slate-400">{tr('temporaryHint')}</p>
             {preview.chords?.trim() && previewLyrics && (
               <div role="group" aria-label={tr('format')} className="flex gap-1 rounded-xl border border-white/10 p-1">
                 {(['chords', 'lyrics'] as const).map(item => (
@@ -155,18 +157,18 @@ function SearchSurface<T extends Song>({
                 ))}
               </div>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-1 sm:gap-2">
               {showChords && chart?.key && <div role="group" aria-label={tr('temporaryKey')} className="flex items-center rounded-xl border border-white/10">
                 <button type="button" aria-label={tr('lowerKey')} disabled={!chart.canTranspose || shift <= -12 || saving} onClick={() => setShift(value => value - 1)}
                   className="grid size-11 place-items-center text-slate-300 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-violet-300"><Minus size={16} /></button>
-                <span data-testid="live-preview-key" aria-live="polite" className="min-w-10 text-center text-sm font-semibold text-violet-200"><MusicalNote value={chart.key} /></span>
+                <span data-testid="live-preview-key" aria-live="polite" className="min-w-6 text-center text-sm sm:min-w-10 font-semibold text-violet-200"><MusicalNote value={chart.key} /></span>
                 <button type="button" aria-label={tr('raiseKey')} disabled={!chart.canTranspose || shift >= 12 || saving} onClick={() => setShift(value => value + 1)}
                   className="grid size-11 place-items-center text-slate-300 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-violet-300"><Plus size={16} /></button>
               </div>}
               <div role="group" aria-label={tr('textSize')} className="flex items-center rounded-xl border border-white/10">
                 <button type="button" aria-label={tr('smallerText')} disabled={fontSize <= 14} onClick={() => setFontSize(value => Math.max(14, value - 2))}
                   className="grid size-11 place-items-center text-slate-300 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-violet-300"><Minus size={15} /></button>
-                <span className="min-w-10 text-center text-sm tabular-nums text-slate-200" aria-live="polite">{fontSize}</span>
+                <span className="min-w-6 text-center text-sm sm:min-w-10 tabular-nums text-slate-200" aria-live="polite">{fontSize}</span>
                 <button type="button" aria-label={tr('largerText')} disabled={fontSize >= 44} onClick={() => setFontSize(value => Math.min(44, value + 2))}
                   className="grid size-11 place-items-center text-slate-300 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-violet-300"><Plus size={15} /></button>
               </div>
@@ -182,24 +184,24 @@ function SearchSurface<T extends Song>({
           </> : <p role="status" className="text-sm text-slate-400">{tr('unavailable')}</p>}
           </div>
           <div ref={previewScrollRef} data-testid="live-preview-scroll" onPointerDown={() => setAutoScroll(false)} onWheel={() => setAutoScroll(false)}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 py-4 sm:px-6 sm:py-6">
+            className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-2 sm:px-6 sm:py-6">
             {preview && (showChords ? (
-              <div className="mx-auto max-w-3xl space-y-3">
+              <div className="mx-auto max-w-3xl space-y-1 sm:space-y-3">
                 <p className="text-xs text-slate-400">{tr(chart?.canTranspose ? 'localChart' : 'storedChart')}</p>
                 <ChordsRenderer parsedContent={parsedPreview} transpose={chart?.shifted ? shift : 0} baseKey={chart?.baseKey} performanceKey={chart?.key}
                   activeChordsColor="#fbbf24" activeLyricsColor="#f8fafc" className="leading-relaxed" style={{ fontSize }} />
               </div>
             ) : <div className="mx-auto max-w-3xl whitespace-pre-wrap break-words font-semibold leading-relaxed text-slate-100" style={{ fontSize }}>{previewLyrics || tr('noContent')}</div>)}
           </div>
-          <div className="shrink-0 space-y-1.5 border-t border-white/[0.07] bg-[#121218] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+          <div className="shrink-0 space-y-1.5 border-t border-white/[0.07] bg-[#121218] px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-3">
             {preview && onSaveInsertion && (
               <div className="space-y-2">
                 <p className="text-xs text-slate-300">{tr('insertHint')}</p>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className={canInsertNext ? "grid grid-cols-2 gap-2" : "grid"}>
                   {canInsertNext && <Button type="button" disabled={saving || scaleSongs.some(item => item.id === preview.id)}
-                    onClick={() => void save('next')} className="min-w-0 whitespace-normal">{tr('insertNext')}</Button>}
+                    onClick={() => void save('next')} className="min-w-0 whitespace-normal! px-2! text-center">{tr('insertNext')}</Button>}
                   <Button type="button" variant={canInsertNext ? 'secondary' : 'primary'} disabled={saving || scaleSongs.some(item => item.id === preview.id)}
-                    onClick={() => void save('end')} className="min-w-0 whitespace-normal">{tr('insertEnd')}</Button>
+                    onClick={() => void save('end')} className="min-w-0 whitespace-normal! px-2! text-center">{tr('insertEnd')}</Button>
                 </div>
                 {saving && <p role="status" className="text-xs text-slate-300">{tr('insertSaving')}</p>}
                 {saveNotice && <p role={['insertDenied','insertAnchorChanged','insertUnknown'].includes(saveNotice) ? 'alert' : 'status'} className="text-xs leading-relaxed text-slate-200">{tr(saveNotice)}</p>}
