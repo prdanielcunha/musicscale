@@ -187,7 +187,7 @@ function SearchSurface<T extends Song>({
             className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-2 sm:px-6 sm:py-6">
             {preview && (showChords ? (
               <div className="mx-auto max-w-3xl space-y-1 sm:space-y-3">
-                <p className="text-xs text-slate-400">{tr(chart?.canTranspose ? 'localChart' : 'storedChart')}</p>
+                <p className="sr-only text-xs text-slate-400 sm:not-sr-only">{tr(chart?.canTranspose ? 'localChart' : 'storedChart')}</p>
                 <ChordsRenderer parsedContent={parsedPreview} transpose={chart?.shifted ? shift : 0} baseKey={chart?.baseKey} performanceKey={chart?.key}
                   activeChordsColor="#fbbf24" activeLyricsColor="#f8fafc" className="leading-relaxed" style={{ fontSize }} />
               </div>
