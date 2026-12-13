@@ -27,6 +27,7 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
   onSuccess,
 }) => {
   const { t } = useTranslation();
+  const run = React.useRef<import("../../utils/backupRestore").RestoreRun | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [backupData, setBackupData] = useState<BackupData | null>(null);
   const [isParsing, setIsParsing] = useState(false);
@@ -59,6 +60,7 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
     setFile(selected);
     setIsParsing(true);
     setError(null);
+    run.current = null;
     setBackupData(null);
 
     try {
@@ -114,6 +116,8 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
 
     try {
       await restoreBackup({
+        runRef: run,
+        confirmPlan: counts => window.confirm(t("backupScope.confirm", counts)),
         backupData,
         collectionsToRestore,
         bindToCurrentOrganization: false,
@@ -130,12 +134,13 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
       onClose();
       // Reset state
       setFile(null);
+      run.current = null;
       setBackupData(null);
       setIsImporting(false);
       setProgress(0);
       setStatusMsg("");
     } catch (err: any) {
-      setError(err.message || t("library.import_modal.import_error", "Erro ao importar dados."));
+      if (err.message !== "RESTORE_CANCELLED") setError(t("backupScope.failed"));
       setIsImporting(false);
     }
   };
@@ -254,7 +259,7 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
                         type="checkbox"
                         checked={collectionsToRestore.includes(col.id)}
                         onChange={() => toggleCollection(col.id)}
-                        disabled={isImporting}
+                        disabled={isImporting || !!run.current}
                         className="w-4 h-4 text-primary rounded bg-transparent"
                       />
                       <div className="flex items-center gap-2">
@@ -272,6 +277,12 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
               })}
             </div>
 
+            {run.current && !isImporting && (
+              <p role="status" className="break-words">{t("backupScope.summary", {
+                id: run.current.id, applied: run.current.applied, failed: run.current.failed, skipped: run.current.skipped,
+                pending: run.current.writes.length - run.current.applied - run.current.failed,
+              })}</p>
+            )}
             {isImporting && (
               <div className="mb-6 p-4 rounded-xl bg-primary/10 border border-primary/20">
                 <div className="flex items-center justify-between text-sm mb-2 font-medium text-primary-dark dark:text-primary-light">

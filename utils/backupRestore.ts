@@ -45,6 +45,7 @@ export interface RestoreWrite {
   collection: string;
   id: string;
   fields: Record<string, unknown>;
+  audit?: { id: string; fields: Record<string, unknown> };
 }
 
 export function planLocalRestore(data: BackupData, selected: string[], org: string,
@@ -104,7 +105,7 @@ export function planLocalRestore(data: BackupData, selected: string[], org: stri
 }
 
 export function createRestoreRun(scope: string, writes: RestoreWrite[]) {
-  return { id: crypto.randomUUID(), scope, writes, applied: 0, failed: 0, running: false };
+  return { id: crypto.randomUUID(), scope, writes, applied: 0, failed: 0, skipped: 0, running: false };
 }
 export type RestoreRun = ReturnType<typeof createRestoreRun>;
 

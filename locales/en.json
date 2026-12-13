@@ -10,7 +10,8 @@
   "backupScope": {
     "done": "Import complete.",
     "failed": "Import stopped. Check the file, destination and permissions.",
-    "summary": "Local {{id}} · Applied {{applied}} · Skipped 0 · Pending {{pending}} · Failed {{failed}}",
+    "confirm": "Local writes {{local}} · Live Library {{global}} · Duplicates skipped {{skipped}}. Existing records will be merged. Confirm?",
+    "summary": "{{id}} · Applied {{applied}} · Skipped {{skipped}} · Pending {{pending}} · Failed {{failed}}",
     "retry": "Resume this run",
     "review": "Review each destination. Confirming merges data into the selected songs.",
     "songs": "Song details",

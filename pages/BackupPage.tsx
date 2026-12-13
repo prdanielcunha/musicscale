@@ -164,7 +164,8 @@ const BackupPage: React.FC = () => {
 
     try {
       await restoreBackup({
-        localRun: run,
+        runRef: run,
+        confirmPlan: counts => window.confirm(t("backupScope.confirm", counts)),
         backupData: parsedBackupData!,
         collectionsToRestore: importCollections,
         bindToCurrentOrganization: bindToCurrentOrganization,
@@ -181,7 +182,8 @@ const BackupPage: React.FC = () => {
       setRetry(null);
       setParsedBackupData(null);
       setSelectedFile(null);
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === "RESTORE_CANCELLED") return;
       setError(t("backupScope.failed"));
       if (run.current) setRetry(() => () => startImportProcess(resolutions));
     } finally {
@@ -399,7 +401,7 @@ const BackupPage: React.FC = () => {
                   </label>
                 </div>
 
-                {parsedBackupData && (
+                {parsedBackupData && !retry && (
                   <div className="animate-fade-in-up space-y-4">
                     <div className="bg-slate-50 dark:bg-gray-800/50 p-4 rounded-xl border border-slate-200 dark:border-gray-700">
                       <div className="flex justify-between flex-wrap gap-2 items-center mb-3">
@@ -616,7 +618,7 @@ const BackupPage: React.FC = () => {
       {run.current && !isImporting && (
         <div role="status" className="break-words">
           {t("backupScope.summary", { id: run.current.id, applied: run.current.applied,
-            failed: run.current.failed, pending: run.current.writes.length - run.current.applied - run.current.failed })}
+            failed: run.current.failed, skipped: run.current.skipped, pending: run.current.writes.length - run.current.applied - run.current.failed })}
           {retry && <Button onClick={retry}>{t("backupScope.retry")}</Button>}
         </div>
       )}

@@ -1,4 +1,4 @@
-import { validateBackup, planLocalRestore, applyRestore, createRestoreRun, type RestoreRun } from "../utils/backupRestore";
+import { validateBackup, planLocalRestore, applyRestore, createRestoreRun, type RestoreRun, type RestoreWrite } from "../utils/backupRestore";
 import { APP_VERSION } from "../lib/appRelease";
 import { logger } from "../lib/logger";
 import type { Song } from "../types";
@@ -193,7 +193,8 @@ export const parseBackupFile = async (file: File): Promise<BackupData> => {
 };
 
 export interface RestoreOptions {
-  localRun?: { current: RestoreRun | null };
+  confirmPlan: (counts: { local: number; global: number; skipped: number }) => boolean;
+  runRef?: { current: RestoreRun | null };
   backupData: BackupData;
   collectionsToRestore: string[];
   bindToCurrentOrganization: boolean;
@@ -315,114 +316,96 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
   if ((!local && !options.saveToGlobalLibrary) || (options.saveToGlobalLibrary && !isEcosystemAdmin)) {
     throw new Error("INVALID_DESTINATION");
   }
-  if (local) {
-    const scope = JSON.stringify([currentUser.uid, currentOrgId]);
-    if (!bindToCurrentOrganization && backupData.metadata.organizationId !== currentOrgId) {
-      throw new Error("INVALID_DESTINATION");
-    }
-    let run = options.localRun?.current;
-    if (!run) {
+  const scope = JSON.stringify([currentUser.uid, currentOrgId, backupData.metadata.exportDate,
+    collectionsToRestore, local, bindToCurrentOrganization, options.saveToGlobalLibrary, options.globalSongStatus]);
+  let run = options.runRef?.current;
+  if (!run) {
+    let writes: RestoreWrite[] = [];
+    let skipped = 0;
+    if (local) {
+      if (!bindToCurrentOrganization && backupData.metadata.organizationId !== currentOrgId) {
+        throw new Error("INVALID_DESTINATION");
+      }
       const existing = new Set<string>();
       if (collectionsToRestore.some(name => ["songs", "lyrics", "chords", "scales"].includes(name))) {
         const snapshot = await getDocs(createOrgQuery("songs", currentOrgId));
         snapshot.docs.forEach(item => existing.add(item.id));
       }
-      const writes = planLocalRestore(backupData, collectionsToRestore, currentOrgId,
+      writes = planLocalRestore(backupData, collectionsToRestore, currentOrgId,
         options.songResolutions ?? {}, existing, () => doc(collection(db, "songs")).id);
-      if (!writes.length) throw new Error("EMPTY_BACKUP");
-      run = createRestoreRun(scope, writes);
-      if (options.localRun) options.localRun.current = run;
     }
-    if (run.scope !== scope) throw new Error("INVALID_DESTINATION");
-    const progress = run;
-    await applyRestore(run, async chunk => {
-      if (auth.currentUser?.uid !== currentUser.uid) throw new Error("INVALID_DESTINATION");
-      onProgress(progress.id, 90 * progress.applied / progress.writes.length);
-      const batch = writeBatch(db);
-      for (const write of chunk) {
-        batch.set(doc(db, write.collection, write.id), write.fields, { merge: true });
-      }
-      await batch.commit();
-    });
-  }
+    const localCount = writes.length;
+    if (options.saveToGlobalLibrary && isEcosystemAdmin) {
+      const allBackupSongIds = new Set<string>();
+      ["songs", "lyrics", "chords"].forEach((col) => {
+        if (
+          collectionsToRestore.includes(col) &&
+          Array.isArray(backupData.collections[col])
+        ) {
+          backupData.collections[col].forEach((item: any) => {
+            if (item.id) allBackupSongIds.add(item.id);
+          });
+        }
+      });
 
-  if (options.saveToGlobalLibrary && isEcosystemAdmin) {
-    onProgress("Compartilhando com a Biblioteca Viva...", 95);
+      if (!allBackupSongIds.size) throw new Error("EMPTY_BACKUP");
+      const songsCol = collectionsToRestore.includes("songs") ? backupData.collections["songs"] ?? [] : [];
+      const lyricsCol = collectionsToRestore.includes("lyrics") ? backupData.collections["lyrics"] ?? [] : [];
+      const chordsCol = collectionsToRestore.includes("chords") ? backupData.collections["chords"] ?? [] : [];
 
-    let allBackupSongIds = new Set<string>();
-    ["songs", "lyrics", "chords"].forEach((col) => {
-      if (
-        collectionsToRestore.includes(col) &&
-        Array.isArray(backupData.collections[col])
-      ) {
-        backupData.collections[col].forEach((item: any) => {
-          if (item.id) allBackupSongIds.add(item.id);
-        });
-      }
-    });
+      const byId = (rows: any[]) => new Map(rows.map(item => [item.id, item]));
+      const songMap = byId(songsCol);
+      const lyricsMap = byId(lyricsCol);
+      const chordsMap = byId(chordsCol);
+      const globalSongsToMake = Array.from(allBackupSongIds).map((id) => {
+        const songBase = songMap.get(id) || {};
+        const lyricObj = lyricsMap.get(id) || {};
+        const chordObj = chordsMap.get(id) || {};
 
-    if (!allBackupSongIds.size) throw new Error("EMPTY_BACKUP");
-    const songsCol = collectionsToRestore.includes("songs") ? backupData.collections["songs"] ?? [] : [];
-    const lyricsCol = collectionsToRestore.includes("lyrics") ? backupData.collections["lyrics"] ?? [] : [];
-    const chordsCol = collectionsToRestore.includes("chords") ? backupData.collections["chords"] ?? [] : [];
+        const title =
+          songBase.title || lyricObj.title || chordObj.title || "Unknown";
+        const artist =
+          songBase.artist || lyricObj.artist || chordObj.artist || "Unknown";
+        const normalizedTitle = title
+          .toLowerCase()
+          .trim()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "");
+        const normalizedArtist = artist
+          .toLowerCase()
+          .trim()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "");
 
-    const globalSongsToMake = Array.from(allBackupSongIds).map((id) => {
-      const songBase = songsCol.find((s: any) => s.id === id) || {};
-      const lyricObj = lyricsCol.find((s: any) => s.id === id) || {};
-      const chordObj = chordsCol.find((s: any) => s.id === id) || {};
+        return {
+          title,
+          normalizedTitle,
+          artist,
+          normalizedArtist,
+          key: songBase.key || "",
+          bpm: Number(songBase.bpm) || 0,
+          lyrics: lyricObj.lyrics || "",
+          chords: chordObj.chords || "",
+          chordsUrl: chordObj.chordsUrl || songBase.chordsUrl || "",
+          videoUrl: songBase.videoUrl || "",
+          language: songBase.language || "unknown",
+          status: options.globalSongStatus || "draft",
+          importCount: 0,
+          createdBy: {
+            uid: currentUser.uid,
+            displayName: currentUser.displayName || "Admin",
+            email: currentUser.email || "",
+          },
+          createdAt: serverTimestamp(),
+          source: "backup_import",
+          sourceOrganizationId: currentOrgId,
+          sourceSongId: id,
+          lastModifiedBy: currentUser.uid,
+          lastModifiedAt: serverTimestamp(),
+        };
+      });
 
-      const title =
-        songBase.title || lyricObj.title || chordObj.title || "Unknown";
-      const artist =
-        songBase.artist || lyricObj.artist || chordObj.artist || "Unknown";
-      const normalizedTitle = title
-        .toLowerCase()
-        .trim()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
-      const normalizedArtist = artist
-        .toLowerCase()
-        .trim()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
-
-      return {
-        title,
-        normalizedTitle,
-        artist,
-        normalizedArtist,
-        key: songBase.key || "",
-        bpm: Number(songBase.bpm) || 0,
-        lyrics: lyricObj.lyrics || "",
-        chords: chordObj.chords || "",
-        chordsUrl: chordObj.chordsUrl || songBase.chordsUrl || "",
-        videoUrl: songBase.videoUrl || "",
-        language: songBase.language || "unknown",
-        status: options.globalSongStatus || "draft",
-        importCount: 0,
-        createdBy: {
-          uid: currentUser.uid,
-          displayName: currentUser.displayName || "Admin",
-          email: currentUser.email || "",
-        },
-        createdAt: serverTimestamp(),
-        source: "backup_import",
-        sourceOrganizationId: currentOrgId,
-        sourceSongId: id,
-        lastModifiedBy: currentUser.uid,
-        lastModifiedAt: serverTimestamp(),
-      };
-    });
-
-    // We could theoretically check duplicates per chunk, but for huge batches it's complex.
-    // Doing a simple batch write for now (Firestore limits deduplication queries inside large batches).
-    // Since backups could contain 1000 songs, we simply insert them.
-    // In a real system we'd query existing `normalizedTitle+normalizedArtist` globally first.
-
-    // Fetch existing global songs to avoid dupes purely in memory
-    const existingGlobalSongs = new Map<string, { id: string; data: any }>();
-    try {
-      // If the library is huge, this is inefficient, but for this level it works.
+      const existingGlobalSongs = new Map<string, { id: string; data: any }>();
       const existingSnap = await getDocs(collection(db, "globalSongs"));
       existingSnap.forEach((document) => {
         const data = document.data();
@@ -431,83 +414,85 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
           { id: document.id, data },
         );
       });
-    } catch (e) {
-      throw e;
-    }
+      const songsToCreate: any[] = [];
+      const songsToUpdate: { id: string; data: any }[] = [];
+      const processedKeys = new Set<string>();
 
-    const songsToCreate: any[] = [];
-    const songsToUpdate: { id: string; data: any }[] = [];
-    const processedKeys = new Set<string>();
+      globalSongsToMake.forEach((s) => {
+        const key = `${s.normalizedTitle}|${s.normalizedArtist}`;
+        if (processedKeys.has(key)) { skipped++; return; }
+        processedKeys.add(key);
 
-    globalSongsToMake.forEach((s) => {
-      const key = `${s.normalizedTitle}|${s.normalizedArtist}`;
-      if (processedKeys.has(key)) return; // Prevent dupes within the import bulk itself
-      processedKeys.add(key);
-
-      const existing = existingGlobalSongs.get(key);
-      if (existing) {
-        const combinedData = { ...existing.data, ...s };
-        songsToUpdate.push({
-          id: existing.id,
-          data: {
-            ...s,
-            ...buildGlobalSongSearchFields(combinedData),
-          },
-        });
-      } else {
-        songsToCreate.push({
-          ...s,
-          ...buildGlobalSongSearchFields(s),
-        });
-      }
-    });
-
-    // Use a single loop to batch both creates and updates
-    const allOperations = [
-      ...songsToCreate.map((data) => ({ type: "create", data })),
-      ...songsToUpdate.map((item) => ({
-        type: "update",
-        data: item.data,
-        id: item.id,
-      })),
-    ] as { type: "create" | "update"; data: any; id?: string }[];
-
-    const chunkSize = 100; // writeBatch limit is 500, using smaller chunks for safety
-    for (let i = 0; i < allOperations.length; i += chunkSize) {
-      const batch = writeBatch(db);
-      const chunk = allOperations.slice(i, i + chunkSize);
-      chunk.forEach((op) => {
-        let docRef;
-        let isCreation = false;
-
-        if (op.type === "create") {
-          docRef = doc(collection(db, "globalSongs"));
-          batch.set(docRef, op.data);
-          isCreation = true;
+        const existing = existingGlobalSongs.get(key);
+        if (existing) {
+          // Partial imports must preserve unrelated content and publication history.
+          const patch: Record<string, unknown> = s;
+          for (const field of ["createdAt", "createdBy", "importCount", "status"]) delete patch[field];
+          if (!songMap.has(s.sourceSongId)) {
+            for (const field of ["key", "bpm", "videoUrl", "language"]) delete patch[field];
+          }
+          if (!lyricsMap.has(s.sourceSongId)) delete patch.lyrics;
+          if (!chordsMap.has(s.sourceSongId)) {
+            delete patch.chords;
+            delete patch.chordsUrl;
+          }
+          const combinedData = { ...existing.data, ...s };
+          songsToUpdate.push({
+            id: existing.id,
+            data: {
+              ...s,
+              ...buildGlobalSongSearchFields(combinedData),
+            },
+          });
         } else {
-          docRef = doc(db, "globalSongs", op.id as string);
-          batch.set(docRef, op.data, { merge: true });
-        }
-
-        if (isCreation) {
-          const auditRef = doc(collection(db, "audit_logs"));
-          batch.set(auditRef, {
-            action: "global_song_created",
-            userId: currentUser.uid,
-            userEmail: currentUser.email,
-            systemRole: profile?.systemRole,
-            sourceOrganizationId: currentOrgId,
-            source: "backup_import",
-            songTitle: op.data.title,
-            globalSongId: docRef.id,
-            timestamp: serverTimestamp(),
+          songsToCreate.push({
+            ...s,
+            ...buildGlobalSongSearchFields(s),
           });
         }
       });
-      await batch.commit();
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-  }
 
-  onProgress("Finalizando...", 100);
+      for (const fields of songsToCreate) {
+        const id = doc(collection(db, "globalSongs")).id;
+        writes.push({
+          collection: "globalSongs", id, fields,
+          audit: {
+            id: doc(collection(db, "audit_logs")).id,
+            fields: {
+              action: "global_song_created", userId: currentUser.uid,
+              userEmail: currentUser.email ?? "", systemRole: profile.systemRole ?? null,
+              sourceOrganizationId: currentOrgId, source: "backup_import",
+              songTitle: fields.title, globalSongId: id, timestamp: serverTimestamp(),
+            },
+          },
+        });
+      }
+      for (const { id, data } of songsToUpdate) writes.push({ collection: "globalSongs", id, fields: data });
+    }
+    if (!writes.length) throw new Error("EMPTY_BACKUP");
+    if (!options.confirmPlan({ local: localCount, global: writes.length - localCount, skipped })) {
+      throw new Error("RESTORE_CANCELLED");
+    }
+    run = createRestoreRun(scope, writes);
+    run.skipped = skipped;
+    if (options.runRef) options.runRef.current = run;
+  }
+  if (run.scope !== scope) throw new Error("INVALID_DESTINATION");
+  const progress = run;
+  await applyRestore(run, async chunk => {
+    if (auth.currentUser?.uid !== currentUser.uid) throw new Error("INVALID_DESTINATION");
+    onProgress(progress.id, 100 * progress.applied / progress.writes.length);
+    const batch = writeBatch(db);
+    for (const write of chunk) {
+      const ref = doc(db, write.collection, write.id);
+      if (write.audit) {
+        batch.set(ref, write.fields);
+        batch.set(doc(db, "audit_logs", write.audit.id), write.audit.fields);
+      } else {
+        batch.set(ref, write.fields, { merge: true });
+      }
+    }
+    await batch.commit();
+  });
+  onProgress(progress.id, 100);
 };

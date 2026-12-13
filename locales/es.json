@@ -10,7 +10,8 @@
   "backupScope": {
     "done": "Importación completada.",
     "failed": "Importación interrumpida. Revisa el archivo, el destino y los permisos.",
-    "summary": "Local {{id}} · Aplicados {{applied}} · Descartados 0 · Pendientes {{pending}} · Fallidos {{failed}}",
+    "confirm": "Escrituras locales {{local}} · Biblioteca Viva {{global}} · Duplicados descartados {{skipped}}. Se combinarán los registros existentes. ¿Confirmar?",
+    "summary": "{{id}} · Aplicados {{applied}} · Descartados {{skipped}} · Pendientes {{pending}} · Fallidos {{failed}}",
     "retry": "Reanudar esta ejecución",
     "review": "Revisa cada destino. Al confirmar se combinarán los datos con las canciones elegidas.",
     "songs": "Datos de canciones",
