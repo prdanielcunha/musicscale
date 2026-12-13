@@ -5,7 +5,7 @@ const usersPage = readFileSync('pages/UsersPage.tsx', 'utf8');
 const profilePage = readFileSync('pages/ProfilePage.tsx', 'utf8');
 const sidebar = readFileSync('components/layout/Sidebar.tsx', 'utf8');
 const diagnostics = readFileSync('components/admin/EcosystemDiagnostics.tsx', 'utf8');
-const rules = readFileSync('firestore.rules', 'utf8');
+const rules = readFileSync('firestore.rules', 'utf8').replace(/\r\n/g, '\n');
 
 function between(source: string, start: string, end: string) {
   const from = source.indexOf(start);

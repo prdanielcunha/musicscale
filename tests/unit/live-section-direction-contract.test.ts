@@ -9,7 +9,7 @@ const hook = fs.readFileSync(
 const viewer = fs.readFileSync(
   path.join(process.cwd(), 'components/songs/ChordsViewerModal.tsx'),
   'utf8',
-);
+).replace(/\r\n/g, '\n');
 const director = fs.readFileSync(
   path.join(process.cwd(), 'components/songs/LiveWorshipDirector.tsx'),
   'utf8',

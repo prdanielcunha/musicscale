@@ -9,3 +9,5 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:18787 npm run test:ui -- --no-file-parallelism
 ```
 
 Confira os nove arquivos e registre falhas em ambiente privado. Execução sem emulador pula estes contratos. Execute também lint, build e test:release. A validação de Windows depende de um host Windows.
+
+Para reproduzir os contratos de texto em Linux sem alterar o checkout de desenvolvimento, use duas cópias descartáveis com `git -c core.autocrlf=false clone` e `git -c core.autocrlf=true clone`. Confirme os finais de linha com `git ls-files --eol`. Os scripts Bash precisam de LF em ambas. Execute `npm run test:ui` em cada cópia com o mesmo Node. A conversão de finais de linha não cobre permissões, caminhos ou processos nativos do Windows.
