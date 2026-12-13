@@ -499,7 +499,7 @@ export default function LoginPage() {
           transition={{ delay: 0.6 }}
           className="text-center mt-10 space-y-8 relative z-10"
         >
-          <p className="text-[12px] text-slate-500 dark:text-[#666] font-medium leading-relaxed max-w-[300px] mx-auto">
+          <p className="text-[12px] text-slate-700 dark:text-[#A6A6B2] font-medium leading-relaxed max-w-[300px] mx-auto">
             Ao prosseguir, você concorda com nossos <br />
             <a
               href="#"
@@ -532,13 +532,13 @@ export default function LoginPage() {
         </motion.div>
       </motion.div>
 
-      {/* Float Support Action */}
+      {/* Support action stays in flow on narrow screens */}
       <motion.button
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ delay: 1 }}
         onClick={() => setShowSupportModal(true)}
-        className="fixed bottom-6 right-6 md:bottom-8 md:right-8 flex items-center gap-2 px-5 py-3 bg-white/90 dark:bg-[#1A1A1A]/90 backdrop-blur-xl border border-black/[0.04] dark:border-white/[0.05] rounded-full text-[13px] font-bold tracking-tight text-slate-700 dark:text-slate-300 hover:text-primary transition-all shadow-[0_8px_30px_rgb(0,0,0,0.08)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] z-50 cursor-pointer active:scale-95"
+        className="relative mt-6 mb-6 lg:fixed lg:bottom-8 lg:right-8 flex items-center gap-2 px-5 py-3 bg-white/90 dark:bg-[#1A1A1A]/90 backdrop-blur-xl border border-black/[0.04] dark:border-white/[0.05] rounded-full text-[13px] font-bold tracking-tight text-slate-700 dark:text-slate-300 hover:text-primary transition-all shadow-[0_8px_30px_rgb(0,0,0,0.08)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] z-50 cursor-pointer active:scale-95"
       >
         <MessageSquare className="w-4 h-4" />
         Ajuda
