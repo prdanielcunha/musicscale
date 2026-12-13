@@ -230,7 +230,30 @@ export async function removeOfflineResourcePack(
   targetId?: string,
 ) {
   assertScope(userId, organizationId);
-  await offlineDB.offlineResourcePacks.delete(packKey(userId, organizationId, kind, targetId));
+  const { offlineResourcePacks, cachedScales, cachedSongs } = offlineDB;
+  const key = packKey(userId, organizationId, kind, targetId);
+  await offlineDB.transaction('rw', offlineResourcePacks, cachedScales, cachedSongs, async () => {
+    const removed = await offlineResourcePacks.get(key);
+    if (!removed || removed.userId !== userId || removed.organizationId !== organizationId) return;
+    const remaining = (await offlineResourcePacks.toArray()).filter(pack =>
+      pack.id !== key && pack.userId === userId && pack.organizationId === organizationId);
+    const keepScales = new Set(remaining.flatMap(pack => pack.scaleIds));
+    const keepSongs = new Set(remaining.flatMap(pack => pack.songIds));
+    const owned = (row: any) => row?.userId === userId && row?.organizationId === organizationId;
+    for (const row of await cachedScales.toArray()) {
+      if (!owned(row)) continue;
+      if (removed.scaleIds.includes(row.entityId) && !keepScales.has(row.entityId) &&
+          row.updatedAt === removed.updatedAt) {
+        await cachedScales.delete(row.id);
+      } else {
+        for (const song of row.data?.songs ?? []) keepSongs.add(song.id);
+      }
+    }
+    const candidates = removed.songIds.filter(id => !keepSongs.has(id));
+    const rows = await cachedSongs.bulkGet(candidates.map(id => scopedEntityKey(userId, organizationId, id)));
+    await cachedSongs.bulkDelete(rows.filter(row => owned(row) && row.updatedAt <= removed.updatedAt).map(row => row.id));
+    await offlineResourcePacks.delete(key);
+  });
 }
 
 export async function getOfflineStorageEstimate() {

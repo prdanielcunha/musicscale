@@ -1,72 +1,50 @@
 import { auth } from './firebase';
 
-export type EmotionType = 'delight' | 'friction' | 'hesitation' | 'recovery' | 'abandonment';
+const operations = ['toast_success', 'empty_state_viewed', 'empty_state_action'] as const;
+type Operation = typeof operations[number];
 
-interface EmotionEvent {
-  type: EmotionType;
-  context: string;
-  metadata?: Record<string, any>;
-  timestamp: number;
-}
+class OperationTelemetry {
+  private recent: Operation[] = [];
+  private pending = new Set<Operation>();
+  private owner: typeof auth.currentUser = null;
 
-class EmotionTelemetry {
-  private sessionTimeline: EmotionEvent[] = [];
-  private static instance: EmotionTelemetry;
-
-  private constructor() {}
-
-  static getInstance() {
-    if (!EmotionTelemetry.instance) {
-      EmotionTelemetry.instance = new EmotionTelemetry();
-    }
-    return EmotionTelemetry.instance;
+  private resetIfChanged() {
+    if (this.owner === auth.currentUser) return;
+    this.owner = auth.currentUser;
+    this.recent = [];
+    this.pending = new Set();
   }
 
-  track(type: EmotionType, context: string, metadata?: Record<string, any>) {
-    const event: EmotionEvent = {
-        type,
-        context,
-        metadata,
-        timestamp: Date.now()
-    };
-    
-    this.sessionTimeline.push(event);
-    
-    // In a real scenario, this would quietly sync with a backend using requestIdleCallback
-    if ('requestIdleCallback' in window) {
-       (window as any).requestIdleCallback(() => this.syncQuietly(event));
-    } else {
-       setTimeout(() => this.syncQuietly(event), 2000);
-    }
+  summary() {
+    this.resetIfChanged();
+    return Object.fromEntries(operations.map(key => [key, this.recent.filter(value => value === key).length]));
   }
 
-  private async syncQuietly(event: EmotionEvent) {
-    try {
-       const user = auth.currentUser;
-       if (!user) return;
-       
-       await fetch('/api/telemetry/emotion', {
-           method: 'POST',
-           headers: {
-               'Content-Type': 'application/json',
-               'Authorization': `Bearer ${await user.getIdToken()}`
-           },
-           body: JSON.stringify({ event, sessionId: this.getSessionId() }),
-           keepalive: true // Ensure it sends even if navigating away
-       });
-    } catch (e) {
-       // Silent fail - never blocks the user
-    }
-  }
-
-  private getSessionId() {
-      let sessionId = sessionStorage.getItem('ms_session_id');
-      if (!sessionId) {
-          sessionId = Math.random().toString(36).substr(2, 9);
-          sessionStorage.setItem('ms_session_id', sessionId);
+  track(operation: Operation) {
+    this.resetIfChanged();
+    const user = this.owner;
+    if (!user || !operations.includes(operation)) return;
+    this.recent = [...this.recent.slice(-49), operation];
+    const pending = this.pending;
+    if (pending.has(operation)) return;
+    pending.add(operation);
+    window.setTimeout(async () => {
+      try {
+        if (auth.currentUser !== user || pending !== this.pending) return;
+        const token = await user.getIdToken();
+        if (auth.currentUser !== user || pending !== this.pending) return;
+        await fetch('/api/telemetry/emotion', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ event: { type: 'operation', context: operation } }),
+        });
+      } catch {
+        // Diagnostics must never interrupt the reader.
+      } finally {
+        pending.delete(operation);
       }
-      return sessionId;
+    }, 2000);
   }
 }
 
-export const emotionTracker = EmotionTelemetry.getInstance();
+export const emotionTracker = new OperationTelemetry();
