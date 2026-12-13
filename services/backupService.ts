@@ -1,3 +1,4 @@
+import { APP_VERSION } from "../lib/appRelease";
 import { logger } from "../lib/logger";
 import type { Song } from "../types";
 import { buildSongContentReplacementPatch } from "../utils/songReplacement";
@@ -50,7 +51,7 @@ export function downloadSongContentBackup(song: Song) {
     metadata: {
       version: "1.2",
       exportDate,
-      appVersion: "1.0",
+      appVersion: APP_VERSION,
       totalCollections: 1,
       organizationId: song.organizationId,
       isGlobal: false,
@@ -84,7 +85,7 @@ export const createFullBackup = async (
       metadata: {
         version: "1.2",
         exportDate: new Date().toISOString(),
-        appVersion: "1.0",
+        appVersion: APP_VERSION,
         totalCollections: options.collectionsToBackup.length,
         organizationId: options.isGlobal ? null : orgId,
         isGlobal: options.isGlobal,
@@ -100,8 +101,8 @@ export const createFullBackup = async (
       let q = createOrgQuery("songs", orgId);
       const snap = await getDocs(q);
       const songsDocs = snap.docs.map((document) => ({
-        id: document.id,
         ...document.data(),
+        id: document.id,
       }));
 
       if (options.collectionsToBackup.includes("songs")) {
@@ -147,7 +148,7 @@ export const createFullBackup = async (
 
       const snap = await getDocs(q);
       backupData.collections[colName] = snap.docs.map((document) => {
-        const docData = { id: document.id, ...document.data() };
+        const docData = { ...document.data(), id: document.id };
         if (options.isGlobal) {
           delete (docData as any).organizationId; // Remove bind
         }

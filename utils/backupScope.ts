@@ -1,0 +1,16 @@
+export const backupCollections: readonly string[] = [
+  'songs',
+  'chords',
+  'lyrics',
+  'users',
+  'roles',
+  'scales',
+  'bandScales',
+  'fixedBandScales',
+  'suggestions',
+  'eventTypes',
+  'locations',
+  'eventNames',
+  'tags',
+  'instruments',
+];
