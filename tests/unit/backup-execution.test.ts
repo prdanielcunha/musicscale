@@ -22,6 +22,7 @@ vi.mock('firebase/firestore', () => ({
 function options(count = 1): RestoreOptions {
   const songs = Array.from({ length: count }, (_, i) => ({ id: 's' + i, title: 'Song ' + i, artist: 'Artist' }));
   return {
+    scope: { active: true, uid: "actor", organizationId: "org" },
     backupData: { metadata: { version: '1.2', exportDate: '2026-12-13', appVersion: '1', totalCollections: 1 }, collections: { songs } },
     collectionsToRestore: ['songs'], bindToCurrentOrganization: true, onProgress: vi.fn(),
     songResolutions: Object.fromEntries(songs.map(s => [s.id, 'CREATE_NEW'])),
@@ -72,4 +73,13 @@ it('preserves unrelated global fields on a lyrics-only merge', async () => {
   expect(ref.id).toBe('old');
   expect(patch.lyrics).toBe('Text');
   for (const key of ['chords', 'key', 'status', 'createdBy', 'importCount']) expect(patch).not.toHaveProperty(key);
+});
+
+it('stops before a subsequent batch if the Hub scope changes', async () => {
+  const input = options(101);
+  input.saveToGlobalLibrary = false;
+  state.commit.mockImplementationOnce(async () => { input.scope.active = false; });
+  await expect(restoreBackup(input)).rejects.toThrow('INVALID_DESTINATION');
+  expect(state.commit).toHaveBeenCalledTimes(1);
+  expect(input.runRef?.current?.applied).toBe(100);
 });

@@ -64,7 +64,21 @@ export function downloadSongContentBackup(song: Song) {
   downloadJSON(backup, `musicscale-song-${song.id}-${exportDate.slice(0, 10)}.json`);
 }
 
+interface BackupScope {
+  uid: string | undefined;
+  organizationId: string | null;
+  active: boolean;
+}
+
+function activeOrganization(scope: BackupScope) {
+  if (!scope.active || !scope.organizationId || !scope.uid || scope.uid !== auth.currentUser?.uid) {
+    throw new Error("INVALID_DESTINATION");
+  }
+  return scope.organizationId;
+}
+
 export interface ExportOptions {
+  scope: BackupScope;
   collectionsToBackup: string[];
   isGlobal: boolean;
 }
@@ -75,11 +89,7 @@ export const createFullBackup = async (
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error("Usuário não autenticado.");
 
-  const profile = await getUserProfileData(currentUser.uid);
-  if (!profile?.organizationId)
-    throw new Error("Usuário sem organização vinculada.");
-
-  const orgId = profile.organizationId;
+  const orgId = activeOrganization(options.scope);
 
   try {
     const backupData: any = {
@@ -159,6 +169,7 @@ export const createFullBackup = async (
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const prefix = options.isGlobal ? "global" : orgId;
+    activeOrganization(options.scope);
     downloadJSON(backupData, `music-scale-backup-${prefix}-${timestamp}.json`);
   } catch (error) {
     logger.error("Error creating backup:", error);
@@ -193,6 +204,7 @@ export const parseBackupFile = async (file: File): Promise<BackupData> => {
 };
 
 export interface RestoreOptions {
+  scope: BackupScope;
   confirmPlan: (counts: { local: number; global: number; skipped: number }) => boolean;
   runRef?: { current: RestoreRun | null };
   backupData: BackupData;
@@ -219,16 +231,13 @@ export interface SongImportAnalysis {
 export const analyzeSongsForImport = async (
   backupData: BackupData,
   collectionsToRestore: string[],
+  scope: BackupScope,
 ): Promise<SongImportAnalysis> => {
-  const currentUser = auth.currentUser;
-  if (!currentUser) throw new Error("Usuário não autenticado.");
-  const profile = await getUserProfileData(currentUser.uid);
-  if (!profile?.organizationId) throw new Error("Sem organização vinculada.");
-  const currentOrgId = profile.organizationId;
-
+  const currentOrgId = activeOrganization(scope);
   const existingSongsSnap = await getDocs(
     createOrgQuery("songs", currentOrgId),
   );
+  activeOrganization(scope);
   const existingSongs = existingSongsSnap.docs.map((document) => {
     const d = document.data();
     return { id: document.id, title: d.title || "", artist: d.artist || "" };
@@ -300,12 +309,9 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error("Usuário não autenticado.");
 
-  const profile = await getUserProfileData(currentUser.uid);
-  if (!profile?.organizationId)
-    throw new Error("Usuário sem organização vinculada.");
-
-  const currentOrgId = profile.organizationId;
-
+  const currentOrgId = activeOrganization(options.scope);
+  const profile = options.saveToGlobalLibrary ? await getUserProfileData(currentUser.uid) : null;
+  if (options.saveToGlobalLibrary && !profile) throw new Error("INVALID_DESTINATION");
   const isEcosystemAdmin =
     profile?.systemRole === "admin" ||
     profile?.systemRole === "ceo" ||
@@ -460,7 +466,7 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
             id: doc(collection(db, "audit_logs")).id,
             fields: {
               action: "global_song_created", userId: currentUser.uid,
-              userEmail: currentUser.email ?? "", systemRole: profile.systemRole ?? null,
+              userEmail: currentUser.email ?? "", systemRole: profile?.systemRole ?? null,
               sourceOrganizationId: currentOrgId, source: "backup_import",
               songTitle: fields.title, globalSongId: id, timestamp: serverTimestamp(),
             },
@@ -480,7 +486,7 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
   if (run.scope !== scope) throw new Error("INVALID_DESTINATION");
   const progress = run;
   await applyRestore(run, async chunk => {
-    if (auth.currentUser?.uid !== currentUser.uid) throw new Error("INVALID_DESTINATION");
+    activeOrganization(options.scope);
     onProgress(progress.id, 100 * progress.applied / progress.writes.length);
     const batch = writeBatch(db);
     for (const write of chunk) {

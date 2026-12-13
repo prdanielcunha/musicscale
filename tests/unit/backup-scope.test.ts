@@ -20,7 +20,7 @@ it('exports only the selected collections with canonical IDs and versions', asyn
   }
   vi.stubGlobal('URL', DownloadURL);
   try {
-    await createFullBackup({ collectionsToBackup: ['scales', 'bandScales'], isGlobal: false });
+    await createFullBackup({ scope: { uid: "fake", organizationId: "org", active: true }, collectionsToBackup: ['scales', 'bandScales'], isGlobal: false });
     const reader = new FileReader();
     const done = new Promise(resolve => { reader.onload = resolve; });
     reader.readAsText(download.mock.calls[0][0] as Blob);

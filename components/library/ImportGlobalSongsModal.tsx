@@ -1,3 +1,4 @@
+import { useBackupScope } from "../../hooks/useBackupScope";
 import React, { useState } from "react";
 import Modal from "../common/Modal";
 import Button from "../common/Button";
@@ -27,6 +28,7 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
   onSuccess,
 }) => {
   const { t } = useTranslation();
+  const scope = useBackupScope();
   const run = React.useRef<import("../../utils/backupRestore").RestoreRun | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [backupData, setBackupData] = useState<BackupData | null>(null);
@@ -79,6 +81,7 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
         );
       }
 
+      if (!scope.active) return;
       setBackupData(data);
     } catch (err: any) {
       setError(err.message || t("library.import_modal.parse_error", "Erro ao ler arquivo."));
@@ -87,6 +90,13 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
       setIsParsing(false);
     }
   };
+
+  React.useEffect(() => {
+    run.current = null;
+    setFile(null);
+    setBackupData(null);
+    setError(null);
+  }, [scope]);
 
   const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
@@ -116,6 +126,7 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
 
     try {
       await restoreBackup({
+        scope,
         runRef: run,
         confirmPlan: counts => window.confirm(t("backupScope.confirm", counts)),
         backupData,

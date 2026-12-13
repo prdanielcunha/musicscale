@@ -1,3 +1,4 @@
+import { useBackupScope } from "../hooks/useBackupScope";
 import React, { useState, useRef } from "react";
 import Card from "../components/common/Card";
 import Button from "../components/common/Button";
@@ -26,6 +27,7 @@ import { useEcosystemAdmin } from '../hooks/useEcosystemAdmin';
 
 const BackupPage: React.FC = () => {
   const { t } = useTranslation();
+  const scope = useBackupScope();
   const ALL_COLLECTIONS = backupCollections.map(id => ({ id, label: t(`backupScope.${id}`) }));
   const { user, userProfile } = useAuth();
   const { isEcosystemAdmin } = useEcosystemAdmin();
@@ -73,6 +75,20 @@ const BackupPage: React.FC = () => {
   const [retry, setRetry] = useState<(() => void) | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  React.useEffect(() => {
+    run.current = null;
+    setRetry(null);
+    setParsedBackupData(null);
+    setSelectedFile(null);
+    setSongAnalysis(null);
+    setIsResolvingSongs(false);
+    setIsConfirmRestoreOpen(false);
+    setImportCollections([]);
+    setExportCollections([]);
+    setError(null);
+    setSuccessMessage(null);
+  }, [scope]);
+
   const toggleExportCollection = (id: string) => {
     setExportCollections((prev) =>
       prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id],
@@ -106,6 +122,7 @@ const BackupPage: React.FC = () => {
     setSuccessMessage(null);
     try {
       await createFullBackup({
+        scope,
         collectionsToBackup: exportCollections,
         isGlobal: isGlobalExport,
       });
@@ -131,6 +148,7 @@ const BackupPage: React.FC = () => {
 
       try {
         const data = await parseBackupFile(file);
+        if (!scope.active) return;
         setParsedBackupData(data);
         setImportCollections([]);
       } catch (err: any) {
@@ -164,6 +182,7 @@ const BackupPage: React.FC = () => {
 
     try {
       await restoreBackup({
+        scope,
         runRef: run,
         confirmPlan: counts => window.confirm(t("backupScope.confirm", counts)),
         backupData: parsedBackupData!,
@@ -183,7 +202,7 @@ const BackupPage: React.FC = () => {
       setParsedBackupData(null);
       setSelectedFile(null);
     } catch (error) {
-      if (error instanceof Error && error.message === "RESTORE_CANCELLED") return;
+      if (!scope.active || (error instanceof Error && error.message === "RESTORE_CANCELLED")) return;
       setError(t("backupScope.failed"));
       if (run.current) setRetry(() => () => startImportProcess(resolutions));
     } finally {
@@ -207,6 +226,7 @@ const BackupPage: React.FC = () => {
         const analysis = await analyzeSongsForImport(
           parsedBackupData,
           importCollections,
+          scope,
         );
         setIsImporting(false);
         setImportStatus("");
