@@ -457,6 +457,14 @@ const ScaleDetailModal: React.FC<ScaleDetailModalProps> = ({
   };
 
   const [isSharePopoverOpen, setSharePopoverOpen] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const trigger = document.activeElement;
+    closeRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, []);
   const shareButtonRef = useRef<HTMLButtonElement>(null);
   const sharePopoverRef = useRef<HTMLDivElement>(null);
 
@@ -670,7 +678,17 @@ const ScaleDetailModal: React.FC<ScaleDetailModalProps> = ({
   return (
     <>
       {createPortal(
-        <div className={`fixed inset-0 z-[100] flex flex-col md:items-center justify-end md:justify-center ${scale ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'} transition-opacity duration-300 isolate`}>
+        <div role="dialog" aria-modal="true" aria-label={scale.eventType.name}
+          onKeyDown={event => {
+            if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing ||
+                !event.currentTarget.contains(event.target as Node) || isIosShareModalOpen) return;
+            event.stopPropagation();
+            if (isSharePopoverOpen) {
+              setSharePopoverOpen(false);
+              shareButtonRef.current?.focus();
+            } else onClose();
+          }}
+          className={`fixed inset-0 z-[100] flex flex-col md:items-center justify-end md:justify-center ${scale ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'} transition-opacity duration-300 isolate`}>
       <div className="absolute inset-0 bg-black/60 backdrop-blur-md" onClick={onClose} />
       
       <div className="relative w-full max-w-4xl bg-[#0A0A0C] md:rounded-[32px] rounded-t-[32px] shadow-2xl border border-white/[0.06] flex flex-col max-h-[94dvh] md:max-h-[85dvh] animate-slide-up-sheet md:animate-scale-in overflow-hidden touch-auto">
@@ -735,7 +753,7 @@ const ScaleDetailModal: React.FC<ScaleDetailModalProps> = ({
                   )}
                 </div>
              </div>
-             <button onClick={onClose} className="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-white/70 transition-all hover:scale-105 active:scale-95 border border-white/[0.05]">
+             <button ref={closeRef} aria-label={t("common.close")} onClick={onClose} className="w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-white/70 transition-all hover:scale-105 active:scale-95 border border-white/[0.05]">
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M1 1l12 12M13 1L1 13"/></svg>
              </button>
           </div>
