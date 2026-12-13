@@ -8,6 +8,8 @@
     "limit": "A busca mostra até 30 resultados. Refine o termo para encontrar outras músicas."
   },
   "backupScope": {
+    "resume": "Retomar nesta aba? {{applied}} gravações já confirmadas serão puladas.",
+    "conflict": "O destino ou o progresso mudou. Confira as correspondências e os dados já importados antes de tentar novamente.",
     "pickExport": "Selecione pelo menos um item para exportar.",
     "pickImport": "Selecione pelo menos um item para importar.",
     "downloaded": "Backup gerado e baixado com sucesso! Guarde o arquivo em um local seguro.",

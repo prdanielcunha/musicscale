@@ -1,3 +1,4 @@
+import { prepareCheckpoint } from "../utils/restoreCheckpoint";
 import { validateBackup, planLocalRestore, applyRestore, createRestoreRun, type RestoreRun, type RestoreWrite } from "../utils/backupRestore";
 import { APP_VERSION } from "../lib/appRelease";
 import { logger } from "../lib/logger";
@@ -205,7 +206,7 @@ export const parseBackupFile = async (file: File): Promise<BackupData> => {
 
 export interface RestoreOptions {
   scope: BackupScope;
-  confirmPlan: (counts: { local: number; global: number; skipped: number }) => boolean;
+  confirmPlan: (counts: { local: number; global: number; skipped: number; applied?: number }) => boolean;
   runRef?: { current: RestoreRun | null };
   backupData: BackupData;
   collectionsToRestore: string[];
@@ -324,6 +325,7 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
   }
   const scope = JSON.stringify([currentUser.uid, currentOrgId, backupData.metadata.exportDate,
     collectionsToRestore, local, bindToCurrentOrganization, options.saveToGlobalLibrary, options.globalSongStatus]);
+  const checkpoint = await prepareCheckpoint(scope, backupData);
   let run = options.runRef?.current;
   if (!run) {
     let writes: RestoreWrite[] = [];
@@ -338,7 +340,10 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
         snapshot.docs.forEach(item => existing.add(item.id));
       }
       writes = planLocalRestore(backupData, collectionsToRestore, currentOrgId,
-        options.songResolutions ?? {}, existing, () => doc(collection(db, "songs")).id);
+        options.songResolutions ?? {}, existing, index => `${checkpoint.id}_s${index}`);
+      if (writes.slice(0, checkpoint.applied).some(w => w.collection === "songs" && !existing.has(w.id))) {
+        throw new Error("RESTORE_CONFLICT");
+      }
     }
     const localCount = writes.length;
     if (options.saveToGlobalLibrary && isEcosystemAdmin) {
@@ -420,8 +425,7 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
           { id: document.id, data },
         );
       });
-      const songsToCreate: any[] = [];
-      const songsToUpdate: { id: string; data: any }[] = [];
+
       const processedKeys = new Set<string>();
 
       globalSongsToMake.forEach((s) => {
@@ -430,6 +434,8 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
         processedKeys.add(key);
 
         const existing = existingGlobalSongs.get(key);
+        const index = processedKeys.size;
+        if (!existing && writes.length < checkpoint.applied) throw new Error("RESTORE_CONFLICT");
         if (existing) {
           // Partial imports must preserve unrelated content and publication history.
           const patch: Record<string, unknown> = s;
@@ -443,47 +449,47 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
             delete patch.chordsUrl;
           }
           const combinedData = { ...existing.data, ...s };
-          songsToUpdate.push({
+          writes.push({
+            collection: "globalSongs",
             id: existing.id,
-            data: {
+            fields: {
               ...s,
               ...buildGlobalSongSearchFields(combinedData),
             },
           });
         } else {
-          songsToCreate.push({
-            ...s,
-            ...buildGlobalSongSearchFields(s),
+          const id = `${checkpoint.id}_g${index}`;
+          writes.push({
+            collection: "globalSongs", id,
+            fields: { ...s, ...buildGlobalSongSearchFields(s), },
+            audit: {
+              id: `${checkpoint.id}_a${index}`,
+              fields: {
+                action: "global_song_created", userId: currentUser.uid,
+                userEmail: currentUser.email ?? "", systemRole: profile?.systemRole ?? null,
+                sourceOrganizationId: currentOrgId, source: "backup_import",
+                songTitle: s.title, globalSongId: id, timestamp: serverTimestamp(),
+              },
+            },
           });
         }
       });
-
-      for (const fields of songsToCreate) {
-        const id = doc(collection(db, "globalSongs")).id;
-        writes.push({
-          collection: "globalSongs", id, fields,
-          audit: {
-            id: doc(collection(db, "audit_logs")).id,
-            fields: {
-              action: "global_song_created", userId: currentUser.uid,
-              userEmail: currentUser.email ?? "", systemRole: profile?.systemRole ?? null,
-              sourceOrganizationId: currentOrgId, source: "backup_import",
-              songTitle: fields.title, globalSongId: id, timestamp: serverTimestamp(),
-            },
-          },
-        });
-      }
-      for (const { id, data } of songsToUpdate) writes.push({ collection: "globalSongs", id, fields: data });
     }
     if (!writes.length) throw new Error("EMPTY_BACKUP");
-    if (!options.confirmPlan({ local: localCount, global: writes.length - localCount, skipped })) {
+    const save = await checkpoint.verify(writes);
+    activeOrganization(options.scope);
+    const resume = checkpoint.resuming ? { applied: checkpoint.applied } : {};
+    if (!options.confirmPlan({ local: localCount, global: writes.length - localCount, skipped, ...resume })) {
       throw new Error("RESTORE_CANCELLED");
     }
-    run = createRestoreRun(scope, writes);
+    run = createRestoreRun(checkpoint.key, writes, save);
+    run.id = checkpoint.id;
+    run.applied = checkpoint.applied;
+    await save(run.applied);
     run.skipped = skipped;
     if (options.runRef) options.runRef.current = run;
   }
-  if (run.scope !== scope) throw new Error("INVALID_DESTINATION");
+  if (run.scope !== checkpoint.key) throw new Error("INVALID_DESTINATION");
   const progress = run;
   await applyRestore(run, async chunk => {
     activeOrganization(options.scope);

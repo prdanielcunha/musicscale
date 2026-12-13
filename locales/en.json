@@ -8,6 +8,8 @@
     "limit": "Search shows up to 30 results. Refine your query to find other songs."
   },
   "backupScope": {
+    "resume": "Resume in this tab? {{applied}} confirmed writes will be skipped.",
+    "conflict": "The destination or progress changed. Review matches and imported data before trying again.",
     "pickExport": "Select at least one item to export.",
     "pickImport": "Select at least one item to import.",
     "downloaded": "Backup generated. Keep the downloaded file safe.",

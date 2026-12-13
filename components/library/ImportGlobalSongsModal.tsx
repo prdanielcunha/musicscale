@@ -128,7 +128,9 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
       await restoreBackup({
         scope,
         runRef: run,
-        confirmPlan: counts => window.confirm(t("backupScope.confirm", counts)),
+        confirmPlan: counts => window.confirm(
+          (counts.applied == null ? "" : t("backupScope.resume", counts) + "\n") + t("backupScope.confirm", counts),
+        ),
         backupData,
         collectionsToRestore,
         bindToCurrentOrganization: false,
@@ -151,7 +153,7 @@ export const ImportGlobalSongsModal: React.FC<Props> = ({
       setProgress(0);
       setStatusMsg("");
     } catch (err: any) {
-      if (err.message !== "RESTORE_CANCELLED") setError(t("backupScope.failed"));
+      if (err.message !== "RESTORE_CANCELLED") setError(t(err instanceof Error && err.message === "RESTORE_CONFLICT" ? "backupScope.conflict" : "backupScope.failed"));
       setIsImporting(false);
     }
   };

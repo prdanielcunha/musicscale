@@ -184,7 +184,9 @@ const BackupPage: React.FC = () => {
       await restoreBackup({
         scope,
         runRef: run,
-        confirmPlan: counts => window.confirm(t("backupScope.confirm", counts)),
+        confirmPlan: counts => window.confirm(
+          (counts.applied == null ? "" : t("backupScope.resume", counts) + "\n") + t("backupScope.confirm", counts),
+        ),
         backupData: parsedBackupData!,
         collectionsToRestore: importCollections,
         bindToCurrentOrganization: bindToCurrentOrganization,
@@ -203,7 +205,7 @@ const BackupPage: React.FC = () => {
       setSelectedFile(null);
     } catch (error) {
       if (!scope.active || (error instanceof Error && error.message === "RESTORE_CANCELLED")) return;
-      setError(t("backupScope.failed"));
+      setError(t(error instanceof Error && error.message === "RESTORE_CONFLICT" ? "backupScope.conflict" : "backupScope.failed"));
       if (run.current) setRetry(() => () => startImportProcess(resolutions));
     } finally {
       setIsImporting(false);

@@ -49,7 +49,7 @@ export interface RestoreWrite {
 }
 
 export function planLocalRestore(data: BackupData, selected: string[], org: string,
-  resolutions: Record<string, string>, existing: Set<string>, allocate: () => string) {
+  resolutions: Record<string, string>, existing: Set<string>, allocate: (index: number) => string) {
   validateBackup(data);
   check(new Set(selected).size === selected.length);
   const destinations = new Map<string, string>();
@@ -61,7 +61,7 @@ export function planLocalRestore(data: BackupData, selected: string[], org: stri
       const choice = Object.hasOwn(resolutions, id) ? resolutions[id] : undefined;
       validId(id);
       check(choice);
-      const target = choice === 'CREATE_NEW' ? allocate() : choice;
+      const target = choice === 'CREATE_NEW' ? allocate(destinations.size) : choice;
       validId(target);
       check(!used.has(target) && (choice === 'CREATE_NEW' ? !existing.has(target) && target !== id : existing.has(target)));
       destinations.set(id, target);
@@ -104,8 +104,8 @@ export function planLocalRestore(data: BackupData, selected: string[], org: stri
   return writes;
 }
 
-export function createRestoreRun(scope: string, writes: RestoreWrite[]) {
-  return { id: crypto.randomUUID(), scope, writes, applied: 0, failed: 0, skipped: 0, running: false };
+export function createRestoreRun(scope: string, writes: RestoreWrite[], checkpoint?: (count: number) => Promise<void>) {
+  return { id: crypto.randomUUID(), scope, writes, checkpoint, applied: 0, failed: 0, skipped: 0, running: false };
 }
 export type RestoreRun = ReturnType<typeof createRestoreRun>;
 
@@ -123,6 +123,7 @@ export async function applyRestore(run: RestoreRun, commit: (batch: RestoreWrite
         throw error;
       }
       run.applied += chunk.length;
+      await run.checkpoint?.(run.applied);
     }
   } finally {
     run.running = false;
