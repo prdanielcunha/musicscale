@@ -1,4 +1,4 @@
-import { render, screen, cleanup, waitFor, act } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import LibraryPage from '../../pages/LibraryPage';
@@ -33,7 +33,7 @@ vi.mock('../../hooks/useStarterPackAllowance', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, defaultLabel: string) => defaultLabel,
+    t: (key: string, defaultLabel: string) => typeof defaultLabel === "string" ? defaultLabel : key,
   }),
 }));
 
@@ -111,6 +111,24 @@ describe('LibraryPage intent=import', () => {
 });
 
 describe('LibraryPage async navigation', () => {
+  it('retries the failed first page with the exact term and clears the error', async () => {
+    const load = vi.mocked(libraryService.getGlobalSongs);
+    render(<MemoryRouter><LibraryPage /></MemoryRouter>);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    const input = screen.getByPlaceholderText(/Buscar por música/i);
+    load.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.change(input, { target: { value: 'Cântico de ensaio' } });
+    const retry = await screen.findByRole('button', { name: 'libraryWindow.retry' });
+    expect(load).toHaveBeenLastCalledWith('Cântico de ensaio', undefined, 30);
+    expect(input).toHaveValue('Cântico de ensaio');
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByText('libraryWindow.retry')).toBeNull());
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(load.mock.calls[2]).toEqual(load.mock.calls[1]);
+    expect(input).toHaveValue('Cântico de ensaio');
+    expect(await screen.findByText('libraryWindow.limit')).toBeVisible();
+  });
+
   it('settles a pending search and initial metrics after unmount without issuing another request', async () => {
     let finishSongs!: (value: Awaited<ReturnType<typeof libraryService.getGlobalSongs>>) => void;
     let finishMetrics!: (value: Awaited<ReturnType<typeof libraryService.getGlobalLibraryMetrics>>) => void;

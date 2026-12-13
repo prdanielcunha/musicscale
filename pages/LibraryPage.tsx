@@ -415,6 +415,11 @@ export default function LibraryPage() {
       setHasMore(result.hasMore ?? result.songs.length === 30);
     } catch (error) {
       if (requestGenerationRef.current === requestGeneration) {
+        if (isFirstPage) {
+          setSongs([]);
+          setLastVisible(undefined);
+          setHasMore(false);
+        }
         setFailedPage(isFirstPage ? "first" : "next");
         logger.error("Error loading library", error);
       }
@@ -449,6 +454,7 @@ export default function LibraryPage() {
       return;
     }
 
+    setFailedPage(null);
     const delay = searchTerm.trim() ? 250 : 0;
     const handler = window.setTimeout(() => {
       void loadSongs(true, searchTerm);
@@ -467,7 +473,7 @@ export default function LibraryPage() {
   // The button remains as an accessible/manual fallback.
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current;
-    if (!sentinel || !hasAccess || !hasMore || !!searchTerm.trim()) return;
+    if (failedPage || !sentinel || !hasAccess || !hasMore || !!searchTerm.trim()) return;
 
     const observer = new IntersectionObserver(
       entries => {
@@ -481,7 +487,7 @@ export default function LibraryPage() {
     observer.observe(sentinel);
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasAccess, hasMore, searchTerm, lastVisible]);
+  }, [hasAccess, hasMore, searchTerm, lastVisible, failedPage]);
 
     const executeImport = async (globalSong: GlobalSong) => {
     if (!organization?.id || !user || !entitlements) return;
@@ -1381,7 +1387,7 @@ export default function LibraryPage() {
                 </div>
               )}
 
-              {hasMore && !searchTerm && (
+              {!failedPage && hasMore && !searchTerm && (
                 <div ref={loadMoreSentinelRef} className="pt-12 pb-12 flex justify-center">
                   <Button
                     onClick={() => loadSongs()}
