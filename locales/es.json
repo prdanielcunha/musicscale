@@ -1,5 +1,10 @@
 {
   "backupScope": {
+    "done": "Importación completada.",
+    "failed": "Importación interrumpida. Revisa el archivo, el destino y los permisos.",
+    "summary": "Local {{id}} · Aplicados {{applied}} · Descartados 0 · Pendientes {{pending}} · Fallidos {{failed}}",
+    "retry": "Reanudar esta ejecución",
+    "review": "Revisa cada destino. Al confirmar se combinarán los datos con las canciones elegidas.",
     "songs": "Datos de canciones",
     "chords": "Acordes y enlaces",
     "lyrics": "Letras",

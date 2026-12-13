@@ -102,3 +102,28 @@ export function planLocalRestore(data: BackupData, selected: string[], org: stri
   }
   return writes;
 }
+
+export function createRestoreRun(scope: string, writes: RestoreWrite[]) {
+  return { id: crypto.randomUUID(), scope, writes, applied: 0, failed: 0, running: false };
+}
+export type RestoreRun = ReturnType<typeof createRestoreRun>;
+
+export async function applyRestore(run: RestoreRun, commit: (batch: RestoreWrite[]) => Promise<void>) {
+  check(!run.running);
+  run.running = true;
+  try {
+    while (run.applied < run.writes.length) {
+      const chunk = run.writes.slice(run.applied, run.applied + 100);
+      run.failed = 0;
+      try {
+        await commit(chunk);
+      } catch (error) {
+        run.failed = chunk.length;
+        throw error;
+      }
+      run.applied += chunk.length;
+    }
+  } finally {
+    run.running = false;
+  }
+}

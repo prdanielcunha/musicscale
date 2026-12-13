@@ -69,6 +69,8 @@ const BackupPage: React.FC = () => {
     Record<string, string>
   >({}); // backupId -> dbId or 'CREATE_NEW'
 
+  const run = useRef<import('../utils/backupRestore').RestoreRun | null>(null);
+  const [retry, setRetry] = useState<(() => void) | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const toggleExportCollection = (id: string) => {
@@ -120,6 +122,8 @@ const BackupPage: React.FC = () => {
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      run.current = null;
+      setRetry(null);
       setSelectedFile(file);
       setError(null);
       setSuccessMessage(null);
@@ -160,6 +164,7 @@ const BackupPage: React.FC = () => {
 
     try {
       await restoreBackup({
+        localRun: run,
         backupData: parsedBackupData!,
         collectionsToRestore: importCollections,
         bindToCurrentOrganization: bindToCurrentOrganization,
@@ -172,12 +177,14 @@ const BackupPage: React.FC = () => {
           setImportProgress(progress);
         },
       });
-      setSuccessMessage(
-        "Dados restaurados com sucesso! O aplicativo será recarregado em instantes.",
-      );
-      setTimeout(() => window.location.reload(), 3000);
-    } catch (err: any) {
-      setError(err.message || "Erro ao restaurar backup.");
+      setSuccessMessage(t("backupScope.done"));
+      setRetry(null);
+      setParsedBackupData(null);
+      setSelectedFile(null);
+    } catch {
+      setError(t("backupScope.failed"));
+      if (run.current) setRetry(() => () => startImportProcess(resolutions));
+    } finally {
       setIsImporting(false);
     }
   };
@@ -191,7 +198,7 @@ const BackupPage: React.FC = () => {
       ["songs", "lyrics", "chords"].includes(c),
     );
 
-    if (hasMusicFiles) {
+    if (hasMusicFiles && importToLocalOrganization) {
       try {
         setIsImporting(true);
         setImportStatus("Identificando músicas na base de dados...");
@@ -202,22 +209,12 @@ const BackupPage: React.FC = () => {
         setIsImporting(false);
         setImportStatus("");
 
-        if (analysis.unmatched.length > 0) {
-          setSongAnalysis(analysis);
-          const defaultRes: Record<string, string> = {};
-          analysis.unmatched.forEach(
-            (u) => (defaultRes[u.backupId] = "CREATE_NEW"),
-          );
-          setSongResolutions(defaultRes);
-          setIsResolvingSongs(true);
-          return;
-        } else {
-          const resolutions: Record<string, string> = {};
-          analysis.exactMatches.forEach(
-            (em) => (resolutions[em.backupId] = em.matchedDbId),
-          );
-          startImportProcess(resolutions);
-        }
+        setSongAnalysis(analysis);
+        setSongResolutions(Object.fromEntries([
+          ...analysis.unmatched.map(item => [item.backupId, "CREATE_NEW"]),
+          ...analysis.exactMatches.map(item => [item.backupId, item.matchedDbId]),
+        ]));
+        setIsResolvingSongs(true);
       } catch (err: any) {
         setError(err.message || "Erro ao analisar músicas.");
         setIsImporting(false);
@@ -229,11 +226,7 @@ const BackupPage: React.FC = () => {
 
   const handleConfirmResolutions = () => {
     setIsResolvingSongs(false);
-    const combinedRes = { ...songResolutions };
-    songAnalysis?.exactMatches.forEach(
-      (em) => (combinedRes[em.backupId] = em.matchedDbId),
-    );
-    startImportProcess(combinedRes);
+    startImportProcess(songResolutions);
   };
 
   return (
@@ -602,6 +595,7 @@ const BackupPage: React.FC = () => {
             <Button
               onClick={handleRestoreClick}
               disabled={
+                !!retry ||
                 !parsedBackupData ||
                 importCollections.length === 0 ||
                 isImporting
@@ -619,6 +613,13 @@ const BackupPage: React.FC = () => {
         </Card>
       </div>
 
+      {run.current && !isImporting && (
+        <div role="status" className="break-words">
+          {t("backupScope.summary", { id: run.current.id, applied: run.current.applied,
+            failed: run.current.failed, pending: run.current.writes.length - run.current.applied - run.current.failed })}
+          {retry && <Button onClick={retry}>{t("backupScope.retry")}</Button>}
+        </div>
+      )}
       {/* Feedback Area */}
       {(error || successMessage) && (
         <div
@@ -682,14 +683,11 @@ const BackupPage: React.FC = () => {
       >
         <div className="p-6">
           <p className="text-sm text-slate-600 dark:text-gray-300 mb-6">
-            Encontramos {songAnalysis?.unmatched.length} músicas/letras/cifras
-            no backup que não correspondem exatamente ao nome e artista e
-            nenhuma música já existente. Você pode criar novos cadastros para
-            elas ou vinculá-las a uma música existente.
+            {t("backupScope.review")}
           </p>
 
           <div className="max-h-[50vh] overflow-y-auto space-y-3 custom-scrollbar pr-2 mb-6">
-            {songAnalysis?.unmatched.map((item) => (
+            {songAnalysis && [...songAnalysis.exactMatches, ...songAnalysis.unmatched].map((item) => (
               <div
                 key={item.backupId}
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 dark:bg-gray-800/50 dark:border-gray-700"
@@ -704,6 +702,7 @@ const BackupPage: React.FC = () => {
                 </div>
                 <select
                   className="input-base px-2 py-1.5 w-full sm:w-[300px] h-10"
+                  aria-label={item.title || item.backupId}
                   value={songResolutions[item.backupId] || "CREATE_NEW"}
                   onChange={(e) =>
                     setSongResolutions((prev) => ({

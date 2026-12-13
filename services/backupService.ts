@@ -1,4 +1,4 @@
-import { validateBackup } from "../utils/backupRestore";
+import { validateBackup, planLocalRestore, applyRestore, createRestoreRun, type RestoreRun } from "../utils/backupRestore";
 import { APP_VERSION } from "../lib/appRelease";
 import { logger } from "../lib/logger";
 import type { Song } from "../types";
@@ -193,6 +193,7 @@ export const parseBackupFile = async (file: File): Promise<BackupData> => {
 };
 
 export interface RestoreOptions {
+  localRun?: { current: RestoreRun | null };
   backupData: BackupData;
   collectionsToRestore: string[];
   bindToCurrentOrganization: boolean;
@@ -304,115 +305,47 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
 
   const currentOrgId = profile.organizationId;
 
-  const data = backupData;
-
-  const totalCollections = collectionsToRestore.length;
-  let processedCount = 0;
-
-  const songResolutions = options.songResolutions || {};
-  const importToLocal = options.importToLocalOrganization !== false;
-
-  if (importToLocal) {
-    for (const colName of collectionsToRestore) {
-      const items = data.collections[colName];
-
-      if (!Array.isArray(items)) continue;
-
-      onProgress(
-        `Restaurando ${colName}... (${items.length} itens)`,
-        10 + (processedCount / totalCollections) * 80,
-      );
-
-      const chunkSize = 100; // Reduced from 450 to avoid Firebase target mapping assertion crash
-      for (let i = 0; i < items.length; i += chunkSize) {
-        const batch = writeBatch(db);
-
-        const chunk = items.slice(i, i + chunkSize);
-        chunk.forEach((item: any) => {
-          let { id, ...docData } = item;
-
-          // If id is missing, skip to avoid invalid ref errors
-          if (!id) return;
-
-          // Smart Matching for songs
-          if (
-            colName === "songs" ||
-            colName === "lyrics" ||
-            colName === "chords"
-          ) {
-            if (songResolutions[id]) {
-              if (songResolutions[id] !== "CREATE_NEW") {
-                id = songResolutions[id];
-              }
-            }
-          }
-
-          if (colName === "lyrics") {
-            const updateData: any = {
-              lyrics: docData.lyrics,
-              title: docData.title,
-              artist: docData.artist,
-            };
-            if (bindToCurrentOrganization)
-              updateData.organizationId = currentOrgId;
-            const docRef = doc(db, "songs", id);
-            batch.set(docRef, updateData, { merge: true });
-            return;
-          }
-
-          if (colName === "chords") {
-            const updateData: any = {
-              chords: docData.chords,
-              chordsUrl: docData.chordsUrl,
-              title: docData.title,
-              artist: docData.artist,
-            };
-            if (bindToCurrentOrganization)
-              updateData.organizationId = currentOrgId;
-            const docRef = doc(db, "songs", id);
-            batch.set(docRef, updateData, { merge: true });
-            return;
-          }
-
-          const orgSpecificCollections = [
-            "songs",
-            "roles",
-            "scales",
-            "bandScales",
-            "fixedBandScales",
-            "suggestions",
-            "eventTypes",
-            "locations",
-            "eventNames",
-            "tags",
-            "instruments",
-          ];
-
-          if (
-            bindToCurrentOrganization &&
-            orgSpecificCollections.includes(colName)
-          ) {
-            docData.organizationId = currentOrgId;
-          }
-
-          const docRef = doc(db, colName, id);
-          batch.set(docRef, docData, { merge: true });
-        });
-
-        await batch.commit();
-        // Small delay to allow Firebase Web SDK target listeners to process the cache update, preventing "ID: ca9" crashes
-        await new Promise((resolve) => setTimeout(resolve, 200));
-      }
-      processedCount++;
-    }
-  }
-
   const isEcosystemAdmin =
     profile?.systemRole === "admin" ||
     profile?.systemRole === "ceo" ||
     profile?.systemRole === "global_admin" ||
     currentUser.email === "pastordanielpcunha@gmail.com" ||
     currentUser.email === "danielcunhapastor@gmail.com";
+  const local = options.importToLocalOrganization !== false;
+  if ((!local && !options.saveToGlobalLibrary) || (options.saveToGlobalLibrary && !isEcosystemAdmin)) {
+    throw new Error("INVALID_DESTINATION");
+  }
+  if (local) {
+    const scope = JSON.stringify([currentUser.uid, currentOrgId]);
+    if (!bindToCurrentOrganization && backupData.metadata.organizationId !== currentOrgId) {
+      throw new Error("INVALID_DESTINATION");
+    }
+    let run = options.localRun?.current;
+    if (!run) {
+      const existing = new Set<string>();
+      if (collectionsToRestore.some(name => ["songs", "lyrics", "chords", "scales"].includes(name))) {
+        const snapshot = await getDocs(createOrgQuery("songs", currentOrgId));
+        snapshot.docs.forEach(item => existing.add(item.id));
+      }
+      const writes = planLocalRestore(backupData, collectionsToRestore, currentOrgId,
+        options.songResolutions ?? {}, existing, () => doc(collection(db, "songs")).id);
+      if (!writes.length) throw new Error("EMPTY_BACKUP");
+      run = createRestoreRun(scope, writes);
+      if (options.localRun) options.localRun.current = run;
+    }
+    if (run.scope !== scope) throw new Error("INVALID_DESTINATION");
+    const progress = run;
+    await applyRestore(run, async chunk => {
+      if (auth.currentUser?.uid !== currentUser.uid) throw new Error("INVALID_DESTINATION");
+      onProgress(progress.id, 90 * progress.applied / progress.writes.length);
+      const batch = writeBatch(db);
+      for (const write of chunk) {
+        batch.set(doc(db, write.collection, write.id), write.fields, { merge: true });
+      }
+      await batch.commit();
+    });
+  }
+
   if (options.saveToGlobalLibrary && isEcosystemAdmin) {
     onProgress("Compartilhando com a Biblioteca Viva...", 95);
 
@@ -428,9 +361,10 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
       }
     });
 
-    const songsCol = backupData.collections["songs"] || [];
-    const lyricsCol = backupData.collections["lyrics"] || [];
-    const chordsCol = backupData.collections["chords"] || [];
+    if (!allBackupSongIds.size) throw new Error("EMPTY_BACKUP");
+    const songsCol = collectionsToRestore.includes("songs") ? backupData.collections["songs"] ?? [] : [];
+    const lyricsCol = collectionsToRestore.includes("lyrics") ? backupData.collections["lyrics"] ?? [] : [];
+    const chordsCol = collectionsToRestore.includes("chords") ? backupData.collections["chords"] ?? [] : [];
 
     const globalSongsToMake = Array.from(allBackupSongIds).map((id) => {
       const songBase = songsCol.find((s: any) => s.id === id) || {};
@@ -498,7 +432,7 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
         );
       });
     } catch (e) {
-      logger.warn("Could not fetch global songs for dupe check.");
+      throw e;
     }
 
     const songsToCreate: any[] = [];
