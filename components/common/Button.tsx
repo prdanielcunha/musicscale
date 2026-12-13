@@ -28,17 +28,17 @@ const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps>(({
   ...props
 }, ref) => {
   const baseClasses =
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-[14px] whitespace-nowrap font-semibold outline-none transition-[transform,background-color,border-color,color,box-shadow,filter] duration-200 focus-visible:ring-[3px] focus-visible:ring-primary/20 disabled:pointer-events-none disabled:opacity-45 active:scale-[0.975] motion-reduce:transition-none motion-reduce:active:scale-100";
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-[14px] whitespace-nowrap font-semibold outline-none transition-[transform,background-color,border-color,color,box-shadow,filter] duration-200 focus-visible:ring-[3px] focus-visible:ring-[var(--ms-focus)] disabled:pointer-events-none disabled:opacity-45 active:scale-[0.975] motion-reduce:transition-none motion-reduce:active:scale-100";
 
   const variantClasses = {
     primary:
-      "border border-white/[0.12] bg-[linear-gradient(135deg,#4f8cff,#6f67f8)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_12px_30px_-16px_rgba(79,140,255,0.8)] hover:brightness-105",
+      "border border-white/[0.12] bg-[var(--ms-action)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_12px_30px_-16px_rgba(79,140,255,0.8)] hover:brightness-105",
     secondary:
       "border border-white/[0.075] bg-white/[0.045] text-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)] hover:border-white/[0.12] hover:bg-white/[0.07] hover:text-white",
     danger:
       "border border-red-400/[0.16] bg-red-500/[0.09] text-red-300 hover:border-red-400/[0.28] hover:bg-red-500/[0.16] hover:text-red-200",
     blue:
-      "border border-blue-300/[0.16] bg-[linear-gradient(135deg,#3f82f7,#5877ed)] text-white shadow-[0_12px_30px_-18px_rgba(59,130,246,0.9)] hover:brightness-105",
+      "border border-blue-300/[0.16] bg-[var(--ms-action)] text-white shadow-[0_12px_30px_-18px_rgba(59,130,246,0.9)] hover:brightness-105",
     white:
       "border border-white/[0.18] bg-white text-[#101014] shadow-[0_10px_26px_-18px_rgba(255,255,255,0.5)] hover:bg-[#f5f5f7]",
     ghost:

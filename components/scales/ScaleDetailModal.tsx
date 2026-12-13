@@ -828,7 +828,7 @@ const ScaleDetailModal: React.FC<ScaleDetailModalProps> = ({
                                            )}
                                         </div>
                                         <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1">
-                                           {song.artist && <p className="text-[13px] font-medium text-white/40 truncate max-w-[120px] md:max-w-[200px]">{song.artist}</p>}
+                                           {song.artist && <p className="text-[13px] font-medium text-[var(--ms-text-secondary)] truncate max-w-[120px] md:max-w-[200px]">{song.artist}</p>}
                                            {song.artist && ((song.selectedKey || song.key) || song.bpm) && <div className="w-1 h-1 rounded-full bg-white/10" />}
                                            <div className="flex items-center gap-2">
                                              {(song.selectedKey || song.key) && (
