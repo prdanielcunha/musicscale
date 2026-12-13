@@ -1,0 +1,11 @@
+# Validação local da auditoria
+
+Use Node 22, Java 21, npm ci na raiz e em functions, e somente emuladores descartáveis. No Linux e no Windows com Git Bash, use um checkout isolado com git -c core.autocrlf=false clone e execute npm run test:release:scale-review. O cenário 10 cobre cifras LF e CRLF, compara conteúdo, origem e imutabilidade e reaplica a projeção. A identidade do objeto não é contrato de persistência.
+
+Para a matriz de regras, inicie Firestore local dedicado ao projeto demo-musicscale e ajuste a porta de loopback. No Bash, a partir da raiz, execute
+
+```bash
+FIRESTORE_EMULATOR_HOST=127.0.0.1:18787 npm run test:ui -- --no-file-parallelism --hookTimeout=60000 --testTimeout=30000 $(git grep -l FIRESTORE_EMULATOR_HOST -- 'tests/server/*.test.ts')
+```
+
+Confira os nove arquivos e registre falhas em ambiente privado. Execução sem emulador pula estes contratos. Execute também lint, build e test:release. A validação de Windows depende de um host Windows.
