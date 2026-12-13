@@ -1,3 +1,4 @@
+import { validateBackup } from "../utils/backupRestore";
 import { APP_VERSION } from "../lib/appRelease";
 import { logger } from "../lib/logger";
 import type { Song } from "../types";
@@ -180,6 +181,7 @@ export const parseBackupFile = async (file: File): Promise<BackupData> => {
             "Arquivo inválido. Estrutura de backup não reconhecida.",
           );
         }
+        validateBackup(data);
         resolve(data);
       } catch (err) {
         reject(new Error("Erro ao ler o arquivo como JSON."));
@@ -286,6 +288,7 @@ export const analyzeSongsForImport = async (
 };
 
 export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
+  validateBackup(options.backupData);
   const {
     backupData,
     collectionsToRestore,
