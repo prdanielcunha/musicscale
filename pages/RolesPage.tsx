@@ -7,6 +7,7 @@ import { useApi } from "../contexts/ApiContext";
 // FIX: Removed firestoreService import in favor of useApi
 import type { Role, Permissions, UserProfile } from "../types";
 import Card from "../components/common/Card";
+import LiveInsertPolicyPanel from "../components/songs/LiveInsertPolicyPanel";
 import Button from "../components/common/Button";
 import Spinner from "../components/common/Spinner";
 import Modal from "../components/common/Modal";
@@ -316,7 +317,7 @@ const RoleFormModal: React.FC<{
 
 const RolesPage: React.FC = () => {
   const { roles, refreshData } = useMusic();
-  const { user, userProfile, refreshAuthData } = useAuth();
+  const { user, userProfile, refreshAuthData, effectiveOrganizationId, isSupportMode } = useAuth();
   const api = useApi();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [roleToEdit, setRoleToEdit] = useState<Role | null>(null);
@@ -513,6 +514,10 @@ const RolesPage: React.FC = () => {
         </div>
       </div>
 
+      {user?.uid && effectiveOrganizationId && !isSupportMode && (
+        <LiveInsertPolicyPanel key={JSON.stringify([user.uid, effectiveOrganizationId])}
+          actorUid={user.uid} organizationId={effectiveOrganizationId} />
+      )}
       <Card padding="large">
         <div className="space-y-4">
           {sortedRoles.map((role) => (

@@ -577,6 +577,8 @@ interface ChordsRendererProps {
   isPowerSave?: boolean;
   activeChordsColor: string;
   activeLyricsColor: string;
+  baseKey?: string;
+  performanceKey?: string;
   sectionRefs?: React.MutableRefObject<Map<number, HTMLDivElement | null>>;
   className?: string;
   style?: React.CSSProperties;
@@ -588,6 +590,8 @@ export const ChordsRenderer: React.FC<ChordsRendererProps> = ({
   isPowerSave = false,
   activeChordsColor,
   activeLyricsColor,
+  baseKey,
+  performanceKey,
   sectionRefs,
   className,
   style
@@ -608,7 +612,7 @@ export const ChordsRenderer: React.FC<ChordsRendererProps> = ({
         const isNextLyric = index < parsedContent.length - 1 && parsedContent[index + 1]?.type === "lyric";
 
         if (line.type === "technical") {
-          return <TechnicalPassage key={index} content={line.content} color={activeChordsColor} unplaced={line.unplaced} referenceKey={line.referenceKey} transpose={transpose} setup={line.setup} />;
+          return <TechnicalPassage key={index} content={line.content} color={activeChordsColor} unplaced={line.unplaced} referenceKey={line.referenceKey} baseKey={baseKey} performanceKey={performanceKey} transpose={transpose} setup={line.setup} />;
         }
         if (line.type === "section") {
           return (

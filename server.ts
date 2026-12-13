@@ -220,6 +220,18 @@ app.use(createHubTrialWorkspaceMiddleware({ db }));
 const medleyTemplateHandlers = medleyTemplateRoutes(db, auth);
 app.get("/api/v1/medley-templates", medleyTemplateHandlers.list);
 app.post("/api/v1/medley-templates", medleyTemplateHandlers.create);
+app.get("/api/v1/music-scales/live-insert-policy", async (req, res) => {
+  const { createLiveScaleInsertPolicyHandler } = await import("./services/server/scale/liveScaleInsertRoute.js");
+  return createLiveScaleInsertPolicyHandler({ db, auth })(req, res);
+});
+app.put("/api/v1/music-scales/live-insert-policy", async (req, res) => {
+  const { createLiveScaleInsertPolicyHandler } = await import("./services/server/scale/liveScaleInsertRoute.js");
+  return createLiveScaleInsertPolicyHandler({ db, auth })(req, res);
+});
+app.post("/api/v1/music-scales/:musicScaleId/live-insert", async (req, res) => {
+  const { createLiveScaleInsertHandler } = await import("./services/server/scale/liveScaleInsertRoute.js");
+  return createLiveScaleInsertHandler({ db, auth })(req, res);
+});
 
 // Critical first-screen read fallback. The browser prefers direct Firestore reads;
 // this route is only used after those reads fail and re-authorizes the exact tenant.

@@ -7,7 +7,7 @@ import {
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { beforeAll, beforeEach, afterAll, describe, it } from "vitest";
-import { doc, setDoc, updateDoc } from "firebase/firestore";
+import { doc, setDoc, updateDoc, getDoc, deleteDoc } from "firebase/firestore";
 
 let env: RulesTestEnvironment | null = null;
 const hasEmulatorHost = !!process.env.FIRESTORE_EMULATOR_HOST;
@@ -196,4 +196,37 @@ describe.skipIf(!hasEmulatorHost)("Live Worship conductor Firestore rules", () =
     await assertFails(updateDoc(doc(db, 'liveSessions/session-medley'), { activeMedley: { ...target, sequence: 2, actorId: 'someone-else' } }));
     await assertSucceeds(updateDoc(doc(db, 'liveSessions/session-medley'), { activeMedley: { ...target, sequence: 2, commandId: 'c2' } }));
   });
+});
+
+describe.skipIf(!hasEmulatorHost)('Live Search server-owned policy, receipts and audit', () => {
+  it('denies direct reads, creation, updates and deletion even for owners, global administrators and support', async () => {
+    const collections = ['musicscale_live_insert_policies', 'musicscale_live_insert_receipts', 'musicscale_live_insert_audit'];
+    await env!.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await setDoc(doc(db, 'organizations/org-1'), { status: 'active', ownerUid: 'owner' });
+      for (const [uid, role, systemRole] of [
+        ['owner', 'owner', 'user'], ['leader', 'leader', 'user'], ['member', 'member', 'user'],
+        ['support', 'admin', 'ecosystem_support'], ['global', 'admin', 'ceo'],
+      ]) {
+        await setDoc(doc(db, 'users', uid), { systemRole });
+        await setDoc(doc(db, 'organizations', 'org-1', 'members', uid), {
+          uid, organizationId: 'org-1', status: 'active', organizationRole: role,
+          permissions: { canManageScales: true, 'musicscale.live.insertSong': true },
+        });
+      }
+      for (const name of collections) {
+        await setDoc(doc(db, name, 'existing'), { organizationId: 'org-1', allowAssignedMusicians: false, changed: true });
+      }
+    });
+    for (const uid of ['owner', 'leader', 'member', 'support', 'global', 'outsider', null]) {
+      const db = (uid ? env!.authenticatedContext(uid) : env!.unauthenticatedContext()).firestore();
+      for (const name of collections) {
+        const existing = doc(db, name, 'existing');
+        await assertFails(getDoc(existing));
+        await assertFails(setDoc(doc(db, name, 'forged'), { organizationId: 'org-1', allowAssignedMusicians: true }));
+        await assertFails(updateDoc(existing, { allowAssignedMusicians: true }));
+        await assertFails(deleteDoc(existing));
+      }
+    }
+  }, 30_000);
 });
