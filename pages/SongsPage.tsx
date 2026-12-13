@@ -949,6 +949,7 @@ const SongsPage: React.FC = () => {
                     ))}
                     <div className="relative flex-grow">
                       <select
+                        aria-label={t("backupScope.tags")}
                         value=""
                         onChange={(e) => {
                           const newId = e.target.value;

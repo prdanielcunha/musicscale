@@ -340,7 +340,6 @@ const NotificationsPage: React.FC = () => {
                   type="button"
                   className="min-h-11 min-w-0 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
                   onClick={() => handleNotificationClick(notification)}
-                  aria-label={`${getLocalizedTitle(notification)}. ${getLocalizedMessage(notification)}`}
                 >
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                     {!notification.isRead && (
