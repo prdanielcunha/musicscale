@@ -1,3 +1,4 @@
+import i18next from 'i18next';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -50,43 +51,17 @@ vi.mock('../../services/firebase', () => ({
   auth: { mockAuth: true },
 }));
 
-// Mock react-i18next with actual translations
+// Keep the provider synthetic, but resolve plural categories with the production engine.
+const translations = i18next.createInstance();
+void translations.init({
+  initAsync: false,
+  fallbackLng: false,
+  resources: Object.fromEntries(Object.entries(locales).map(([lng, translation]) => [lng, { translation }])),
+});
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, defaultValue?: string, options?: { count?: number }) => {
-      const keys = key.split('.');
-      let val: unknown = locales[currentLanguage];
-      for (const k of keys) {
-        if (val && typeof val === 'object') {
-          val = (val as Record<string, unknown>)[k];
-        } else {
-          val = undefined;
-          break;
-        }
-      }
-      if (typeof val === 'string') {
-        if (options && options.count !== undefined) {
-          // simple interpolation
-          if (options.count === 1) {
-            return val.replace('{{count}}', String(options.count));
-          } else {
-            // Check for plural key if available
-            const pluralKey = keys[keys.length - 1] + '_plural';
-            let pVal: unknown = locales[currentLanguage];
-            for (let i = 0; i < keys.length - 1; i++) {
-              pVal = (pVal as Record<string, unknown>)[keys[i]];
-            }
-            const pValString = pVal && typeof pVal === 'object' ? (pVal as Record<string, unknown>)[pluralKey] : undefined;
-            if (typeof pValString === 'string') {
-              return pValString.replace('{{count}}', String(options.count));
-            }
-            return val.replace('{{count}}', String(options.count));
-          }
-        }
-        return val;
-      }
-      return defaultValue || key;
-    },
+    t: translations.getFixedT(currentLanguage),
     i18n: {
       language: currentLanguage,
       changeLanguage: vi.fn((lng: string) => {
@@ -311,6 +286,7 @@ describe('NotificationContext & NotificationsPage UI Contract Integration', () =
     }
 
     await waitFor(() => expect(screen.getByTestId('context-unread-count')).toHaveTextContent('2'));
+    expect(screen.getByText('Você tem 2 notificações não lidas')).toBeInTheDocument();
   });
 
   it('7. markAsRead grava no caminho canônico', async () => {
