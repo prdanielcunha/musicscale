@@ -438,6 +438,7 @@ const SongsPage: React.FC = () => {
   
   
   const [isAuditorOpen, setIsAuditorOpen] = useState(false);
+  const [showCatalogActions, setShowCatalogActions] = useState(false);
   const [isToolsOpen, setIsToolsOpen] = useState(false);
   const [isTransferOpen, setIsTransferOpen] = useState(false);
 
@@ -771,7 +772,7 @@ const SongsPage: React.FC = () => {
   }
 
   return (
-    <div className="ms-songs-page space-y-6">
+    <div className="ms-songs-page space-y-3 sm:space-y-6">
       <RepertoireViews />
 
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -790,7 +791,12 @@ const SongsPage: React.FC = () => {
             className="w-full bg-[#1A1A1C]/80 border border-white/10 rounded-2xl py-3 pl-11 pr-4 text-[15px] font-medium text-white placeholder-white/40 focus:outline-none focus:ring-1 focus:ring-primary/50 focus:border-primary/50 transition-all shadow-sm h-[48px]"
           />
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <button type="button" className="min-h-11 rounded-xl border border-white/20 px-3 text-sm font-semibold text-white sm:hidden"
+          aria-expanded={showCatalogActions} aria-controls="catalog-actions"
+          onClick={() => setShowCatalogActions(open => !open)}>
+          {t("songs.filters")} · {t("refinement.moreTools")} {filterCount ? `(${filterCount})` : ""}
+        </button>
+        <div id="catalog-actions" className={`${showCatalogActions ? "flex" : "hidden"} sm:flex items-center gap-2 flex-wrap`}>
           <div>
             <Button
               ref={filterButtonRef}
