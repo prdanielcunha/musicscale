@@ -116,7 +116,29 @@ describe('useMusicData users readiness', () => {
     await waitFor(() => expect(result.current.usersStatus).toBe('ready'));
   });
 
+  it('does not attempt role provisioning for ordinary members', async () => {
+    const api = createApi();
+    mocks.useApi.mockReturnValue(api);
+    const { result } = renderHook(() => useMusicData());
+    await waitFor(() => expect(result.current.usersStatus).toBe('ready'));
+    expect(api.roles.create).not.toHaveBeenCalled();
+  });
+
+  it('shares concurrent provisioning for the same signed-in manager', async () => {
+    mocks.useAuth.mockReturnValue({ ...authA, permissions: { manageOrganization: true } });
+    const pending = deferred<string>();
+    const api = createApi();
+    api.roles.create.mockReturnValue(pending.promise);
+    mocks.useApi.mockReturnValue(api);
+    const first = renderHook(() => useMusicData());
+    const second = renderHook(() => useMusicData());
+    await waitFor(() => expect([first.result.current.usersStatus, second.result.current.usersStatus]).toEqual(['ready', 'ready']));
+    expect(api.roles.create).toHaveBeenCalledTimes(5);
+    await act(async () => pending.resolve('persisted'));
+  });
+
   it('offers Músico / Vocal only after provisioning returns a persisted role ID', async () => {
+    mocks.useAuth.mockReturnValue({ ...authA, permissions: { manageOrganization: true } });
     const musician = deferred<string>();
     const api = createApi({
       roles: {

@@ -12,8 +12,13 @@ import { readMusicDataCache, writeMusicDataCache, removeMusicDataCache } from '.
 
 export type UsersStatus = 'idle' | 'loading' | 'ready' | 'error';
 
+// Share only concurrent work in this JS context. Firestore remains authoritative.
+const provisioning = new Map<string, Promise<string>>();
+const roleKeys = ['owner', 'admin', 'leader', 'musician', 'visitor'] as const;
+
 export const useMusicData = () => {
-  const { user, effectiveOrganizationId, entitlements } = useAuth();
+  const { user, effectiveOrganizationId, entitlements, permissions } = useAuth();
+  const mayProvision = permissions?.manageOrganization === true;
   const isHubInternalTrial = !!effectiveOrganizationId &&
     entitlements?.organizationId === effectiveOrganizationId &&
     (entitlements.entitlementSource === 'hub_internal_trial' ||
@@ -595,10 +600,16 @@ export const useMusicData = () => {
 
       // Keep the directory available while default roles are provisioned.
       // The member projection accepts only IDs returned by the repository.
-      if (missingStandardRoles.length > 0) {
+      if (mayProvision && secondaryResults[0].status === 'fulfilled' && missingStandardRoles.length > 0) {
         void Promise.all(missingStandardRoles.map(async role => {
           try {
-            const id = await api.roles.create(role);
+            const key = JSON.stringify([user.uid, orgId, roleKeys[standardRoles.indexOf(role)]]);
+            let pending = provisioning.get(key);
+            if (!pending) {
+              pending = api.roles.create(role).finally(() => provisioning.delete(key));
+              provisioning.set(key, pending);
+            }
+            const id = await pending;
             return id ? { ...role, id } : null;
           } catch {
             return null; // Members without role-management access can still use the directory.
@@ -722,7 +733,7 @@ export const useMusicData = () => {
       }
       logger.warn('Failed to fetch data from Firestore.', err);
     }
-  }, [user, effectiveOrganizationId, api, clearData, isHubInternalTrial]);
+  }, [user, effectiveOrganizationId, api, clearData, isHubInternalTrial, mayProvision]);
 
   useEffect(() => {
     if (user && effectiveOrganizationId) {
