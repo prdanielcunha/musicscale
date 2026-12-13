@@ -39,7 +39,7 @@ test('scale detail follows back, forward and Escape without duplicate sheets', a
   await expect(edit).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(edit).toHaveCount(0);
-  await expect(page).toHaveURL(/\/scales$/);
+  await expect(page).toHaveURL("/scales?tab=upcoming");
 });
 
 test('backup starts with no selected data and explains attendance exclusions', async ({ page }) => {
