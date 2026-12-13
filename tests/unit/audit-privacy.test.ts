@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { emotionTracker } from '../../services/emotionTelemetry';
-import { removeOfflineResourcePack } from '../../services/offline/resourcePackManager';
+import { listOfflineResourcePacks, removeOfflineResourcePack } from '../../services/offline/resourcePackManager';
 
 const { auth, db } = vi.hoisted(() => ({
   auth: { currentUser: { getIdToken: async () => 'synthetic' } },
@@ -45,4 +45,25 @@ it('removes exclusive rows and keeps shared songs, newer copies and other scopes
   expect(db.cachedSongs.bulkDelete).toHaveBeenCalledWith(['x']);
   expect(db.cachedScales.delete.mock.calls).toEqual([['a']]);
   expect(db.offlineResourcePacks.delete).toHaveBeenCalledWith(pack.id);
+});
+
+it('expires only old packs in the current scope and keeps shared and refreshed rows', async () => {
+  const now = Date.now();
+  const day = 86400000;
+  const scope = { userId: 'u', organizationId: 'o', updatedAt: now - 15 * day };
+  const old = { ...scope, id: 'old', kind: 'scale', songIds: ['solo', 'shared', 'fresh', 'used'], scaleIds: ['a'] };
+  const live = { ...old, id: 'live', kind: 'library', songIds: ['shared'], scaleIds: [], updatedAt: now };
+  db.offlineResourcePacks.delete.mockClear();
+  db.offlineResourcePacks.toArray.mockResolvedValue([old, live,
+    { ...old, id: 'different', userId: 'other' }, { ...old, id: 'third', organizationId: 'other' }]);
+  db.cachedScales.toArray.mockResolvedValue([
+    { ...scope, id: 'a', entityId: 'a' },
+    { ...scope, id: 'b', entityId: 'b', updatedAt: now, data: { songs: [{ id: 'used' }] } },
+  ]);
+  db.cachedSongs.bulkGet.mockResolvedValueOnce([{ ...scope, id: 'solo' }, { ...scope, id: 'fresh', updatedAt: now }])
+    .mockResolvedValueOnce([]);
+  await listOfflineResourcePacks('u', 'o');
+  expect(db.cachedSongs.bulkGet).toHaveBeenCalledWith(['u::o::solo', 'u::o::fresh']);
+  expect(db.cachedSongs.bulkDelete).toHaveBeenLastCalledWith(['solo']);
+  expect(db.offlineResourcePacks.delete.mock.calls).toEqual([['old']]);
 });

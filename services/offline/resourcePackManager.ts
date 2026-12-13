@@ -1,5 +1,5 @@
 import type { PopulatedScale, PopulatedSong } from '../../types';
-import { isValidScaleRow, isValidSongRow, sanitizeStageScale, sanitizeStageSong } from './stageReadCache';
+import { STAGE_CACHE_MAX_AGE_MS, isValidScaleRow, isValidSongRow, sanitizeStageScale, sanitizeStageSong } from './stageReadCache';
 import { medleySourceRevision } from '../../utils/medleyModel';
 import { offlineDB, type OfflineResourcePack } from './database';
 
@@ -202,11 +202,14 @@ export async function downloadScalePack(params: {
 
 export async function listOfflineResourcePacks(userId: string, organizationId: string) {
   if (!userId || !organizationId) return [] as OfflineResourcePack[];
-  return offlineDB.transaction('r', offlineDB.offlineResourcePacks, offlineDB.cachedSongs, offlineDB.cachedScales, async () => {
-    const packs = (await offlineDB.offlineResourcePacks.toArray())
-      .filter(row => row.userId === userId && row.organizationId === organizationId);
-    const ids = [...new Set(packs.flatMap(pack => pack.songIds))];
+  return offlineDB.transaction('rw', offlineDB.offlineResourcePacks, offlineDB.cachedSongs, offlineDB.cachedScales, async () => {
     const now = Date.now();
+    const scoped = (await offlineDB.offlineResourcePacks.toArray())
+      .filter(row => row.userId === userId && row.organizationId === organizationId);
+    const expired = scoped.filter(pack => now - pack.updatedAt > STAGE_CACHE_MAX_AGE_MS);
+    const packs = scoped.filter(pack => now - pack.updatedAt <= STAGE_CACHE_MAX_AGE_MS);
+    if (expired.length) await discardPacks(userId, organizationId, expired, packs);
+    const ids = [...new Set(packs.flatMap(pack => pack.songIds))];
     const songRows = await offlineDB.cachedSongs.bulkGet(ids.map(id => scopedEntityKey(userId, organizationId, id)));
     const songRevisions = Object.fromEntries(songRows.filter(row => isValidSongRow(row, userId, organizationId, now))
       .map(row => [row.entityId, getOfflineSongRevision(row.data)]));
@@ -237,23 +240,39 @@ export async function removeOfflineResourcePack(
     if (!removed || removed.userId !== userId || removed.organizationId !== organizationId) return;
     const remaining = (await offlineResourcePacks.toArray()).filter(pack =>
       pack.id !== key && pack.userId === userId && pack.organizationId === organizationId);
-    const keepScales = new Set(remaining.flatMap(pack => pack.scaleIds));
-    const keepSongs = new Set(remaining.flatMap(pack => pack.songIds));
-    const owned = (row: any) => row?.userId === userId && row?.organizationId === organizationId;
-    for (const row of await cachedScales.toArray()) {
-      if (!owned(row)) continue;
-      if (removed.scaleIds.includes(row.entityId) && !keepScales.has(row.entityId) &&
-          row.updatedAt === removed.updatedAt) {
-        await cachedScales.delete(row.id);
-      } else {
-        for (const song of row.data?.songs ?? []) keepSongs.add(song.id);
-      }
-    }
-    const candidates = removed.songIds.filter(id => !keepSongs.has(id));
-    const rows = await cachedSongs.bulkGet(candidates.map(id => scopedEntityKey(userId, organizationId, id)));
-    await cachedSongs.bulkDelete(rows.filter(row => owned(row) && row.updatedAt <= removed.updatedAt).map(row => row.id));
-    await offlineResourcePacks.delete(key);
+    await discardPacks(userId, organizationId, [removed], remaining);
   });
+}
+
+// Run inside the caller's read/write transaction. Multiple expired manifests
+// may own the same row, so compare it with the newest removed copy.
+async function discardPacks(userId: string, organizationId: string,
+  removed: OfflineResourcePack[], remaining: OfflineResourcePack[]) {
+  const { offlineResourcePacks, cachedScales, cachedSongs } = offlineDB;
+  const keepScales = new Set(remaining.flatMap(pack => pack.scaleIds));
+  const keepSongs = new Set(remaining.flatMap(pack => pack.songIds));
+  const owned = (row: any) => row?.userId === userId && row?.organizationId === organizationId;
+  const removedScales = new Map<string, number>();
+  const removedSongs = new Map<string, number>();
+  for (const pack of removed) {
+    for (const id of pack.scaleIds) removedScales.set(id, pack.updatedAt);
+    for (const id of pack.songIds) removedSongs.set(id, Math.max(removedSongs.get(id) ?? 0, pack.updatedAt));
+  }
+  for (const row of await cachedScales.toArray()) {
+    if (!owned(row)) continue;
+    if (removedScales.has(row.entityId) && !keepScales.has(row.entityId) &&
+        row.updatedAt === removedScales.get(row.entityId)) {
+      await cachedScales.delete(row.id);
+    } else {
+      for (const song of row.data?.songs ?? []) keepSongs.add(song.id);
+    }
+  }
+  const candidates = [...removedSongs.keys()].filter(id => !keepSongs.has(id));
+  const rows = await cachedSongs.bulkGet(candidates.map(id => scopedEntityKey(userId, organizationId, id)));
+  const keys = rows.flatMap((row, index) =>
+    owned(row) && row.updatedAt <= removedSongs.get(candidates[index])! ? [row.id] : []);
+  if (keys.length) await cachedSongs.bulkDelete(keys);
+  for (const pack of removed) await offlineResourcePacks.delete(pack.id);
 }
 
 export async function getOfflineStorageEstimate() {
