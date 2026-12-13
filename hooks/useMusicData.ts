@@ -441,10 +441,11 @@ export const useMusicData = () => {
             };
           }).filter((ps: any): ps is PopulatedBandScale => !!ps);
 
+          const initialSongsById = new Map<string, PopulatedSong>(populatedSongs.map((song: PopulatedSong) => [song.id, song]));
           initialPopulatedScalesResult = scalesData
             .map((scale: any): PopulatedScale | null => {
                 const scaleSongs = (scale.songIds || []).map((id: string) => {
-                  const s = populatedSongs.find((s: any) => s.id === id);
+                  const s = initialSongsById.get(id);
                   if (!s) return null;
                   return applyScaleSongSettings(s, scale.songSettings?.[id]);
                 }).filter((s: any): s is PopulatedSong => !!s);
@@ -642,10 +643,11 @@ export const useMusicData = () => {
         };
       }).filter((ps: any): ps is PopulatedBandScale => !!ps);
 
+      const finalSongsById = new Map<string, PopulatedSong>(secondaryPopulatedSongs.map((song: PopulatedSong) => [song.id, song]));
       const finalPopulatedScalesResult = scalesData
         .map((scale: any): PopulatedScale | null => {
             const scaleSongs = (scale.songIds || []).map((id: string) => {
-              const s = secondaryPopulatedSongs.find((s: any) => s.id === id);
+              const s = finalSongsById.get(id);
               if (!s) return null;
               return applyScaleSongSettings(s, scale.songSettings?.[id]);
             }).filter((s: any): s is PopulatedSong => !!s);
