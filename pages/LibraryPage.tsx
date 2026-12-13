@@ -188,6 +188,7 @@ export default function LibraryPage() {
     (entitlements?.plan === "pro" && entitlements?.status === "active") || entitlements?.accessSource === "ecosystem";
 
   const [songs, setSongs] = useState<GlobalSong[]>([]);
+  const [failedPage, setFailedPage] = useState<"first" | "next" | null>(null);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [importingId, setImportingId] = useState<string | null>(null);
@@ -391,6 +392,7 @@ export default function LibraryPage() {
       pageLoadInFlightRef.current = true;
     }
 
+    setFailedPage(null);
     setLoading(true);
     try {
       const result = await getGlobalSongs(
@@ -413,6 +415,7 @@ export default function LibraryPage() {
       setHasMore(result.hasMore ?? result.songs.length === 30);
     } catch (error) {
       if (requestGenerationRef.current === requestGeneration) {
+        setFailedPage(isFirstPage ? "first" : "next");
         logger.error("Error loading library", error);
       }
     } finally {
@@ -1223,6 +1226,17 @@ export default function LibraryPage() {
           )}
         </div>
 
+        {failedPage && (
+          <button type="button" className="min-h-11 underline" onClick={() => loadSongs(failedPage === "first", searchTerm)}>
+            {t("libraryWindow.retry")}
+          </button>
+        )}
+        {searchTerm.trim() && !loading && !failedPage && (
+          <p className="text-sm text-slate-300">{t("libraryWindow.limit")}</p>
+        )}
+        {!loading && !failedPage && !searchTerm.trim() && hasMore && lastVisible && processedSongs.length === 0 && (
+          <Button onClick={() => loadSongs(false, "")}>{t("library.load_more")}</Button>
+        )}
         {/* Global Songs Feed */}
         <div data-testid="library-results" className="animate-fade-in-up" style={{ animationDelay: "200ms" }}>
           {loading && songs.length === 0 ? (
@@ -1245,7 +1259,7 @@ export default function LibraryPage() {
                 ))}
               </div>
             )
-          ) : processedSongs.length === 0 ? (
+          ) : failedPage && songs.length === 0 ? null : processedSongs.length === 0 ? (
             <div className="py-20 flex flex-col items-center justify-center text-center bg-white dark:bg-[#1A1A1C]/60 rounded-[32px] border border-black/[0.04] dark:border-white/[0.06]">
               <div className="w-20 h-20 mb-6 rounded-full bg-slate-50 dark:bg-white/5 flex items-center justify-center text-slate-300 dark:text-slate-600">
                 <Search className="w-8 h-8" />

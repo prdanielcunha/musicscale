@@ -233,7 +233,7 @@ export const getGlobalSongs = async (
   return {
     songs,
     lastVisible: lastVisibleDoc,
-    hasMore: snapshot.docs.length === fetchLimit
+    hasMore: activeDocs.length > pageSize || snapshot.docs.length === fetchLimit
   };
 };
 

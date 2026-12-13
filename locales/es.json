@@ -1,4 +1,8 @@
 {
+  "libraryWindow": {
+    "retry": "Error al cargar. Reintentar",
+    "limit": "La búsqueda muestra hasta 30 resultados. Ajusta la consulta para encontrar otras canciones."
+  },
   "backupScope": {
     "done": "Importación completada.",
     "failed": "Importación interrumpida. Revisa el archivo, el destino y los permisos.",

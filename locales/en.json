@@ -1,4 +1,8 @@
 {
+  "libraryWindow": {
+    "retry": "Loading failed. Try again",
+    "limit": "Search shows up to 30 results. Refine your query to find other songs."
+  },
   "backupScope": {
     "done": "Import complete.",
     "failed": "Import stopped. Check the file, destination and permissions.",
