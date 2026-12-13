@@ -114,7 +114,7 @@ const BackupPage: React.FC = () => {
 
   const handleExport = async () => {
     if (exportCollections.length === 0) {
-      setError("Selecione pelo menos um item para exportar.");
+      setError(t("backupScope.pickExport"));
       return;
     }
     setIsExporting(true);
@@ -127,10 +127,10 @@ const BackupPage: React.FC = () => {
         isGlobal: isGlobalExport,
       });
       setSuccessMessage(
-        "Backup gerado e baixado com sucesso! Guarde o arquivo em um local seguro.",
+        t("backupScope.downloaded"),
       );
-    } catch (err: any) {
-      setError(err.message || "Erro ao gerar backup.");
+    } catch {
+      setError(t("backupScope.exportFailed"));
     } finally {
       setIsExporting(false);
     }
@@ -151,8 +151,8 @@ const BackupPage: React.FC = () => {
         if (!scope.active) return;
         setParsedBackupData(data);
         setImportCollections([]);
-      } catch (err: any) {
-        setError(err.message || "Erro ao processar arquivo.");
+      } catch {
+        setError(t("backupScope.invalid"));
         setSelectedFile(null);
       }
     }
@@ -161,12 +161,12 @@ const BackupPage: React.FC = () => {
   const handleRestoreClick = () => {
     if (!parsedBackupData) {
       setError(
-        "Por favor, selecione um arquivo JSON de backup válido primeiro.",
+        t("backupScope.fileRequired"),
       );
       return;
     }
     if (importCollections.length === 0) {
-      setError("Selecione pelo menos um item para importar.");
+      setError(t("backupScope.pickImport"));
       return;
     }
     setIsConfirmRestoreOpen(true);
@@ -222,7 +222,7 @@ const BackupPage: React.FC = () => {
     if (hasMusicFiles && importToLocalOrganization) {
       try {
         setIsImporting(true);
-        setImportStatus("Identificando músicas na base de dados...");
+        setImportStatus(t("backupScope.analyze"));
         const analysis = await analyzeSongsForImport(
           parsedBackupData,
           importCollections,
@@ -237,8 +237,8 @@ const BackupPage: React.FC = () => {
           ...analysis.exactMatches.map(item => [item.backupId, item.matchedDbId]),
         ]));
         setIsResolvingSongs(true);
-      } catch (err: any) {
-        setError(err.message || "Erro ao analisar músicas.");
+      } catch {
+        setError(t("backupScope.analysisFailed"));
         setIsImporting(false);
       }
     } else {
@@ -354,8 +354,7 @@ const BackupPage: React.FC = () => {
             >
               {isExporting ? (
                 <span className="flex items-center gap-2">
-                  <Spinner size="sm" className="text-white" /> Gerando
-                  Arquivo...
+                  <Spinner size="sm" className="text-white" /> {t("backupScope.generating")}
                 </span>
               ) : (
                 <span className="flex items-center gap-2">
@@ -407,14 +406,13 @@ const BackupPage: React.FC = () => {
                           </p>
                         </div>
                         <p className="text-xs text-slate-500 dark:text-gray-400">
-                          {(selectedFile.size / 1024).toFixed(2)} KB • Clique
-                          para trocar
+                          {(selectedFile.size / 1024).toFixed(2)} KB • {t("backupScope.change")}
                         </p>
                       </div>
                     ) : (
                       <div className="text-center p-4">
                         <p className="text-sm font-bold text-slate-700 dark:text-gray-300">
-                          Selecionar arquivo de Backup (.json)
+                          {t("backupScope.chooseFile")}
                         </p>
                       </div>
                     )}
@@ -426,7 +424,7 @@ const BackupPage: React.FC = () => {
                     <div className="bg-slate-50 dark:bg-gray-800/50 p-4 rounded-xl border border-slate-200 dark:border-gray-700">
                       <div className="flex justify-between flex-wrap gap-2 items-center mb-3">
                         <h3 className="text-sm font-bold text-slate-700 dark:text-gray-300">
-                          Itens encontrados no backup (
+                          {t("backupScope.found")} (
                           {parsedBackupData?.metadata?.exportDate
                             ? new Date(
                                 parsedBackupData.metadata.exportDate,
@@ -510,10 +508,10 @@ const BackupPage: React.FC = () => {
                         </div>
                         <div>
                           <span className="block text-sm font-bold text-slate-800 dark:text-white mb-1">
-                            Salvar no acervo da minha Organização
+                            {t("backupScope.local")}
                           </span>
                           <span className="block text-xs text-slate-500 dark:text-gray-400 leading-relaxed">
-                            O padrão é importar os dados para a sua organização. Desmarque se deseja apenas exportar para a Biblioteca Viva.
+                            {t("backupScope.localHint")}
                           </span>
                         </div>
                       </label>
@@ -532,10 +530,10 @@ const BackupPage: React.FC = () => {
                           </div>
                           <div>
                             <span className="block text-sm font-bold text-purple-900 dark:text-purple-100 mb-1 flex items-center gap-2">
-                              Vincular à Organização Atual
+                              {t("backupScope.bindTitle")}
                               {parsedBackupData.metadata.isGlobal && (
                                 <span className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 px-1.5 py-0.5 rounded text-[10px] uppercase font-black">
-                                  Backup Global Reconhecido
+                                  {t("backupScope.globalFound")}
                                 </span>
                               )}
                             </span>
@@ -549,10 +547,10 @@ const BackupPage: React.FC = () => {
                       {isEcosystemAdmin && importCollections.some(c => ['songs', 'lyrics', 'chords'].includes(c)) && (
                         <div className="mt-4 border-t border-slate-200 dark:border-white/10 pt-4">
                           <h4 className="text-sm font-bold text-slate-800 dark:text-white mb-2">
-                            Biblioteca Viva MusicScale
+                            {t("backupScope.library")}
                           </h4>
                           <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-                            Como administrador do ecossistema, você pode transformar músicas importadas em acervo global para reutilização por outras organizações.
+                            {t("backupScope.shared")}
                           </p>
                           <label className="flex items-start gap-3 p-4 rounded-xl bg-orange-50/80 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-500/30 cursor-pointer group/global">
                             <div className="mt-0.5">
@@ -565,21 +563,21 @@ const BackupPage: React.FC = () => {
                             </div>
                             <div className="flex-1">
                               <span className="block text-sm font-bold text-orange-900 dark:text-orange-100 mb-1 flex items-center gap-2">
-                                Também salvar músicas importadas na Biblioteca Viva
+                                {t("backupScope.also")}
                               </span>
                               <span className="block text-xs text-orange-700/80 dark:text-orange-400/80 leading-relaxed font-medium mb-3">
-                                ⚠️ Essa ação afeta o acervo global. Revise as músicas antes de confirmar.
+                                {t("backupScope.warn")}
                               </span>
                               {saveToGlobalLibrary && (
                                 <div className="mt-2" onClick={(e) => e.preventDefault()}>
-                                  <label className="text-xs font-bold text-orange-900 dark:text-orange-200 block mb-1">Status inicial no acervo global:</label>
-                                  <select 
+                                  <label className="text-xs font-bold text-orange-900 dark:text-orange-200 block mb-1">{t("backupScope.status")}</label>
+                                  <select aria-label={t("backupScope.status")}
                                     className="bg-white dark:bg-gray-800 border border-orange-200 dark:border-orange-500/30 text-sm rounded-lg block w-full p-2 text-orange-900 dark:text-orange-100 outline-none"
                                     value={globalSongStatus}
                                     onChange={(e) => setGlobalSongStatus(e.target.value as "active" | "draft")}
                                   >
-                                    <option value="draft">Rascunho (Seguro, precisa aprovação/revisão antes de ir para vitrine)</option>
-                                    <option value="active">Ativo (Público, imediato na vitrine)</option>
+                                    <option value="draft">{t("backupScope.draft")}</option>
+                                    <option value="active">{t("backupScope.active")}</option>
                                   </select>
                                 </div>
                               )}
@@ -595,7 +593,7 @@ const BackupPage: React.FC = () => {
               <div className="bg-slate-100 dark:bg-gray-900/50 rounded-xl p-6 text-center h-full flex flex-col justify-center">
                 <Spinner size="lg" className="mx-auto mb-4 text-purple-500" />
                 <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-1">
-                  Restaurando...
+                  {t("backupScope.processing")}
                 </h3>
                 <p className="text-sm text-slate-500 dark:text-gray-400 mb-4">
                   {importStatus}
@@ -627,8 +625,8 @@ const BackupPage: React.FC = () => {
             >
               <span className="flex items-center gap-2 justify-center w-full">
                 {isImporting
-                  ? "Processando Restauração..."
-                  : "Importar Dados Selecionados"}
+                  ? t("backupScope.processing")
+                  : t("backupScope.start")}
               </span>
             </Button>
           </div>
@@ -653,7 +651,7 @@ const BackupPage: React.FC = () => {
             <CheckIcon className="w-5 h-5 flex-shrink-0 mt-0.5" />
           )}
           <div>
-            <h4 className="font-bold text-sm">{error ? "Erro" : "Sucesso"}</h4>
+            <h4 className="font-bold text-sm">{error ? t("backupScope.error") : t("backupScope.success")}</h4>
             <p className="text-sm opacity-90">{error || successMessage}</p>
           </div>
         </div>
@@ -663,10 +661,10 @@ const BackupPage: React.FC = () => {
         isOpen={isConfirmRestoreOpen}
         onClose={() => setIsConfirmRestoreOpen(false)}
         onConfirm={handleConfirmRestore}
-        title="Confirmar Restauração Parcial/Global"
+        title={t("backupScope.confirmTitle")}
         message={
           <>
-            Você está prestes a restaurar as seguintes informações:{" "}
+            {t("backupScope.selectedItems")}{" "}
             <strong>
               {importCollections
                 .map((c) => ALL_COLLECTIONS.find((x) => x.id === c)?.label || c)
@@ -675,24 +673,19 @@ const BackupPage: React.FC = () => {
             .
             <br />
             <br />
-            IDs já existentes no banco{" "}
-            <strong>serão atualizados/sobrescritos</strong> e os ausentes serão
-            criados.
-            <br />
-            Verifique se você confia neste arquivo JSON antes de prosseguir.
+            {t("backupScope.merge")}
             {saveToGlobalLibrary && (
               <>
                 <br />
                 <br />
                 <span className="text-orange-600 dark:text-orange-400 font-bold">
-                  ⚠️ Você está prestes a adicionar músicas à Biblioteca Viva MusicScale. 
-                  Esse acervo é compartilhado globalmente com outras organizações. Deseja continuar?
+                  {t("backupScope.shared")}
                 </span>
               </>
             )}
           </>
         }
-        confirmText="Sim, Importar Dados"
+        confirmText={t("backupScope.importYes")}
         isLoading={false}
         zIndexClass="z-[100]"
       />
@@ -700,7 +693,7 @@ const BackupPage: React.FC = () => {
       <Modal
         isOpen={isResolvingSongs}
         onClose={() => setIsResolvingSongs(false)}
-        title="Vincular Músicas Importadas"
+        title={t("backupScope.match")}
         size="3xl"
       >
         <div className="p-6">
@@ -733,8 +726,8 @@ const BackupPage: React.FC = () => {
                     }))
                   }
                 >
-                  <option value="CREATE_NEW">➕ Criar nova música</option>
-                  <optgroup label="Vincular a uma música existente">
+                  <option value="CREATE_NEW">➕ {t("backupScope.createSong")}</option>
+                  <optgroup label={t("backupScope.existing")}>
                     {songAnalysis.existingSongs.map((dbSong) => (
                       <option key={dbSong.id} value={dbSong.id}>
                         {dbSong.title} - {dbSong.artist}
@@ -751,13 +744,13 @@ const BackupPage: React.FC = () => {
               variant="secondary"
               onClick={() => setIsResolvingSongs(false)}
             >
-              Cancelar
+              {t("common.cancel")}
             </Button>
             <Button
               className="bg-purple-600 hover:bg-purple-700 text-white"
               onClick={handleConfirmResolutions}
             >
-              Continuar e Importar
+              {t("backupScope.continue")}
             </Button>
           </div>
         </div>
