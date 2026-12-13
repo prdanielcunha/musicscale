@@ -184,6 +184,7 @@ const OfflineResourcesPanel: React.FC = () => {
         <div className="min-w-0 rounded-2xl border border-white/[0.06] bg-white/[0.018] p-3.5">
           <p className="text-[11px] font-semibold text-white/82">{copy.offline.chooseScale}</p>
           <select
+            aria-label={copy.offline.chooseScale}
             value={selectedScaleId}
             onChange={(event) => setSelectedScaleId(event.target.value)}
             className="mt-2 h-10 w-full min-w-0 rounded-xl border border-white/[0.08] bg-black/30 px-3 text-[10px] text-white/72 outline-none focus:border-violet-200/35"

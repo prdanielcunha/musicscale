@@ -1,4 +1,8 @@
 {
+  "accessibilityActions": {
+    "add": "Adicionar",
+    "audio": "Este navegador não oferece áudio. Você pode continuar a leitura."
+  },
   "libraryWindow": {
     "retry": "Falha ao carregar. Tentar novamente",
     "limit": "A busca mostra até 30 resultados. Refine o termo para encontrar outras músicas."

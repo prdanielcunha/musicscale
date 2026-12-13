@@ -397,6 +397,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     }
 
     const idleTimer = window.setTimeout(() => {
+      if (document.activeElement?.matches('[data-performance-mode] :is(header, footer) :focus-visible')) return;
       setIsUIVisible(false);
     }, PERFORMANCE_CONTROLS_IDLE_MS);
 
@@ -1331,7 +1332,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       className={`fixed inset-x-0 top-0 h-dvh z-[120] overflow-hidden flex flex-col font-sans transition-colors duration-300 ${isWorshipFlow ? "bg-[#0A0A0C]" : "bg-[#0A0A0C]"}`}
     >
       <header
-        onPointerDown={markControlsActivity}
+        onPointerDown={markControlsActivity} onBlur={markControlsActivity}
         className="reader-header relative z-40 pt-[env(safe-area-inset-top)] shrink-0 border-b border-white/10 bg-[#12121a]"
         hidden={!isUIVisible && !isEditing}
       >
@@ -1892,7 +1893,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       </Modal>
 
       {!isEditing && (isUIVisible || isAutoScrolling || showKeySavePrompt) && (
-        <footer data-testid="chord-reader-footer" onPointerDown={markControlsActivity}
+        <footer data-testid="chord-reader-footer" onPointerDown={markControlsActivity} onBlur={markControlsActivity}
           className="relative z-40 shrink-0 bg-[#0A0A0C] border-t border-white/[0.06] flex flex-col items-center gap-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
           {showKeySavePrompt && (
             <div data-testid="performance-save-actions" className="flex w-full justify-end px-3"

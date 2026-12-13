@@ -1,4 +1,8 @@
 {
+  "accessibilityActions": {
+    "add": "Añadir",
+    "audio": "Este navegador no admite audio. Puedes seguir leyendo."
+  },
   "libraryWindow": {
     "retry": "Error al cargar. Reintentar",
     "limit": "La búsqueda muestra hasta 30 resultados. Ajusta la consulta para encontrar otras canciones."
