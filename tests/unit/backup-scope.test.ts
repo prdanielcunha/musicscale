@@ -44,6 +44,9 @@ it.each(['pt', 'en', 'es'])('translates every option and count in %s', async lng
   for (const key of [...backupCollections, 'scope', 'privacy']) expect(i18n.exists('backupScope.' + key)).toBe(true);
   for (const count of [0, 1, 2, 7]) {
     const suffix = new Intl.PluralRules(lng).select(count);
+    expect(i18n.t('notifications.unreadCountMsg', { count })).toBe(translation.notifications['unreadCountMsg_' + suffix].replace('{{count}}', String(count)));
+    expect(i18n.t('common.close')).toBe(translation.common.close);
+    expect(i18n.t('notifications.scaleDetail.close')).toBe(translation.notifications.scaleDetail.close);
     expect(i18n.t('backupScope.selected', { count })).toBe(translation.backupScope['selected_' + suffix].replace('{{count}}', String(count)));
   }
 });

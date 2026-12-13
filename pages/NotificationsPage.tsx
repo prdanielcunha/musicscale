@@ -224,7 +224,7 @@ const NotificationsPage: React.FC = () => {
               <h1 className="text-2xl font-bold text-white tracking-tight">{t('sidebar.notifications', 'Notificações')}</h1>
               <p className="text-sm text-slate-400" aria-live="polite">
                 {unreadCount > 0
-                  ? t('notifications.unreadCountMsg', 'Você tem {{count}} notificação não lida', { count: unreadCount, defaultValue_plural: 'Você tem {{count}} notificações não lidas' })
+                  ? t('notifications.unreadCountMsg', { count: unreadCount })
                   : t('notifications.noNewNotifications', "Nenhuma notificação nova")}
               </p>
             </div>
