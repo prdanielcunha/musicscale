@@ -1,7 +1,6 @@
 import { auth } from './firebase';
 
-const operations = ['toast_success', 'empty_state_viewed', 'empty_state_action'] as const;
-type Operation = typeof operations[number];
+import { operations, type Operation } from '../utils/operationTelemetry';
 
 class OperationTelemetry {
   private recent: Operation[] = [];
