@@ -1,4 +1,10 @@
 {
+  "supportReport": {
+    "title": "Support summary",
+    "hint": "Share only this summary. Counts cover up to 50 events in this session.",
+    "show": "Show private diagnostic data",
+    "hide": "Hide private data"
+  },
   "noticePages": {
     "range": "Notification range",
     "newer": "Newer",

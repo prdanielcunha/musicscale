@@ -1,4 +1,10 @@
 {
+  "supportReport": {
+    "title": "Resumo para suporte",
+    "hint": "Compartilhe apenas este resumo. Os totais cobrem até 50 eventos desta sessão.",
+    "show": "Mostrar dados privados do diagnóstico",
+    "hide": "Ocultar dados privados"
+  },
   "noticePages": {
     "range": "Intervalo de notificações",
     "newer": "Mais recentes",
