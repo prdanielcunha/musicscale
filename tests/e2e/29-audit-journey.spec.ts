@@ -1,7 +1,8 @@
 import { test, expect } from './helpers/base';
 import { loginAsLeaderA } from './helpers/auth';
 
-test('catalog and reader searches reserve space for icons at all target widths', async ({ page }) => {
+test('catalog and reader searches reserve space for icons at all target widths', async ({ page, browserName }) => {
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
   await loginAsLeaderA(page);
   await expect(page.locator('meta[name=viewport]')).not.toHaveAttribute('content', /maximum-scale|user-scalable/);
   for (const path of ['/songs', '/chords', '/lyrics']) {
@@ -20,10 +21,24 @@ test('catalog and reader searches reserve space for icons at all target widths',
         const rect = await card.boundingBox();
         expect(rect!.y + 44).toBeLessThan(560);
       }
+      if (cdp) {
+        await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+        await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBeCloseTo(2, 1);
+      }
+      await expect(input).toHaveAttribute('placeholder', /\S/);
       const term = 'Música de ensaio '.repeat(8);
       await input.fill(term);
       await expect(input).toHaveValue(term);
-      await input.clear();
+      const gap = await input.evaluate(field => {
+        const icon = field.parentElement!.querySelector('svg')!;
+        return field.getBoundingClientRect().left + parseFloat(getComputedStyle(field).paddingLeft)
+          - icon.getBoundingClientRect().right;
+      });
+      expect(gap).toBeGreaterThan(0);
+      if (cdp) await input.press('Escape');
+      else await input.clear();
+      await expect(input).toHaveValue('');
+      if (cdp) await cdp.send('Emulation.resetPageScaleFactor');
     }
   }
 });
