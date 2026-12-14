@@ -1,4 +1,10 @@
 {
+  "noticePages": {
+    "range": "Notification range",
+    "newer": "Newer",
+    "older": "Older",
+    "selected": "Selected across pages · {{total}}"
+  },
   "scaleSharing": {
     "other": "Share image (WhatsApp / Other apps)",
     "share": "Share",
@@ -1784,6 +1790,8 @@
     "bulk_pro_only_hint": "Bulk import is exclusive to Pro. Import songs individually on your plan."
   },
   "notifications": {
+    "selectNone": "Deselect all",
+    "selectAll": "Select all",
     "scale_published": "New music scale published",
     "scale_updated": "The music scale has been updated",
     "assignment_added": "You have been scheduled for an event",

@@ -270,6 +270,41 @@ describe('NotificationContext & NotificationsPage UI Contract Integration', () =
     expect(mockCollection).toHaveBeenCalledWith(expect.any(Object), 'organizations/org-2/notifications');
   });
 
+  it.each([10, 500, 5000])('limits rendered cards while retaining old notices and bulk actions across %i records', async size => {
+    const readTime = vi.fn((index: number) => 100000 + index);
+    currentMockSnapshot = {
+      docChanges: () => [],
+      forEach: cb => {
+        for (let index = 0; index < size; index++) {
+          cb({ id: 'id-' + index, data: () => ({
+            recipientId: 'u1', type: 'system', title: 'Notice ' + index, message: 'Sample',
+            isRead: index % 2 === 1, isArchived: false,
+            createdAt: { toMillis: () => readTime(index), toDate: () => new Date(100000 + index) },
+          }) });
+        }
+      },
+    } satisfies MockSnapshot;
+    renderContextAndPage();
+    expect(await screen.findByTestId('notification-card-id-' + (size - 1))).toBeVisible();
+    expect(readTime).toHaveBeenCalledTimes(size);
+    expect(screen.getAllByTestId(/^notification-card-/)).toHaveLength(Math.min(50, size));
+    expect(screen.getByTestId('context-unread-count')).toHaveTextContent(String(size / 2));
+    if (size > 50) {
+      expect(screen.queryByTestId('notification-card-id-0')).toBeNull();
+      const range = screen.getByRole('combobox', { name: 'Intervalo de notificações' });
+      fireEvent.change(range, { target: { value: String(size / 50 - 1) } });
+      expect(screen.getByTestId('notification-card-id-0')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Mais antigas' })).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: /Selecionar Todas/ }));
+      expect(screen.getByRole('status')).toHaveTextContent(String(size));
+      fireEvent.click(screen.getByRole('button', { name: 'Mais recentes' }));
+      expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(51);
+      fireEvent.click(screen.getByRole('toolbar').querySelector('button[aria-label="Marcar como lida"]')!);
+      await waitFor(() => expect(mockUpdateDoc).toHaveBeenCalledTimes(size), { timeout: 4000 });
+      expect(new Set(mockDoc.mock.calls.map(call => call[2])).size).toBe(size);
+    }
+  }, 15000);
+
   it('6. unreadCount reflete exatamente documentos não lidos', async () => {
     renderContextAndPage();
 

@@ -1,4 +1,10 @@
 {
+  "noticePages": {
+    "range": "Intervalo de notificaciones",
+    "newer": "Más recientes",
+    "older": "Más antiguas",
+    "selected": "Selección en todas las páginas · {{total}}"
+  },
   "scaleSharing": {
     "other": "Compartir imagen (WhatsApp / Otros)",
     "share": "Compartir",
@@ -1784,6 +1790,8 @@
     "only_lyrics_badge": "Solo letras"
   },
   "notifications": {
+    "selectNone": "Deseleccionar todas",
+    "selectAll": "Seleccionar todas",
     "scale_published": "Nueva escala de música publicada",
     "scale_updated": "La escala de música ha sido actualizada",
     "assignment_added": "Has sido programado para un evento",
