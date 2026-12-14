@@ -13,3 +13,25 @@ Confira os nove arquivos e registre falhas em ambiente privado. Execução sem e
 Para reproduzir os contratos de texto em Linux sem alterar o checkout de desenvolvimento, use duas cópias descartáveis com `git -c core.autocrlf=false clone` e `git -c core.autocrlf=true clone`. Confirme os finais de linha com `git ls-files --eol`. Os scripts Bash precisam de LF em ambas. Execute `npm run test:ui` em cada cópia com o mesmo Node. A conversão de finais de linha não cobre permissões, caminhos ou processos nativos do Windows.
 
 O comando `npm run lint` inclui `npm run lint:domains`. O segundo aplica TypeScript estrito aos módulos de cursor, cache e restauração listados em `tsconfig.domains.json`. Amplie a lista ao isolar outros domínios e acompanhe cada alteração com os respectivos testes de contrato.
+
+## Retomar uma importação
+
+Se a importação parar com a página aberta, use a opção de nova tentativa. Após recarregar a mesma aba, autentique a mesma conta, escolha a mesma organização e selecione novamente o arquivo original. Repita a seleção das coleções e destinos. Revise as correspondências de músicas e confira o total já gravado na confirmação antes de continuar. Se o total não aparecer ou os destinos mudarem, cancele e confira o acervo antes de iniciar outra importação.
+
+A retomada após recarga depende do armazenamento da aba e vale por até 24 horas desde o último registro de progresso. A aba guarda o identificador aleatório da operação, contagem, vencimento e resumos criptográficos. O arquivo continua com o usuário. Fechar a aba, trocar de dispositivo ou bloquear o armazenamento pode impedir a retomada. Os lotes são independentes e a interrupção não desfaz gravações já confirmadas.
+
+## Verificação da jornada
+
+Com Auth e Firestore descartáveis do projeto `demo-musicscale`, execute `npm run test:e2e:chromium` para a suíte completa. Para verificar apenas a jornada desta auditoria em Bash, a partir da raiz e sem servidores existentes nas portas dos emuladores, execute
+
+```bash
+GCLOUD_PROJECT=demo-musicscale GOOGLE_CLOUD_PROJECT=demo-musicscale \
+  node_modules/.bin/firebase emulators:exec --project demo-musicscale --only auth,firestore \
+  "node_modules/.bin/playwright test --project=desktop-chromium tests/e2e/29-audit-journey.spec.ts"
+```
+
+O teste de recarga faz login novamente porque a autenticação do emulador é temporária. Compare o total final e os horários de alteração das primeiras 100 músicas. A verificação de zoom usa o Chromium e mede a escala da área visível. A validação de toque, leitor de tela e áudio em aparelhos físicos continua separada.
+
+## Notificações e diagnóstico
+
+A tela exibe até 50 notificações por página. A seleção geral e o total de não lidas abrangem todas as páginas. A consulta continua lendo o histórico disponível. Confira no teste `tests/ui/music-scale-notification-contract.test.tsx` o intervalo mais antigo, a seleção e os IDs processados em massa. Para suporte, compartilhe apenas o resumo de versão e contadores. Os detalhes privados permanecem recolhidos por padrão.
