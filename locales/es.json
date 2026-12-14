@@ -1,4 +1,11 @@
 {
+  "scaleSharing": {
+    "other": "Compartir imagen (WhatsApp / Otros)",
+    "share": "Compartir",
+    "generating": "Generando…",
+    "whatsapp": "Enviar por WhatsApp",
+    "image": "Compartir imagen"
+  },
   "accessibilityActions": {
     "add": "Añadir",
     "audio": "Este navegador no admite audio. Puedes seguir leyendo."

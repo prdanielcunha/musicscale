@@ -37,6 +37,17 @@ test('scale detail follows back, forward and Escape without duplicate sheets', a
   await expect(edit).toHaveCount(0);
   await page.goForward();
   await expect(edit).toHaveCount(1);
+  const share = page.getByRole('button', { name: 'Compartilhar', exact: true });
+  const whatsapp = page.getByRole('button', { name: 'Enviar no WhatsApp' });
+  await expect(whatsapp).toHaveCount(0);
+  await share.click();
+  await expect(whatsapp).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Compartilhar imagem' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(share).toBeFocused();
+  await expect(whatsapp).toHaveCount(0);
+  await expect(edit).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(edit).toHaveCount(0);
   await expect(page).toHaveURL("/scales?tab=upcoming");
