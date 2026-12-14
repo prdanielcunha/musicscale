@@ -266,7 +266,7 @@ const BackupPage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* EXPORT CARD */}
-        <Card className="relative overflow-hidden border-l-4 border-l-blue-500 p-8 flex flex-col justify-between h-full group">
+        <Card className="relative overflow-hidden border-l-4 border-l-blue-500 p-4 sm:p-8 flex flex-col justify-between h-full group">
           <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity pointer-events-none">
             <CloudArrowUpIcon className="w-32 h-32 text-blue-500" />
           </div>
@@ -355,12 +355,12 @@ const BackupPage: React.FC = () => {
               size="lg"
             >
               {isExporting ? (
-                <span className="flex items-center gap-2">
+                <span className="flex min-w-0 items-center gap-2 whitespace-normal">
                   <Spinner size="sm" className="text-white" /> {t("backupScope.generating")}
                 </span>
               ) : (
-                <span className="flex items-center gap-2">
-                  <CloudArrowUpIcon className="w-5 h-5" /> {t("backupScope.download")}
+                <span className="flex min-w-0 items-center gap-2 whitespace-normal">
+                  <CloudArrowUpIcon className="w-5 h-5 shrink-0" /> {t("backupScope.download")}
                 </span>
               )}
             </Button>
@@ -371,7 +371,7 @@ const BackupPage: React.FC = () => {
         </Card>
 
         {/* IMPORT CARD */}
-        <Card className="relative overflow-hidden border-l-4 border-l-purple-500 p-8 flex flex-col justify-between h-full group">
+        <Card className="relative overflow-hidden border-l-4 border-l-purple-500 p-4 sm:p-8 flex flex-col justify-between h-full group">
           <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity pointer-events-none">
             <CloudArrowDownIcon className="w-32 h-32 text-purple-500" />
           </div>
@@ -625,7 +625,7 @@ const BackupPage: React.FC = () => {
               className="w-full bg-purple-600 hover:bg-purple-700 text-white shadow-lg shadow-purple-500/20"
               size="lg"
             >
-              <span className="flex items-center gap-2 justify-center w-full">
+              <span className="flex min-w-0 items-center gap-2 justify-center w-full whitespace-normal break-words">
                 {isImporting
                   ? t("backupScope.processing")
                   : t("backupScope.start")}

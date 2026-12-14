@@ -172,3 +172,42 @@ test('reload resumes only the final write of a 101-song import', async ({ page }
   const times = new Map(after.docs.map(d => [d.id, d.updateTime.toMillis()]));
   for (const d of before.docs) expect(times.get(d.id)).toBe(d.updateTime.toMillis());
 });
+
+test('backup controls and confirmation fit at 320px in each supported language', async ({ page }) => {
+  await loginAsLeaderA(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/backup');
+  await page.locator('#backup-file').setInputFiles({
+    name: 'sample.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
+      metadata: { version: '1.2', appVersion: '1.0', exportDate: '2026-12-13', totalCollections: 1, organizationId: 'org_a' },
+      collections: { songs: [{ id: 'sample', title: 'Example', artist: 'Demo' }] },
+    })),
+  });
+  await page.getByRole('button', { name: 'Todos', exact: true }).last().click();
+  const overflows: string[] = [];
+  for (const lang of ['pt', 'en', 'es']) {
+    const labels = await page.evaluate(async ({ lang, path }) => {
+      const { default: instance } = await import(path);
+      await instance.changeLanguage(lang);
+      return ['start', 'confirmTitle', 'importYes', 'download'].map(key => instance.t('backupScope.' + key));
+    }, { lang, path: '/lib/i18n.ts' });
+    const start = page.getByRole('button', { name: labels[0], exact: true });
+    await expect(start).toBeVisible();
+    const clipped = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return box.left < -1 || box.right > innerWidth + 1 || element.scrollWidth > element.clientWidth + 1 ||
+        element.scrollHeight > element.clientHeight + 1;
+    };
+    if (await start.evaluate(clipped) || await start.locator('span').last().evaluate(clipped)) overflows.push(lang + ' start');
+    const download = page.getByRole('button', { name: labels[3], exact: true });
+    if (await download.evaluate(clipped) || await download.locator('span').first().evaluate(clipped)) overflows.push(lang + ' download');
+    await start.click();
+    const dialog = page.getByRole('dialog', { name: labels[1] });
+    const confirm = dialog.getByRole('button', { name: labels[2] });
+    await expect(confirm).toBeVisible();
+    if (await confirm.evaluate(clipped) || await dialog.locator('h3').evaluate(clipped)) overflows.push(lang + ' confirm');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+  expect(overflows).toEqual([]);
+});
