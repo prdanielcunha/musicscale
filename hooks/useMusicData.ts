@@ -8,7 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useApi } from '../contexts/ApiContext';
 
 import { scaleRetentionService } from '../services/offline/ScaleRetentionService';
-import { readMusicDataCache, writeMusicDataCache, removeMusicDataCache } from '../lib/musicDataCache';
+import { musicDataStorage, readMusicDataCache, writeMusicDataCache, removeMusicDataCache } from '../lib/musicDataCache';
 
 export type UsersStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -89,8 +89,12 @@ export const useMusicData = () => {
        setError(null);
     }
     
-    // Clear legacy cache if any
-    localStorage.removeItem(`musicDataCache_${orgId}`);
+    const localStorage = musicDataStorage();
+    try {
+      localStorage?.removeItem(`musicDataCache_${orgId}`);
+    } catch {
+      // Legacy cleanup is optional when persistence is blocked.
+    }
 
     // Read new cache
     if (isHubInternalTrial) removeMusicDataCache(localStorage, uid, orgId);

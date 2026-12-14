@@ -76,6 +76,31 @@ describe('useMusicData progressive taxonomy enrichment', () => {
     expect(result.current.populatedScales[0].bandScale?.assignments).toHaveLength(1);
   });
 
+  it.each(['quota', 'blocked'])('hydrates from authorized reads when storage is %s', async mode => {
+    const denied = () => { throw new DOMException('blocked', 'SecurityError'); };
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    const read = vi.spyOn(Storage.prototype, 'getItem');
+    const remove = vi.spyOn(Storage.prototype, 'removeItem');
+    try {
+      if (mode === 'blocked') {
+        read.mockImplementation(denied);
+        remove.mockImplementation(denied);
+      }
+      mocks.useApi.mockReturnValue(apiWith(Promise.resolve([eventName]), Promise.resolve([tag])));
+      const { result } = renderHook(() => useMusicData());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      await waitFor(() => expect(write).toHaveBeenCalled());
+      expect(result.current.error).toBeNull();
+      expect(result.current.populatedScales[0].eventType.name).toBe('Culto');
+    } finally {
+      write.mockRestore();
+      read.mockRestore();
+      remove.mockRestore();
+    }
+  });
+
   it('keeps the critical shell usable when taxonomy fails', async () => {
     const names = deferred<any[]>(); const tags = deferred<any[]>();
     mocks.useApi.mockReturnValue(apiWith(names.promise, tags.promise));
