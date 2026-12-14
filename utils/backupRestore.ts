@@ -1,5 +1,4 @@
-import type { BackupData } from '../services/backupService';
-import { backupCollections } from './backupScope';
+import { backupCollections, type BackupData } from './backupScope';
 
 const music = ['songs', 'lyrics', 'chords'];
 

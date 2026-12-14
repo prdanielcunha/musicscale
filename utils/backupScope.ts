@@ -14,3 +14,17 @@ export const backupCollections: readonly string[] = [
   'tags',
   'instruments',
 ];
+
+export interface BackupData {
+  metadata: {
+    version: string;
+    exportDate: string;
+    appVersion: string;
+    totalCollections: number;
+    organizationId?: string | null; // Allow null for global backups
+    isGlobal?: boolean;
+  };
+  collections: {
+    [key: string]: any[];
+  };
+}

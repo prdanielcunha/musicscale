@@ -20,19 +20,8 @@ import { auth } from "./firebase";
 import { createOrgQuery } from "../lib/firestore-utils";
 import { buildGlobalSongSearchFields } from "../utils/searchEngine";
 
-export interface BackupData {
-  metadata: {
-    version: string;
-    exportDate: string;
-    appVersion: string;
-    totalCollections: number;
-    organizationId?: string | null; // Allow null for global backups
-    isGlobal?: boolean;
-  };
-  collections: {
-    [key: string]: any[];
-  };
-}
+import type { BackupData } from "../utils/backupScope";
+export type { BackupData } from "../utils/backupScope";
 
 const downloadJSON = (data: object, filename: string) => {
   const jsonStr = JSON.stringify(data, null, 2);
