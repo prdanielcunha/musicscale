@@ -88,3 +88,61 @@ test('confirmed local restore leaves an ID collision untouched and binds the new
   expect((await db.doc('songs/' + destination).get()).data()).toMatchObject({ lyrics: 'Verso', chords: '[C]', organizationId: 'org_a' });
   expect((await db.doc('songs/' + song.id).get()).data()?.title).toBe('Música Sintética');
 });
+
+test('reload resumes only the final write of a 101-song import', async ({ page }, info) => {
+  if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080' || process.env.GCLOUD_PROJECT !== 'demo-musicscale') {
+    throw new Error('Local demo Firestore required');
+  }
+  const { default: admin } = await import('firebase-admin');
+  if (!admin.apps.length) admin.initializeApp({ projectId: 'demo-musicscale' });
+  expect(admin.app().options.projectId).toBe('demo-musicscale');
+  const artist = 'Reload ' + info.project.name;
+  const query = admin.firestore().collection('songs').where('artist', '==', artist);
+  await loginAsLeaderA(page);
+  await page.goto('/backup');
+  await expect(page.locator('#backup-file')).toBeAttached();
+  const songs = Array.from({ length: 101 }, (_, i) => ({ id: 'test' + i, title: 'Test ' + i, artist, key: 'C' }));
+  const fixture = {
+    metadata: { version: '1.2', appVersion: '1.0', exportDate: '2026-12-13', totalCollections: 1, organizationId: 'org_a' },
+    collections: { songs },
+  };
+  // Interrupt at the batch boundary. The next invocation goes through the full UI.
+  const result = await page.evaluate(async ({ fixture, path }) => {
+    const { restoreBackup } = await import(path);
+    try {
+      await restoreBackup({
+        backupData: fixture, scope: { uid: 'user_leader_a', active: true, organizationId: 'org_a' },
+        bindToCurrentOrganization: true, collectionsToRestore: ['songs'],
+        importToLocalOrganization: true, saveToGlobalLibrary: false, globalSongStatus: 'draft',
+        songResolutions: Object.fromEntries(fixture.collections.songs.map(s => [s.id, 'CREATE_NEW'])),
+        confirmPlan: () => true,
+        onProgress: (_id: string, percentage: number) => { if (percentage > 0) throw new Error('paused'); },
+      });
+    } catch (e) { return (e as Error).message; }
+  }, { fixture, path: '/services/backupService.ts' });
+  expect(result).toBe('paused');
+  const before = await query.get();
+  expect(before.size).toBe(100);
+  await page.reload();
+  // Emulator authentication is memory-only. Sign in again in the same tab.
+  await loginAsLeaderA(page);
+  await page.goto("/backup");
+  await page.locator('#backup-file').setInputFiles({
+    name: 'resume.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fixture)),
+  });
+  await page.getByRole('button', { name: 'Todos', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Importar Dados Selecionados' }).click();
+  await page.getByRole('button', { name: 'Sim, Importar Dados' }).click();
+  const confirmation = page.waitForEvent('dialog').then(async dialog => {
+    const message = dialog.message();
+    await dialog.accept();
+    return message;
+  });
+  await page.getByRole('button', { name: 'Continuar e Importar' }).click();
+  expect(await confirmation).toContain('100 gravações já confirmadas');
+  await expect(page.getByText('Importação concluída.')).toBeVisible();
+  const after = await query.get();
+  expect(after.size).toBe(101);
+  const times = new Map(after.docs.map(d => [d.id, d.updateTime.toMillis()]));
+  for (const d of before.docs) expect(times.get(d.id)).toBe(d.updateTime.toMillis());
+});
