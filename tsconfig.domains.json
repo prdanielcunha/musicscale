@@ -12,6 +12,8 @@
     "utils/backupRestore.ts",
     "utils/restoreCheckpoint.ts",
     "utils/libraryCursor.ts",
-    "lib/musicDataCache.ts"
+    "lib/musicDataCache.ts",
+    "utils/performanceRecovery.ts",
+    "services/offline/database.ts"
   ]
 }
