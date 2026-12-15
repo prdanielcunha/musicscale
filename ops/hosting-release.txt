@@ -1,3 +1,6 @@
+MusicScale 0.11.6-beta.0 — 15/12/2026
+Correções na retomada de restaurações, navegação e busca da equipe em telas pequenas. Aguardar a API da mesma versão e conferir o manifesto após a publicação.
+
 MusicScale 0.11.5-beta.0 — candidata (08/12/2026)
 Correção funcional #643: invalidar resultados assíncronos de pesquisa e métricas da Biblioteca Viva ao sair da tela; regressão de navegação com leituras pendentes. Sem alterações em backend, permissões, regras, cobrança ou dados. Manter destaque de novidades existente. Publicar somente após QA integral do SHA candidato e da main, smoke Firebase e sincronização posterior.
 
