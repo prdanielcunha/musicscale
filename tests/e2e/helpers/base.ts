@@ -12,6 +12,12 @@ export const test = base.extend<TestFixtures>({
   },
   page: async ({ page, browserName }, use) => {
     const errors: string[] = [];
+    // StartupInteractionBoundary deliberately wakes Cloud Run with an unsigned HEAD.
+    // Only account for console messages backed by an actual rejected warmup.
+    const warmupUrl = '/api/v1/ecosystem/access-context?organizationId=__startup_warmup__';
+    const isWarmup = (url: string) => /^https?:/.test(page.url()) && url === new URL(warmupUrl, page.url()).href;
+    let warmupMessages = 0;
+    let warmupDenials = 0;
     (page as any)._ignoredPatterns = [];
     (page as any)._musicscaleClientNavigationReady = false;
 
@@ -163,6 +169,10 @@ export const test = base.extend<TestFixtures>({
       if (msg.type() === 'error') {
         const text = msg.text();
         const locationUrl = msg.location().url || '';
+        if (isWarmup(locationUrl) && /401.*Unauthorized/i.test(text)) {
+          warmupMessages++;
+          return;
+        }
         const isExpectedFinOpsPreflightDenial =
           locationUrl.includes('/api/admin/finops-diagnostics/preflight') &&
           /401|Unauthorized/i.test(text);
@@ -212,6 +222,14 @@ export const test = base.extend<TestFixtures>({
     });
 
     page.on('response', response => {
+      if (isWarmup(response.url())) {
+        const request = response.request();
+        if (request.method() === 'HEAD' && !request.headers().authorization && response.status() === 401) {
+          warmupDenials++;
+        } else {
+          errors.push('Unexpected startup warmup request or response');
+        }
+      }
       if (response.status() >= 500) {
         errors.push(`HTTP ${response.status()}: ${response.url()}`);
       }
@@ -231,6 +249,7 @@ export const test = base.extend<TestFixtures>({
       errors.push('Horizontal overflow detected.');
     }
 
+    if (warmupMessages > warmupDenials) errors.push('Unmatched startup warmup console error');
     if (errors.length > 0) {
       throw new Error(`Errors detected during test:\n${errors.join('\n')}`);
     }

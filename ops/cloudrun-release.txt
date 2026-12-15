@@ -1,5 +1,6 @@
 MusicScale 0.11.6-beta.0 — 15/12/2026
 Atualização do ambiente Node e do servidor. Validar a API e a preservação de IAM antes de acionar o Hosting no mesmo commit.
+Confirmar a retomada local, global e mista após recarga no QA do commit integrado. Publicar o cliente somente após a prontidão desta revisão da API.
 
 MusicScale 0.11.3-beta.7 — 2026-11-30
 Transposição inteligente de tablaturas e tipografia musical (#585): cálculo determinístico de casas e realocação de notas, afinação configurável, capotraste, limite de casas, preservação do original, glifos musicais ♭ e ♯ sem alterar os valores de cálculo. Técnicas não suportadas preservam o original com aviso. Candidata sujeita à integração da #585 na main, QA integral do SHA exato, validação do deploy Cloud Run/Hosting e smoke. Sem migrações, alterações de IAM, Rules ou cobrança.

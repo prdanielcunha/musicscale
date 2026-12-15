@@ -17,10 +17,21 @@ for (const enabled of [true, false]) {
       for (const route of ['/songs','/users','/band-scales']) {
         await page.goto(route);
         const main = page.locator('main');
-        const first = route === '/songs' ? page.getByTestId('song-card-song_a_1')
+        // Restores add songs before the seed record. Measure the first rendered result.
+        const first = route === '/songs' ? page.locator('main .ms-songs-page').getByTestId(/^song-card-/).first()
           : route === '/users' ? main.getByRole('searchbox').first() : main.getByRole('heading', { level: 1 });
         await expect(first).toBeVisible();
-        if (route === '/songs') await expect(main.getByRole('button',{ name: 'Criar medley', exact: true })).toHaveCount(enabled ? 1 : 0);
+        if (route === '/songs') {
+          const toggle = main.locator('button[aria-controls="catalog-actions"]');
+          const compact = await toggle.isVisible();
+          if (compact) await toggle.click();
+          await expect(main.locator('#catalog-actions')).toBeVisible();
+          await expect(main.getByRole('button', { name: 'Criar medley', exact: true })).toHaveCount(enabled ? 1 : 0);
+          if (compact) {
+            await toggle.click();
+            await expect(main.locator('#catalog-actions')).toBeHidden();
+          }
+        }
         for (const lang of ['pt','en','es']) {
           await page.evaluate(async ({lang, path}) => {
             const { default: i18n } = await import(path);
