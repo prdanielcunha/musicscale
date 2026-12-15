@@ -955,7 +955,7 @@
     "import_count": "Importar {{count}} canciones",
     "import_error": "La importación se interrumpió. Las canciones completadas se conservaron y ninguna canción existente fue sobrescrita."
   },
-  "technicalParts": {
+  "technicalParts": {"harmonic_base": "Base armónica", 
     "tab_setup_summary": "Afinación: {{tuning}} · Cejilla: {{capo}} · Trastes: {{frets}}",
     "tab_tuning_auto": "Automática",
     "tab_setup": "Configuración del instrumento (opcional)",

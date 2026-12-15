@@ -54,7 +54,14 @@ describe('optional solo passages', () => {
     expect(details.previousElementSibling).toHaveTextContent('Parte 3 de 3');
     expect(details.previousElementSibling).not.toHaveTextContent('E|--0');
     fireEvent.click(details.querySelector('summary')!);
-    expect(details.querySelector('pre')?.textContent).toBe(content);
+    expect(details.previousElementSibling).toBeVisible();
+    expect(details.previousElementSibling).toHaveTextContent('C7M G/B Am7');
+    const technical = details.querySelector('pre')?.textContent;
+    expect(technical).toContain(tab);
+    expect(technical).toContain('Parte 2 de 3');
+    expect(technical).not.toContain('C7M');
+    expect(technical).not.toContain('G/B');
+    expect(technical).not.toContain('Am7');
     fireEvent.click(details.querySelector('summary')!);
     expect(details.open).toBe(false);
     expect(details.previousElementSibling).toHaveTextContent('Am7');
@@ -141,4 +148,17 @@ it('shows chord-only solos without requiring a disclosure to view the base', () 
   const { container } = render(<TechnicalPassage content={'[Solo]\nAm F'} color="#60a5fa" />);
   expect(container.textContent).toContain('Am F');
   expect(container.querySelector('details')).toBeNull();
+});
+
+ it('keeps annotations and original/transposed tabs without repeating harmonic rows', () => {
+  const content = '[Solo] C G\nC G\n' + tab + '\nAnotação de execução';
+  const {container} = render(<TechnicalPassage content={content} color="#60a5fa" showByDefault referenceKey="G" performanceKey="A" />);
+  const base = screen.getByTestId('technical-accompaniment');
+  expect(base).toBeVisible();
+  expect(base).toHaveTextContent('C G');
+  expect(container.querySelector('pre')?.textContent).toContain('Anotação de execução');
+  expect(container.querySelector('pre')?.textContent).not.toContain('C G');
+  fireEvent.click(screen.getByText('technicalParts.tab_show_original'));
+  expect(container.querySelector('pre')?.textContent).toContain(tab);
+  expect(base).toBeVisible();
 });
