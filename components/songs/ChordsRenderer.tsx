@@ -458,7 +458,7 @@ export const TechnicalPassage: React.FC<{
           {accompaniment.map(({ index, label, chords }) => (
             <div key={index} className="flex flex-wrap items-baseline gap-x-3">
               {label && <span className="font-sans text-[0.75em] font-semibold">{label}</span>}
-              {chords && <span className="font-mono font-semibold"><MusicalChordLine value={chords} notation={notation} /></span>}
+              {chords && <span className="font-mono font-semibold"><MusicalChordLine value={chords} notation={notation === 'ascii' ? 'ascii' : 'musical'} /></span>}
             </div>
           ))}
         </div>
