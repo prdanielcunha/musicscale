@@ -273,6 +273,21 @@ export const parseChordsAndLyrics = (
     if (section && !numberedPart(line)) {
       inSolo = /^(?:solo|riff|tab(?:latura)?|dedilhado|punteo)\b/i.test(cleanSectionLabel(section.label));
     }
+    // A vocal line after a riff can resume without a new section header.
+    // Keep ambiguous text visible rather than hiding a sung passage.
+    if (inSolo && !section && !numberedPart(line) && line.trim() &&
+        !technicalLines.has(index) && !isChordLine(line) &&
+        !/^\s*(?:\([^)]*\)\s*$|\[?(?:capo(?:traste)?|tuning|afinac[aã]o)\b)/i.test(line)) {
+      const kind = classifyLine(line, index, sourceLines).type;
+      if (kind === LineType.LYRIC_LINE || kind === LineType.CHORD_AND_LYRIC_LINE) {
+        inSolo = false;
+        // Keep the chord row immediately preceding resumed vocals aligned
+        // with that lyric, not in the technical passage.
+        if (index > 0 && isChordLine(sourceLines[index - 1])) {
+          technicalLines.delete(index - 1);
+        }
+      }
+    }
     if (inSolo) technicalLines.add(index);
   });
 

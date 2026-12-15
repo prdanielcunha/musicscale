@@ -129,18 +129,22 @@ import {
   darkThemeColors
 } from "./ChordsRenderer";
 
+// Use fixed-width families for both lyrics and chords to preserve source columns.
 const fontFamilies = [
-  { name: "Mono", class: "font-mono" },
-  { name: "Modern", class: "font-sans" },
-  { name: "Editorial", class: "font-serif" },
+  { name: "Signature", class: "font-signature", stack: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' },
+  { name: "Mono", class: "font-mono", stack: 'Menlo, Monaco, "Liberation Mono", Consolas, monospace' },
+  { name: "Modern", class: "font-sans", stack: '"Cascadia Mono", "Roboto Mono", "DejaVu Sans Mono", ui-monospace, monospace' },
+  { name: "Editorial", class: "font-serif", stack: '"Courier Prime", "Courier New", Courier, monospace' },
 ];
+const resolveReaderFont = (value: string) =>
+  fontFamilies.find(font => font.class === value) ?? fontFamilies[0];
 
 const toolTile = "flex min-h-[82px] min-w-0 flex-col items-start justify-center gap-2 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.07] to-white/[0.025] px-3 py-3 text-left text-xs font-medium text-slate-100 transition-colors hover:border-violet-300/35 hover:bg-violet-300/10 focus-visible:outline-2 focus-visible:outline-violet-300";
 const stepButton = "grid size-11 place-items-center rounded-lg text-lg text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-violet-300";
 
 const defaultSettings = {
   fontSize: 19,
-  fontFamily: "font-sans",
+  fontFamily: "font-signature",
   lyricsColorIndex: 0,
   chordsColorIndex: 0,
 };
@@ -282,6 +286,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       if (tablaturePreferenceKey) localStorage.setItem(tablaturePreferenceKey, String(expanded));
     } catch { /* This session can still use the preference. */ }
   };
+  const readerFont = resolveReaderFont(settings.fontFamily);
   const activeLyricsColor =
     lyricsPalette[settings.lyricsColorIndex ?? 0] || lyricsPalette[0];
   const activeChordsColor =
@@ -1563,9 +1568,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               <div
                 className={`w-full max-w-4xl mx-auto pt-3 pb-8 px-4 md:px-10 select-none`}
                 style={{
-                  fontFamily: fontFamilies.find(
-                    (f) => f.class === settings.fontFamily,
-                  )?.name,
+                  fontFamily: readerFont.stack,
                 }}
               >
                 {song.videoUrl && <RehearsalReferenceCard key={song.id} videoUrl={song.videoUrl} />}
@@ -1587,6 +1590,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                     className={`whitespace-pre-wrap ${settings.fontFamily}`}
                     style={{
                       fontSize: `${settings.fontSize}px`,
+                      fontFamily: readerFont.stack,
                       lineHeight: isWorshipFlow ? 1.6 : 1.55,
                       letterSpacing: "-0.01em",
                       fontWeight: 600,
@@ -1637,6 +1641,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                             className="font-mono font-bold tracking-normal"
                             style={{
                               color: activeChordsColor,
+                              fontFamily: readerFont.stack,
                               marginBottom: isNextLyric ? "-0.1em" : "0",
                               marginTop: isPrevChord ? "0" : "0.35em",
                               textShadow: "0 1px 2px rgba(0,0,0,0.1)",
@@ -1668,6 +1673,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                             className="font-mono font-semibold tracking-normal"
                             style={{
                               color: activeLyricsColor,
+                              fontFamily: readerFont.stack,
                               marginBottom:
                                 line.content.trim() === "" ? "0.45em" : "0",
                               paddingBottom: isNextLyric ? "0" : "0",
@@ -1804,11 +1810,25 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               <ChevronRight size={16} className="text-slate-400 transition-transform group-open:rotate-90" aria-hidden="true" />
             </summary>
             <div className="space-y-2 pb-2">
-              <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#0c0c14] p-1">
+              <div className="rounded-xl border border-white/10 bg-[#0a0a0c] p-3" data-testid="reader-appearance-preview">
+                <div className="mb-2 text-xs font-medium text-slate-400">{t("readerDesign.preview")}</div>
+                <div style={{ fontSize: `${settings.fontSize}px`, fontFamily: readerFont.stack, fontWeight: 600, letterSpacing: "-0.01em", lineHeight: 1.55 }}>
+                  {renderAlignedChartRows([
+                    { type: "chord", content: "Bb     F#m7    Eb/G" },
+                    { type: "lyric", content: t("readerDesign.previewLyric") },
+                  ], (line, index) => (
+                    <div key={index} className="tracking-normal" style={{ fontFamily: readerFont.stack, color: line.type === "chord" ? activeChordsColor : activeLyricsColor, fontWeight: line.type === "chord" ? 700 : 600 }}>
+                      {line.type === "chord" ? <MusicalChordLine value={line.content} preserveRow /> : line.content}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#0c0c14] p-1">
                 {fontFamilies.map(f => (
-                  <button type="button" key={f.class} aria-pressed={settings.fontFamily === f.class}
-                    className={`min-h-11 rounded-lg px-1 text-xs focus-visible:outline-2 focus-visible:outline-violet-300 ${f.class} ${settings.fontFamily === f.class ? "bg-violet-300/15 text-violet-100" : "text-slate-400 hover:text-white"}`}
+                  <button type="button" key={f.class} aria-pressed={readerFont.class === f.class}
+                    className={`flex min-h-14 flex-col items-center justify-center rounded-lg px-1 py-1 text-xs focus-visible:outline-2 focus-visible:outline-violet-300 ${readerFont.class === f.class ? "bg-violet-300/15 text-violet-100" : "text-slate-300 hover:text-white"}`}
                     onClick={() => handleSettingsChange({ fontFamily: f.class })}>
+                    <span aria-hidden="true" className="text-base" style={{ fontFamily: f.stack }}><MusicalChordLine value="Bb F#m" preserveRow /></span>
                     {t("readerDesign.font" + f.name)}
                   </button>
                 ))}
@@ -1820,7 +1840,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   onSelect={color => handleSettingsChange({ chordsColorIndex: chordsPalette.indexOf(color) })} />
               </div>
               <button type="button" className="min-h-11 text-xs text-slate-400 hover:text-white"
-                onClick={() => { handleSettingsChange(defaultSettings); updateTablaturePreference(false); }}>
+                onClick={() => handleSettingsChange(defaultSettings)}>
                 {t("premiumV2.performance.resetDefaults")}
               </button>
             </div>

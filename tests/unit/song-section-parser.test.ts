@@ -125,6 +125,25 @@ describe("worship song section parser", () => {
     expect(parsed.some((line) => line.type === "section" && line.content.includes("Capotraste"))).toBe(false);
   });
 
+  it("keeps resumed vocals and their chord row visible after a riff without a new heading", () => {
+    const chart = [
+      "[Refrão]", "A B", "Primeira linha cantada",
+      "[Riff]", "F#m G#m", "e|--3-5--|", "B|-------|",
+      "    C#m       A", "Segunda linha cantada",
+      "B", "Terceira linha cantada", "[Ponte]", "G", "Outra linha",
+    ].join("\n");
+    const parsed = parseChordsAndLyrics(chart);
+    const resumed = parsed.findIndex(line => line.content === "Segunda linha cantada");
+    expect(resumed).toBeGreaterThan(0);
+    expect(parsed[resumed]).toEqual({ type: "lyric", content: "Segunda linha cantada" });
+    expect(parsed[resumed - 1]).toEqual({ type: "chord", content: "    C#m       A" });
+    expect(parsed).toContainEqual({ type: "lyric", content: "Terceira linha cantada" });
+    const technical = parsed.filter(line => line.type === "technical").map(line => line.content).join("\n");
+    expect(technical).toContain("e|--3-5--|");
+    expect(technical).toContain("F#m G#m");
+    expect(technical).not.toContain("Segunda linha cantada");
+  });
+
   it("numbers repeated sections so a conductor can choose the exact occurrence", () => {
     const parsed = parseChordsAndLyrics(
       "[Intro]\nC\n[Refrão]\nF\n[Refrão]\nG\n[Ponte]\nAm\n[Final]\nC",
