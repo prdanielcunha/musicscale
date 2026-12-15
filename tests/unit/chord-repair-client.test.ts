@@ -25,6 +25,12 @@ describe('chord repair App Check regression', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ fixedChords: candidate }) }));
     await expect(requestChordRepair({ ...input, chords: source })).rejects.toThrow('aiIntegrityError');
   });
+  it('rejects a repair that retains vocals but removes harmonic tokens in a section', async () => {
+    const source = '[Verso]\nC G\nCantamos juntos\n[Refrão]\nAm F\nUma nova canção';
+    const candidate = '[Verso]\nD G Am F\nCantamos juntos\n[Refrão]\nUma nova canção';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ fixedChords: candidate }) }));
+    await expect(requestChordRepair({ ...input, chords: source })).rejects.toThrow('aiIntegrityError');
+  });
   it('rejects lost tablature and section content', async () => {
     const source = '[Solo]\nC G\ne|--3-5--|\n[Refrão]\nCantamos juntos';
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ fixedChords: '[Solo]\nC G\n[Refrão]\nCantamos juntos' }) }));
