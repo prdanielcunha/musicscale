@@ -86,6 +86,20 @@ test('keeps solo accompaniment visible with tablature closed and exposes reader 
     await expect(tools.getByRole('button', { name: 'Abrir Pad de palco' })).toBeVisible();
     await expect(tools.getByRole('button', { name: 'Abrir metrônomo de palco' })).toBeVisible();
     await captureFullPage(page, testInfo, 'performance-tools');
+    await tools.getByText('Aparência', { exact: true }).click();
+    const preview = tools.getByTestId('reader-appearance-preview');
+    await expect(preview).toBeVisible();
+    const musical = tools.getByRole('button', { name: 'Musical ♭ ♯', exact: true });
+    const ascii = tools.getByRole('button', { name: 'Tradicional b #', exact: true });
+    await ascii.click();
+    await expect(preview).toContainText('Bb');
+    await expect(preview).toContainText('F#m7');
+    await tools.getByRole('button', { name: 'Signature', exact: true }).click();
+    await expect(ascii).toHaveAttribute('aria-pressed', 'true');
+    await musical.click();
+    await expect(preview).toContainText('B♭');
+    await expect(preview).toContainText('F♯m7');
+    await captureFullPage(page, testInfo, 'performance-appearance-preview');
     await tools.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(tools).toBeHidden();
 

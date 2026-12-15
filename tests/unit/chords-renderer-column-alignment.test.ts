@@ -45,7 +45,7 @@ describe('ChordsRenderer column alignment', () => {
     const source = fs.readFileSync('components/songs/ChordsViewerModal.tsx', 'utf8');
     expect(source).toContain('data-testid="reader-appearance-preview"');
     expect(source.match(/fontFamily: readerFont.stack/g)?.length).toBeGreaterThanOrEqual(4);
-    expect(source).toContain('<MusicalChordLine value={line.content} preserveRow />');
+    expect(source).toContain('<MusicalChordLine value={line.content} preserveRow notation={readerNotation} />');
     expect(source).toContain('font-signature');
     expect(source).not.toContain('handleSettingsChange(defaultSettings); updateTablaturePreference(false)');
     for (const lang of ['pt', 'en', 'es']) {
