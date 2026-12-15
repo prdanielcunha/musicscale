@@ -99,6 +99,15 @@ test('keeps solo accompaniment visible with tablature closed and exposes reader 
     await musical.click();
     await expect(preview).toContainText('B♭');
     await expect(preview).toContainText('F♯m7');
+    const chartPreview = preview.getByTestId('reader-preview-chart');
+    const initialSize = await chartPreview.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    await tools.getByRole('button', { name: 'Aumentar o texto', exact: true }).click();
+    await expect(chartPreview).toHaveCSS('font-size', `${initialSize + 1}px`);
+    await tools.getByRole('button', { name: 'Diminuir o texto', exact: true }).click();
+    const chord = preview.locator('[data-chord-token]').first();
+    const initialColor = await chord.evaluate(el => getComputedStyle(el).color);
+    await tools.getByRole('group', { name: /cor da cifra/i }).getByRole('button', { pressed: false }).first().click();
+    await expect.poll(() => chord.evaluate(el => getComputedStyle(el).color)).not.toBe(initialColor);
     await captureFullPage(page, testInfo, 'performance-appearance-preview');
     await tools.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(tools).toBeHidden();

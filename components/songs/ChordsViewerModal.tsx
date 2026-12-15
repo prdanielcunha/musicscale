@@ -1776,7 +1776,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             <div className="space-y-3 pb-3">
               <div className="rounded-xl border border-white/10 bg-[#0a0a0c] p-3" data-testid="reader-appearance-preview">
                 <div className="mb-2 text-xs font-medium text-slate-400">{t("readerDesign.preview")}</div>
-                <div style={{ fontSize: `${settings.fontSize}px`, fontFamily: readerFont.stack, fontWeight: 600, letterSpacing: "-0.01em", lineHeight: 1.55 }}>
+                <div data-testid="reader-preview-chart" style={{ fontSize: `${settings.fontSize}px`, fontFamily: readerFont.stack, fontWeight: 600, letterSpacing: "-0.01em", lineHeight: 1.55 }}>
                   {renderAlignedChartRows([
                     { type: "chord", content: "Bb     F#m7    Eb/G" },
                     { type: "lyric", content: t("readerDesign.previewLyric") },
@@ -1838,7 +1838,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               className="size-5 shrink-0 accent-violet-500" />
           </label>
           <div className="flex flex-wrap items-center gap-1 border-t border-white/10 pt-2">
-              {canManageChords && <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-100 hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-sky-300" onClick={() => {
+              {!isEditing && canManageChords && <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-100 hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-sky-300" onClick={() => {
                 setActiveTab("none");
                 setEditedChords(canonicalPerformanceSong?.chords || song.chords);
                 closeStageTool();
