@@ -14,25 +14,31 @@ export async function processGlobalSongContentMetricsWritten(
 ): Promise<void> {
   if (!snapshot) return;
 
-  const data = snapshot.data();
-  if (!data) return;
+  // A delayed/retried event must not overwrite indexes from a newer edit
+  // or retry forever after the document has been deleted.
+  const ref = snapshot.ref;
+  await ref.firestore.runTransaction(async (tx: any) => {
+    const current = await tx.get(ref);
+    if (!current.exists) return;
+    const data = current.data();
+    if (!data) return;
 
-  const expectedDerivedFields: Record<string, unknown> = {
-    ...deriveGlobalSongContentMetrics({
-      chords: data.chords,
-      lyrics: data.lyrics,
-    }),
-    ...buildGlobalSongSearchFields(data),
-  };
+    const expectedDerivedFields: Record<string, unknown> = {
+      ...deriveGlobalSongContentMetrics({
+        chords: data.chords,
+        lyrics: data.lyrics,
+      }),
+      ...buildGlobalSongSearchFields(data),
+    };
 
-  const updates: Record<string, unknown> = {};
-  for (const [field, expectedValue] of Object.entries(expectedDerivedFields)) {
-    if (!areDerivedValuesEqual(data[field], expectedValue)) {
-      updates[field] = expectedValue;
+    const updates: Record<string, unknown> = {};
+    for (const [field, expectedValue] of Object.entries(expectedDerivedFields)) {
+      if (!areDerivedValuesEqual(data[field], expectedValue)) {
+        updates[field] = expectedValue;
+      }
     }
-  }
 
-  if (Object.keys(updates).length === 0) return;
-
-  await snapshot.ref.update(updates);
+    if (Object.keys(updates).length === 0) return;
+    tx.update(ref, updates);
+  });
 }
