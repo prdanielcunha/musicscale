@@ -7,14 +7,19 @@ import { buildGlobalSongSearchFields, GLOBAL_SEARCH_VERSION } from '../../utils/
 
 function createSnapshot(initialData: Record<string, unknown>) {
   let currentData = { ...initialData };
+  let exists = true;
   const updates: Record<string, unknown>[] = [];
-
   const snapshot = {
-    data: () => currentData,
+    data: () => initialData,
     ref: {
-      update: async (payload: Record<string, unknown>) => {
-        updates.push({ ...payload });
-        currentData = { ...currentData, ...payload };
+      firestore: {
+        runTransaction: async (fn: (tx: any) => Promise<void>) => fn({
+          get: async () => ({ exists, data: () => currentData }),
+          update: (_ref: unknown, payload: Record<string, unknown>) => {
+            updates.push({ ...payload });
+            currentData = { ...currentData, ...payload };
+          }
+        })
       }
     }
   };
@@ -22,7 +27,9 @@ function createSnapshot(initialData: Record<string, unknown>) {
   return {
     snapshot,
     updates,
-    current: () => currentData
+    current: () => currentData,
+    replace: (data: Record<string, unknown>) => { currentData = { ...data }; },
+    remove: () => { exists = false; }
   };
 }
 
@@ -203,6 +210,22 @@ async function runGlobalSongMetricsProcessorTests() {
   // I. DELETE / after inexistente é no-op.
   {
     await processGlobalSongContentMetricsWritten(undefined);
+  }
+
+  // A delayed event must use the latest content, not the old event payload.
+  {
+    const previous = { title: 'Nome Antigo', artist: 'Grupo', lyrics: 'Primeira versão' };
+    const current = { title: 'Canção Atual', artist: 'Grupo', lyrics: 'Esperança permanece' };
+    const { snapshot, updates, replace, remove } = createSnapshot(previous);
+    replace(current);
+    await processGlobalSongContentMetricsWritten(snapshot as any);
+    assert((updates[0].searchTokens as string[]).includes('atual'));
+    assert(!(updates[0].searchTokens as string[]).includes('antigo'));
+    await processGlobalSongContentMetricsWritten(snapshot as any);
+    assert.strictEqual(updates.length, 1);
+    remove();
+    await processGlobalSongContentMetricsWritten(snapshot as any);
+    assert.strictEqual(updates.length, 1);
   }
 
   // J. O processor reutiliza os helpers canônicos; não duplica normalização/indexação.

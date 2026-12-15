@@ -97,7 +97,10 @@ jobs:
 
       - name: Deploy to Firebase Functions
         if: inputs.smoke_only != true
-        run: firebase deploy --only functions:onLocalSongWritten,functions:onBandScaleWritten,functions:onSuggestionCreated,functions:onGlobalSongWritten --project millionsnest --non-interactive
+        # The four checked exports explicitly enable retries. Firebase CLI requires
+        # confirmation for a new retry policy in non-interactive CI. Keep the
+        # explicit function allowlist; never use --force for a full-project deploy.
+        run: firebase deploy --only functions:onLocalSongWritten,functions:onBandScaleWritten,functions:onSuggestionCreated,functions:onGlobalSongWritten --project millionsnest --non-interactive --force
 
       - name: Verify Post-Deploy
         if: inputs.smoke_only != true
