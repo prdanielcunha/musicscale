@@ -1,5 +1,11 @@
 export const releaseNewsTranslations = {
   pt: {
+    recoveryBeta0116: {
+      refinements: {
+        title: "Restauração e equipe",
+        items: [{ date: '15/12', text: "Retome uma importação interrompida e encontre integrantes com menos rolagem no celular." }],
+      },
+    },
     libraryStabilityBeta0115: {
       refinements: {
         title: "Estabilidade da Biblioteca Viva",
@@ -263,6 +269,12 @@ export const releaseNewsTranslations = {
     },
   },
   en: {
+    recoveryBeta0116: {
+      refinements: {
+        title: "Restore and team search",
+        items: [{ date: '15/12', text: "Resume an interrupted import and find team members with less scrolling on mobile." }],
+      },
+    },
     libraryStabilityBeta0115: {
       refinements: {
         title: "Live Library stability",
@@ -526,6 +538,12 @@ export const releaseNewsTranslations = {
     },
   },
   es: {
+    recoveryBeta0116: {
+      refinements: {
+        title: "Restauración y equipo",
+        items: [{ date: '15/12', text: "Reanuda una importación interrumpida y encuentra integrantes con menos desplazamiento en el móvil." }],
+      },
+    },
     libraryStabilityBeta0115: {
       refinements: {
         title: "Estabilidad de la Biblioteca Viva",
