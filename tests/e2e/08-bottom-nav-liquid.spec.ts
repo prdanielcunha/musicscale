@@ -95,8 +95,22 @@ test.describe('BottomNav Liquid Glass', () => {
     for (const link of [painelLink, musicasLink, escalasLink, bibliotecaLink]) {
       await expect(link.locator('span')).toHaveCSS('opacity', '0');
     }
+    const material = nav.getByTestId('adaptive-dock-material');
+    const optical = await material.evaluate(el => {
+      const style = getComputedStyle(el);
+      return { supported: CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'),
+        filter: style.getPropertyValue('backdrop-filter') || style.getPropertyValue('-webkit-backdrop-filter') };
+    });
+    if (optical.supported) expect(optical.filter).toContain('blur(14px)');
     const createDecoration = nav.getByTestId('mobile-create-highlight');
     expect(await createDecoration.evaluate(el => getComputedStyle(el, '::before').content)).toBe('none');
+
+    // The compact dock expands automatically when the scroll comes to rest.
+    await expect(nav).toHaveAttribute('data-compact', 'false', { timeout: 4000 });
+    await expect(createBtn.locator('span')).toHaveCSS('opacity', '1');
+    await scrollArea.evaluate(el => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')); });
+    await scrollArea.evaluate(el => { el.scrollTop = 180; el.dispatchEvent(new Event('scroll')); });
+    await expect(nav).toHaveAttribute('data-compact', 'true');
 
     // The compact icon retains its accessible name, touch target and dialog.
     await createBtn.click();

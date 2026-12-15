@@ -44,6 +44,22 @@ beforeEach(() => {
 });
 
 describe('BottomNav UI', () => {
+  it('restores labels at rest after accumulated slow scrolling and keeps scale context compact', async () => {
+    const { unmount } = render(<MemoryRouter><main data-testid="scroll-workspace" /><BottomNav /></MemoryRouter>);
+    const area = screen.getByTestId('scroll-workspace');
+    const nav = screen.getByTestId('adaptive-bottom-nav');
+    expect(screen.getByTestId('adaptive-dock-material')).toHaveClass('ms-adaptive-dock');
+    for (let offset = 4; offset <= 124; offset += 4) {
+      area.scrollTop = offset;
+      fireEvent.scroll(area);
+    }
+    expect(nav).toHaveAttribute('data-compact', 'true');
+    await waitFor(() => expect(nav).toHaveAttribute('data-compact', 'false'), { timeout: 3000 });
+    unmount();
+    render(<MemoryRouter initialEntries={['/scales/456']}><main /><BottomNav /></MemoryRouter>);
+    expect(screen.getByTestId('adaptive-bottom-nav')).toHaveAttribute('data-compact', 'true');
+  });
+
   it('1. renderiza quatro links e Criar como o quinto slot', () => {
     render(<MemoryRouter><BottomNav /></MemoryRouter>);
     const links = screen.getAllByRole('link');
