@@ -15,7 +15,7 @@ test('catalog and reader searches reserve space for icons at all target widths',
       await expect.poll(() => input.evaluate(el => parseFloat(getComputedStyle(el).paddingLeft)),
         { message: path + ' at ' + width }).toBeGreaterThanOrEqual(44);
       if (path === '/songs' && width === 320) {
-        const card = page.getByTestId('song-card-song_a_1');
+        const card = page.locator('main .ms-songs-page').getByTestId(/^song-card-/).first();
         await expect(card).toBeVisible();
         await expect(card).toBeInViewport();
         const rect = await card.boundingBox();
@@ -122,7 +122,7 @@ test('reload resumes only the final write of a 101-song import', async ({ page }
   const { default: admin } = await import('firebase-admin');
   if (!admin.apps.length) admin.initializeApp({ projectId: 'demo-musicscale' });
   expect(admin.app().options.projectId).toBe('demo-musicscale');
-  const artist = 'Reload ' + info.project.name;
+  const artist = 'Reload ' + info.project.name + '-' + admin.firestore().collection('songs').doc().id;
   const query = admin.firestore().collection('songs').where('artist', '==', artist);
   await loginAsLeaderA(page);
   await page.goto('/backup');
@@ -150,6 +150,7 @@ test('reload resumes only the final write of a 101-song import', async ({ page }
   const before = await query.get();
   expect(before.size).toBe(100);
   await page.reload();
+  await page.waitForURL('**/login', { timeout: 20_000 });
   // Emulator authentication is memory-only. Sign in again in the same tab.
   await loginAsLeaderA(page);
   await page.goto("/backup");

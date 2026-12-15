@@ -59,6 +59,7 @@ for (const local of [false, true]) {
       const before = await read();
       expect(before.map(s => s.size)).toEqual(local ? [101, 99, 99] : [0, 100, 100]);
       await page.reload();
+      await page.waitForURL('**/login', { timeout: 20_000 });
       await loginAsLeaderA(page);
       expect(await restore(false)).toBe(local ? 200 : 100);
       const after = await read();

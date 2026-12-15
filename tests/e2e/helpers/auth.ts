@@ -26,7 +26,8 @@ export async function loginAs(
     window.localStorage.setItem('hasSeenOnboarding_v1', 'true');
   });
 
-  await page.goto('/login');
+  // A reload with emulator-only memory persistence already redirects here.
+  if (new URL(page.url()).pathname !== '/login') await page.goto('/login');
   await page.waitForURL('**/login');
 
   // /login is a public authentication surface and must mount independently of
