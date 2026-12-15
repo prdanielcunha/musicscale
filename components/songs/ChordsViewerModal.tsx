@@ -1289,7 +1289,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       setEditedChords(fixedChords);
       setIsEditing(true);
     } catch (err) {
-      const code = err instanceof Error && ['aiLimitError', 'aiAccessError'].includes(err.message) ? err.message : 'aiFixError';
+      const code = err instanceof Error && ['aiLimitError', 'aiAccessError', 'aiIntegrityError'].includes(err.message) ? err.message : 'aiFixError';
       toast({ type: 'error', message: t(`premiumV2.performance.${code}`) });
     } finally {
       setIsFixingChords(false);
