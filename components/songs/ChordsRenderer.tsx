@@ -1,5 +1,5 @@
 import React from 'react';
-import { MusicalChordLine } from '../common/MusicalNote';
+import { MusicalChordLine, type MusicalNotation } from '../common/MusicalNote';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'motion/react';
 import { transposeAsciiTab, hasAsciiTabRows, tabSetupKey } from '../../utils/tablatureTranspose';
@@ -422,7 +422,8 @@ export const TechnicalPassage: React.FC<{
   baseKey?: string;
   transpose?: number;
   setup?: TablatureSetup;
-}> = ({ content, color, showByDefault, section, unplaced, referenceKey, performanceKey, baseKey, transpose, setup }) => {
+  notation?: MusicalNotation;
+}> = ({ content, color, showByDefault, section, unplaced, referenceKey, performanceKey, baseKey, transpose, setup, notation = 'musical' }) => {
   const { t } = useTranslation();
   const lines = content.split('\n');
   const isTabRow = (line: string, index: number) =>
@@ -457,7 +458,7 @@ export const TechnicalPassage: React.FC<{
           {accompaniment.map(({ index, label, chords }) => (
             <div key={index} className="flex flex-wrap items-baseline gap-x-3">
               {label && <span className="font-sans text-[0.75em] font-semibold">{label}</span>}
-              {chords && <span className="font-mono font-semibold"><MusicalChordLine value={chords} /></span>}
+              {chords && <span className="font-mono font-semibold"><MusicalChordLine value={chords} notation={notation === 'ascii' ? 'ascii' : 'musical'} /></span>}
             </div>
           ))}
         </div>
