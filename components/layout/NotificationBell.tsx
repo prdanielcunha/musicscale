@@ -18,7 +18,7 @@ const NotificationBell: React.FC = () => {
       type="button"
       onClick={() => navigate("/notifications")}
       className="premium-interactive relative flex h-11 w-11 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 rounded-[13px] border border-white/[0.07] bg-white/[0.035] text-white/50 hover:border-white/[0.11] hover:bg-white/[0.055] hover:text-white/90"
-      aria-label={`${t("nav.notifications", "Notificações")} (${unreadCount})`}
+      aria-label={`${unreadCount > 9 ? "9+ " : ""}${unreadCount} ${t("nav.notifications", "Notificações")}`}
     >
       <Bell className="h-[19px] w-[19px]" />
       {unreadCount > 0 && (

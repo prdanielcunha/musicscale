@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const fixture = vi.hoisted(() => ({
   save: vi.fn(), refresh: vi.fn(), toast: vi.fn(), permissions: {} as any, profile: { uid: 'u1' },
@@ -43,6 +43,30 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('save a changed performance key', () => {
+  for (const scrolling of [false, true]) {
+    it.each([3000, 3200, 3500])(`transposes once after %i ms with autoscroll ${scrolling}`, async delay => {
+      vi.useFakeTimers();
+      try {
+        mount();
+        if (scrolling) fireEvent.click(screen.getByLabelText('stageDock.play'));
+        await act(async () => { await vi.advanceTimersByTimeAsync(delay); });
+        if (!scrolling && delay >= 3200) {
+          expect(screen.queryByLabelText('technicalParts.transpose_up')).not.toBeInTheDocument();
+          fireEvent.click(screen.getByTestId('chord-reader-scroll'));
+        }
+        const up = screen.getByLabelText('technicalParts.transpose_up');
+        fireEvent.pointerDown(up, { pointerType: 'touch' });
+        fireEvent.pointerUp(up, { pointerType: 'touch' });
+        fireEvent.click(up);
+        expect(screen.getByTestId('chords-viewer-transposed-key')).toHaveTextContent('G♯');
+        expect(fixture.save).not.toHaveBeenCalled();
+      } finally {
+        cleanup();
+        vi.useRealTimers();
+      }
+    });
+  }
+
   it('shows the order in the dock and jumps to the chosen song', () => {
     const onNavigate = vi.fn();
     const songs = [fixture.song, { ...fixture.song, id: 's2', title: 'Second chart' }];

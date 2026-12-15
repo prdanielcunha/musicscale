@@ -277,6 +277,20 @@ export const HomeFocusCard: React.FC<HomeFocusCardProps> = ({
             </div>
           </div>
 
+          {(hasRole || responseActions) && (
+            <section className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-3 dark:border-white/10">
+              <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                {t('dashboard.focus.myParticipation', 'Minha Participação')}
+              </h3>
+              {hasRole && (
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                  {targetEvent.userFunctionNames.join(', ')}
+                </p>
+              )}
+              {responseActions}
+            </section>
+          )}
+
           {/* Repertoire Setlist */}
           {targetEvent.type === 'music' && (
             <div className="pt-2">
@@ -398,20 +412,6 @@ export const HomeFocusCard: React.FC<HomeFocusCardProps> = ({
                 </p>
               )}
             </div>
-          )}
-
-          {(hasRole || responseActions) && (
-            <section className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-3 dark:border-white/10">
-              <h3 className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {t('dashboard.focus.myParticipation', 'Minha Participação')}
-              </h3>
-              {hasRole && (
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                  {targetEvent.userFunctionNames.join(', ')}
-                </p>
-              )}
-              {responseActions}
-            </section>
           )}
 
           {/* Actions Button Bar */}

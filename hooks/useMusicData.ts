@@ -1,3 +1,4 @@
+import { standardRoleId } from '../utils/standardRoleId';
 import { resolveMemberMusicRoleId } from '../utils/memberMusicRole';
 import { markStartupMetric, markStartupFailure, recordStartupGauge } from '../lib/startupTelemetry';
 import { logger } from '../lib/logger';
@@ -8,12 +9,17 @@ import { useAuth } from '../contexts/AuthContext';
 import { useApi } from '../contexts/ApiContext';
 
 import { scaleRetentionService } from '../services/offline/ScaleRetentionService';
-import { readMusicDataCache, writeMusicDataCache, removeMusicDataCache } from '../lib/musicDataCache';
+import { musicDataStorage, readMusicDataCache, writeMusicDataCache, removeMusicDataCache } from '../lib/musicDataCache';
 
 export type UsersStatus = 'idle' | 'loading' | 'ready' | 'error';
 
+// Share only concurrent work in this JS context. Firestore remains authoritative.
+const provisioning = new Map<string, Promise<Role>>();
+const roleKeys = ['owner', 'admin', 'leader', 'musician', 'visitor'] as const;
+
 export const useMusicData = () => {
-  const { user, effectiveOrganizationId, entitlements } = useAuth();
+  const { user, effectiveOrganizationId, entitlements, permissions } = useAuth();
+  const mayProvision = permissions?.manageOrganization === true;
   const isHubInternalTrial = !!effectiveOrganizationId &&
     entitlements?.organizationId === effectiveOrganizationId &&
     (entitlements.entitlementSource === 'hub_internal_trial' ||
@@ -84,8 +90,12 @@ export const useMusicData = () => {
        setError(null);
     }
     
-    // Clear legacy cache if any
-    localStorage.removeItem(`musicDataCache_${orgId}`);
+    const localStorage = musicDataStorage();
+    try {
+      localStorage?.removeItem(`musicDataCache_${orgId}`);
+    } catch {
+      // Legacy cleanup is optional when persistence is blocked.
+    }
 
     // Read new cache
     if (isHubInternalTrial) removeMusicDataCache(localStorage, uid, orgId);
@@ -441,10 +451,11 @@ export const useMusicData = () => {
             };
           }).filter((ps: any): ps is PopulatedBandScale => !!ps);
 
+          const initialSongsById = new Map<string, PopulatedSong>(populatedSongs.map((song: PopulatedSong) => [song.id, song]));
           initialPopulatedScalesResult = scalesData
             .map((scale: any): PopulatedScale | null => {
                 const scaleSongs = (scale.songIds || []).map((id: string) => {
-                  const s = populatedSongs.find((s: any) => s.id === id);
+                  const s = initialSongsById.get(id);
                   if (!s) return null;
                   return applyScaleSongSettings(s, scale.songSettings?.[id]);
                 }).filter((s: any): s is PopulatedSong => !!s);
@@ -568,7 +579,8 @@ export const useMusicData = () => {
         { organizationId: orgId, name: 'Visitante', description: 'Apenas visualização do acervo.', permissions: { canManageUsers: false, canManageRoles: false, canManageRepertoire: false, canManageScales: false, canManageChords: false, canViewContent: true } },
       ];
 
-      const missingStandardRoles = standardRoles.filter(dr => {
+      const missingStandardRoles = standardRoles.filter((dr, index) => {
+          if (rolesData.some(role => role.id === standardRoleId(orgId, roleKeys[index]))) return false;
           let found = false;
           uniqueRolesMap.forEach(r => {
              const rName = r.name.toLowerCase();
@@ -594,11 +606,16 @@ export const useMusicData = () => {
 
       // Keep the directory available while default roles are provisioned.
       // The member projection accepts only IDs returned by the repository.
-      if (missingStandardRoles.length > 0) {
+      if (mayProvision && secondaryResults[0].status === 'fulfilled' && missingStandardRoles.length > 0) {
         void Promise.all(missingStandardRoles.map(async role => {
           try {
-            const id = await api.roles.create(role);
-            return id ? { ...role, id } : null;
+            const key = JSON.stringify([user.uid, orgId, roleKeys[standardRoles.indexOf(role)]]);
+            let pending = provisioning.get(key);
+            if (!pending) {
+              pending = api.provisionDefaultRole(role, roleKeys[standardRoles.indexOf(role)]).finally(() => provisioning.delete(key));
+              provisioning.set(key, pending);
+            }
+            return await pending ?? null;
           } catch {
             return null; // Members without role-management access can still use the directory.
           }
@@ -642,10 +659,11 @@ export const useMusicData = () => {
         };
       }).filter((ps: any): ps is PopulatedBandScale => !!ps);
 
+      const finalSongsById = new Map<string, PopulatedSong>(secondaryPopulatedSongs.map((song: PopulatedSong) => [song.id, song]));
       const finalPopulatedScalesResult = scalesData
         .map((scale: any): PopulatedScale | null => {
             const scaleSongs = (scale.songIds || []).map((id: string) => {
-              const s = secondaryPopulatedSongs.find((s: any) => s.id === id);
+              const s = finalSongsById.get(id);
               if (!s) return null;
               return applyScaleSongSettings(s, scale.songSettings?.[id]);
             }).filter((s: any): s is PopulatedSong => !!s);
@@ -720,7 +738,7 @@ export const useMusicData = () => {
       }
       logger.warn('Failed to fetch data from Firestore.', err);
     }
-  }, [user, effectiveOrganizationId, api, clearData, isHubInternalTrial]);
+  }, [user, effectiveOrganizationId, api, clearData, isHubInternalTrial, mayProvision]);
 
   useEffect(() => {
     if (user && effectiveOrganizationId) {

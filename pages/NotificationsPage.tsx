@@ -9,6 +9,8 @@ import { useMusic } from "../contexts/MusicDataContext";
 import { useToast } from "../contexts/ToastContext";
 import ScaleNotificationDetailModal from "../components/scales/ScaleNotificationDetailModal";
 
+const PAGE_SIZE = 50;
+
 const NotificationsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -18,7 +20,20 @@ const NotificationsPage: React.FC = () => {
 
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selection, setSelectedIds] = useState<string[]>([]);
+  const [requestedPage, setPage] = useState(0);
+  const pageCount = Math.ceil(notifications.length / PAGE_SIZE);
+  const page = Math.max(0, Math.min(requestedPage, pageCount - 1));
+  const offset = page * PAGE_SIZE;
+  const visible = notifications.slice(offset, offset + PAGE_SIZE);
+  const activeIds = React.useMemo(() => new Set(notifications.map(item => item.id)), [notifications]);
+  const selectedIds = selection.filter(id => activeIds.has(id));
+  const selected = new Set(selectedIds);
+
+  React.useEffect(() => {
+    if (page !== requestedPage) setPage(page);
+    if (notifications.length === 0) setSelectedIds(prev => prev.length ? [] : prev);
+  }, [page, requestedPage, notifications.length]);
   const [isBulkActionPending, setIsBulkActionPending] = useState(false);
 
   const getLocale = () => {
@@ -93,11 +108,13 @@ const NotificationsPage: React.FC = () => {
     setIsBulkActionPending(true);
     try {
       const ids = [...selectedIds];
-      await Promise.all(ids.map(async (id) => {
-        if (action === 'read') return markAsRead(id);
-        if (action === 'unread') return markAsUnread(id);
-        return deleteNotification(id);
-      }));
+      for (let start = 0; start < ids.length; start += PAGE_SIZE) {
+        await Promise.all(ids.slice(start, start + PAGE_SIZE).map(id => {
+          if (action === 'read') return markAsRead(id);
+          if (action === 'unread') return markAsUnread(id);
+          return deleteNotification(id);
+        }));
+      }
 
       if (action === 'delete') {
         setSelectedIds([]);
@@ -224,7 +241,7 @@ const NotificationsPage: React.FC = () => {
               <h1 className="text-2xl font-bold text-white tracking-tight">{t('sidebar.notifications', 'Notificações')}</h1>
               <p className="text-sm text-slate-400" aria-live="polite">
                 {unreadCount > 0
-                  ? t('notifications.unreadCountMsg', 'Você tem {{count}} notificação não lida', { count: unreadCount, defaultValue_plural: 'Você tem {{count}} notificações não lidas' })
+                  ? t('notifications.unreadCountMsg', { count: unreadCount })
                   : t('notifications.noNewNotifications', "Nenhuma notificação nova")}
               </p>
             </div>
@@ -246,6 +263,7 @@ const NotificationsPage: React.FC = () => {
                 <Square className="w-4 h-4" />
               )}
               {selectedIds.length === notifications.length ? t('notifications.selectNone', 'Desmarcar Todas') : t('notifications.selectAll', 'Selecionar Todas')}
+              {pageCount > 1 && ` (${notifications.length})`}
             </button>
 
             {selectedIds.length > 0 && (
@@ -300,6 +318,24 @@ const NotificationsPage: React.FC = () => {
         )}
       </div>
 
+      {pageCount > 1 && (
+        <nav className="mb-4 flex flex-wrap items-center gap-2 text-sm text-slate-200"
+          aria-label={t('noticePages.range')}>
+          <button type="button" className="min-h-11 min-w-11 rounded-xl bg-slate-800 disabled:opacity-50"
+            aria-label={t('noticePages.newer')} disabled={page === 0} onClick={() => setPage(page - 1)}>←</button>
+          <select className="min-h-11 rounded-xl bg-slate-800 px-3" aria-label={t('noticePages.range')}
+            value={page} onChange={e => setPage(Number(e.target.value))}>
+            {Array.from({ length: pageCount }, (_, index) => (
+              <option key={index} value={index}>
+                {index * PAGE_SIZE + 1}–{Math.min((index + 1) * PAGE_SIZE, notifications.length)} / {notifications.length}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="min-h-11 min-w-11 rounded-xl bg-slate-800 disabled:opacity-50"
+            aria-label={t('noticePages.older')} disabled={page === pageCount - 1} onClick={() => setPage(page + 1)}>→</button>
+          {selectedIds.length > 0 && <span role="status">{t('noticePages.selected', { total: selectedIds.length })}</span>}
+        </nav>
+      )}
       <div className="space-y-3">
         {notifications.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 px-4 text-center border border-dashed border-white/10 rounded-2xl bg-white/[0.02]">
@@ -310,8 +346,8 @@ const NotificationsPage: React.FC = () => {
             </p>
           </div>
         ) : (
-          notifications.map((notification) => {
-            const isSelected = selectedIds.includes(notification.id);
+          visible.map((notification) => {
+            const isSelected = selected.has(notification.id);
             return (
               <div
                 key={notification.id}
@@ -340,7 +376,6 @@ const NotificationsPage: React.FC = () => {
                   type="button"
                   className="min-h-11 min-w-0 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
                   onClick={() => handleNotificationClick(notification)}
-                  aria-label={`${getLocalizedTitle(notification)}. ${getLocalizedMessage(notification)}`}
                 >
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                     {!notification.isRead && (

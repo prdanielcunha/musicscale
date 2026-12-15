@@ -55,6 +55,7 @@ function createApi(overrides: Record<string, unknown> = {}) {
     locations: { list: vi.fn().mockResolvedValue([]) },
     eventNames: { list: vi.fn().mockResolvedValue([]) },
     tags: { list: vi.fn().mockResolvedValue([]) },
+    provisionDefaultRole: vi.fn().mockResolvedValue(undefined),
     roles: {
       list: vi.fn().mockResolvedValue([]),
       create: vi.fn().mockResolvedValue(undefined),
@@ -116,21 +117,55 @@ describe('useMusicData users readiness', () => {
     await waitFor(() => expect(result.current.usersStatus).toBe('ready'));
   });
 
+  it('does not attempt role provisioning for ordinary members', async () => {
+    const api = createApi();
+    mocks.useApi.mockReturnValue(api);
+    const { result } = renderHook(() => useMusicData());
+    await waitFor(() => expect(result.current.usersStatus).toBe('ready'));
+    expect(api.roles.create).not.toHaveBeenCalled();
+    expect(api.provisionDefaultRole).not.toHaveBeenCalled();
+  });
+
+  it('preserves renamed defaults by stable identity', async () => {
+    mocks.useAuth.mockReturnValue({ ...authA, permissions: { manageOrganization: true } });
+    const api = createApi();
+    api.roles.list.mockResolvedValue([{ id: 'musicscale-visitor-org-a', name: 'Convidado', organizationId: 'org-a' }]);
+    mocks.useApi.mockReturnValue(api);
+    const { result } = renderHook(() => useMusicData());
+    await waitFor(() => expect(result.current.usersStatus).toBe('ready'));
+    expect(api.provisionDefaultRole).toHaveBeenCalledTimes(4);
+    expect(api.provisionDefaultRole).not.toHaveBeenCalledWith(expect.anything(), 'visitor');
+  });
+
+  it('shares concurrent provisioning for the same signed-in manager', async () => {
+    mocks.useAuth.mockReturnValue({ ...authA, permissions: { manageOrganization: true } });
+    const pending = deferred<string>();
+    const api = createApi();
+    api.provisionDefaultRole.mockReturnValue(pending.promise);
+    mocks.useApi.mockReturnValue(api);
+    const first = renderHook(() => useMusicData());
+    const second = renderHook(() => useMusicData());
+    await waitFor(() => expect([first.result.current.usersStatus, second.result.current.usersStatus]).toEqual(['ready', 'ready']));
+    expect(api.provisionDefaultRole).toHaveBeenCalledTimes(5);
+    await act(async () => pending.resolve('persisted'));
+  });
+
   it('offers Músico / Vocal only after provisioning returns a persisted role ID', async () => {
+    mocks.useAuth.mockReturnValue({ ...authA, permissions: { manageOrganization: true } });
     const musician = deferred<string>();
     const api = createApi({
       roles: {
         list: vi.fn().mockResolvedValue([]),
-        create: vi.fn((role) => role.name === 'Músico / Vocal' ? musician.promise : Promise.reject(new Error('unavailable'))),
       },
+      provisionDefaultRole: vi.fn((role) => role.name === 'Músico / Vocal' ? musician.promise.then(id => ({ ...role, id })) : Promise.reject(new Error('unavailable'))),
       users: { list: vi.fn().mockResolvedValue([{ ...userA, roleId: 'role_dummy_musician' }]) },
     });
     mocks.useApi.mockReturnValue(api);
 
     const { result } = renderHook(() => useMusicData());
-    await waitFor(() => expect(api.roles.create).toHaveBeenCalledWith(expect.objectContaining({
+    await waitFor(() => expect(api.provisionDefaultRole).toHaveBeenCalledWith(expect.objectContaining({
       name: 'Músico / Vocal', organizationId: 'org-a',
-    })));
+    }), 'musician'));
     expect(result.current.usersStatus).toBe('ready');
     expect(result.current.roles).toEqual([]);
 

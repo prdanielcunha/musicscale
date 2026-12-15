@@ -85,7 +85,7 @@ export const OrganizationSelector: React.FC = () => {
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
         aria-haspopup="menu"
-        aria-label={t("orgPicker.title", "Alternar Organização")}
+        aria-label={`${effectiveOrganizationName || "Sua Organização"} · ${t("orgPicker.title", "Alternar Organização")}`}
         className="flex items-center gap-1.5 focus:outline-none group premium-interactive"
       >
         <span className="text-[11px] font-medium text-slate-400 group-hover:text-white transition-colors tracking-wider truncate uppercase">

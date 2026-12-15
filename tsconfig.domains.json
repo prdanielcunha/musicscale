@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": [
+    "utils/backupScope.ts",
+    "utils/backupRestore.ts",
+    "utils/restoreCheckpoint.ts",
+    "utils/libraryCursor.ts",
+    "lib/musicDataCache.ts",
+    "utils/performanceRecovery.ts",
+    "services/offline/database.ts"
+  ]
+}

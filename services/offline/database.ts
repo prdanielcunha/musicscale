@@ -13,6 +13,7 @@ export interface SyncOperation {
 }
 
 export interface PerformanceRecoveryState {
+  userId?: string;
   id: string;
   organizationId?: string;
   scaleId?: string;

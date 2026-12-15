@@ -293,7 +293,7 @@ const ModernDataManager = <T extends { id: string; name: string }>({
           />
           <button
             type="submit"
-            disabled={isSubmitting || !newItemName.trim()}
+            aria-label={t("accessibilityActions.add")} disabled={isSubmitting || !newItemName.trim()}
             className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:hover:bg-primary transition-colors"
           >
             <PlusIcon />
@@ -591,7 +591,7 @@ const SpecialtiesManager: React.FC<{
         />
         <button
           type="submit"
-          disabled={isSubmitting || !newItemName.trim()}
+          aria-label={t("accessibilityActions.add")} disabled={isSubmitting || !newItemName.trim()}
           className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:hover:bg-primary transition-colors"
         >
           <PlusIcon />

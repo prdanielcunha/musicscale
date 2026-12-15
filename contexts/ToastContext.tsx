@@ -72,10 +72,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({
     });
 
     if (toast.type === "success" && toast.message) {
-      emotionTracker.track(
-        "delight",
-        `toast_success_${toast.message.substring(0, 20)}`,
-      );
+      emotionTracker.track("toast_success");
     }
 
     if (toast.duration !== 0) {

@@ -21,6 +21,8 @@ async function seed() {
 
     await setDoc(doc(db, 'organizations/org-1/members/canonical-admin'), { uid: 'canonical-admin', status: 'active', organizationRole: 'admin' });
     await setDoc(doc(db, 'organizations/org-1/members/canonical-owner'), { uid: 'canonical-owner', status: 'ativo', role: 'owner' });
+    await setDoc(doc(db, 'organizations/org-1/members/active-owner'), { uid: 'active-owner', status: 'active', role: 'owner' });
+    await setDoc(doc(db, 'organizations/org-2/members/second-admin'), { uid: 'second-admin', status: 'active', role: 'admin' });
     await setDoc(doc(db, 'organizations/org-1/members/common-member'), { uid: 'common-member', status: 'active', role: 'member' });
     await setDoc(doc(db, 'organizations/org-1/members/pending-admin'), { uid: 'pending-admin', status: 'pending', role: 'admin' });
     await setDoc(doc(db, 'organization_members/legacy-owner_org-1'), { uid: 'legacy-owner', organizationId: 'org-1', status: 'active', role: 'owner' });
@@ -56,7 +58,7 @@ beforeEach(async () => {
 });
 
 describe.skipIf(!hasEmulator)('02C canonical join request Firestore Rules', () => {
-  it.each(['canonical-admin', 'canonical-owner', 'metadata-owner'])('%s can get and list tenant join requests', async uid => {
+  it.each(['canonical-admin', 'active-owner'])('%s can get and list tenant join requests', async uid => {
     const db = authed(uid);
     await assertSucceeds(getDoc(doc(db, 'organizations/org-1/join_requests/requester-1')));
     const q = query(collection(db, 'organizations/org-1/join_requests'), where('status', '==', 'pending'));
@@ -64,14 +66,39 @@ describe.skipIf(!hasEmulator)('02C canonical join request Firestore Rules', () =
     expect(snap.size).toBe(1);
   });
 
-  it.each(['global-ceo', 'global-admin', 'global-ecosystem-owner', 'global-founder'])('%s exact canonical global can get and list', async uid => {
+  // Hub contract of 2026-09-09 supersedes the August global read expectations.
+  it.each(['global-ceo', 'global-admin', 'global-ecosystem-owner', 'global-founder'])('%s requires a separate active tenant grant', async uid => {
     const db = authed(uid);
-    await assertSucceeds(getDoc(doc(db, 'organizations/org-1/join_requests/requester-1')));
-    await assertSucceeds(getDocs(query(collection(db, 'organizations/org-1/join_requests'), where('status', '==', 'pending'))));
+    const ref = doc(db, 'organizations/org-1/join_requests/requester-1');
+    const list = collection(db, 'organizations/org-1/join_requests');
+    await assertFails(getDoc(ref));
+    await assertFails(getDocs(list));
+    await env.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'organizations/org-1/members/' + uid), { uid, status: 'active', role: 'admin' });
+    });
+    await assertSucceeds(getDoc(ref));
+    await assertSucceeds(getDocs(list));
+  });
+
+  it('reevaluates access on revocation, account change and organization switch', async () => {
+    const first = authed('canonical-admin');
+    const second = authed('second-admin');
+    const pathA = 'organizations/org-1/join_requests';
+    const pathB = 'organizations/org-2/join_requests';
+    await assertSucceeds(getDocs(collection(first, pathA)));
+    await assertFails(getDocs(collection(second, pathA)));
+    await assertSucceeds(getDocs(collection(second, pathB)));
+    await assertFails(getDocs(collection(first, pathB)));
+    await env.withSecurityRulesDisabled(async context => {
+      await updateDoc(doc(context.firestore(), 'organizations/org-1/members/canonical-admin'), { status: 'revoked' });
+    });
+    await assertFails(getDocs(collection(first, pathA)));
+    await assertFails(getDoc(doc(first, pathA, 'requester-1')));
+    await assertSucceeds(getDocs(collection(second, pathB)));
   });
 
   it.each([
-    'common-member', 'pending-admin', 'legacy-owner', 'system-admin', 'global-support', 'ecosystem-support', 'outsider'
+    'canonical-owner', 'metadata-owner', 'common-member', 'pending-admin', 'legacy-owner', 'system-admin', 'global-support', 'ecosystem-support', 'outsider'
   ])('%s cannot read canonical join requests', async uid => {
     const db = authed(uid);
     await assertFails(getDoc(doc(db, 'organizations/org-1/join_requests/requester-1')));

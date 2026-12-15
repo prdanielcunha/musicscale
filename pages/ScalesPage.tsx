@@ -983,7 +983,7 @@ const ScalesPage: React.FC = () => {
                     <Button 
                         onClick={() => openScaleForm()}
                         disabled={dataUnavailable || musicLoading || isContextSyncing}
-                        className="bg-primary hover:bg-primary/90 text-white shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all duration-300 rounded-2xl h-12 lg:h-14 px-6 lg:px-8 font-bold tracking-wide text-[14px] w-full sm:w-auto"
+                        className="shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all duration-300 rounded-2xl h-12 lg:h-14 px-6 lg:px-8 font-bold tracking-wide text-[14px] w-full sm:w-auto"
                     >
                         Nova Escala
                         <PlusIcon className="w-5 h-5 ml-2 opacity-80" />
@@ -1086,7 +1086,7 @@ const ScalesPage: React.FC = () => {
                         <Can I="musicscale.scales.manage">
                             <Button 
                                 onClick={() => openScaleForm()}
-                                className="bg-primary hover:bg-primary/90 text-white shadow-xl shadow-primary/20 hover:-translate-y-1 hover:scale-105 active:scale-95 transition-all duration-300 rounded-full h-[44px] px-8 font-bold tracking-wide text-[13px]"
+                                className="shadow-xl shadow-primary/20 hover:-translate-y-1 hover:scale-105 active:scale-95 transition-all duration-300 rounded-full h-[44px] px-8 font-bold tracking-wide text-[13px]"
                             >
                                 <PlusIcon className="w-4 h-4 mr-2 opacity-80" />
                                 Começar Escala

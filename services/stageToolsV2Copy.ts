@@ -92,7 +92,7 @@ const PT: StageToolsV2Copy = {
     storage: 'armazenamento usado pelo site',
     preparing: 'Preparando…',
     selectScale: 'Selecione uma escala',
-    safetyNote: 'Downloads ficam neste aparelho e continuam isolados por usuário e organização.',
+    safetyNote: 'Downloads ficam neste aparelho e continuam isolados por usuário e organização. Abra o leitor antes de desconectar. Iniciar o app fechado pode exigir internet.',
   },
 };
 
@@ -141,7 +141,7 @@ const EN: StageToolsV2Copy = {
     storage: 'storage used by the site',
     preparing: 'Preparing…',
     selectScale: 'Select a schedule',
-    safetyNote: 'Downloads stay on this device and remain isolated by user and organization.',
+    safetyNote: 'Downloads stay on this device and remain isolated by user and organization. Open the reader before disconnecting. Starting the app may require internet access.',
   },
 };
 
@@ -190,7 +190,7 @@ const ES: StageToolsV2Copy = {
     storage: 'almacenamiento usado por el sitio',
     preparing: 'Preparando…',
     selectScale: 'Selecciona una escala',
-    safetyNote: 'Las descargas quedan en este dispositivo y permanecen aisladas por usuario y organización.',
+    safetyNote: 'Las descargas quedan en este dispositivo y permanecen aisladas por usuario y organización. Abre el lector antes de desconectarte. Iniciar la aplicación puede requerir internet.',
   },
 };
 

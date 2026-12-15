@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-const read = (file: string) => fs.readFileSync(path.resolve(process.cwd(), file), 'utf8');
+const read = (file: string) => fs.readFileSync(path.resolve(process.cwd(), file), 'utf8').replace(/\r\n/g, '\n');
 describe('Repertoire fine polish', () => {
   it('prevents checkbox clicks from also toggling their table row', () => {
     const source = read('pages/SongsPage.tsx');

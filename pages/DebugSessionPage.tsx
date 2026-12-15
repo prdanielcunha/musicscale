@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { APP_VERSION } from "../lib/appRelease";
+import { emotionTracker } from "../services/emotionTelemetry";
 import { useAuth } from "../contexts/AuthContext";
 
 import { getSubscriptionBlockReason } from "../utils/subscriptionValidator";
@@ -15,6 +18,13 @@ const DebugSessionPage: React.FC = () => {
         entitlements
     } = useAuth();
     
+    const { t } = useTranslation();
+    const [expandedFor, setExpandedFor] = useState<string | null>(null);
+    const scope = user?.uid ? JSON.stringify([user.uid, organization?.id]) : null;
+    const expanded = !!scope && expandedFor === scope;
+    useEffect(() => { setExpandedFor(null); }, [scope]);
+    const counts = emotionTracker.summary();
+
     const contextValidation = React.useMemo(() => ({
       entitlements,
       organization,
@@ -26,6 +36,8 @@ const DebugSessionPage: React.FC = () => {
     const [lastSyncLog, setLastSyncLog] = useState<any>(null);
 
     useEffect(() => {
+        setLastSyncLog(null);
+        if (!expanded) return;
         try {
             const raw = localStorage.getItem("debug_last_sync");
             if (raw) {
@@ -34,7 +46,7 @@ const DebugSessionPage: React.FC = () => {
         } catch (e) {
             console.error("Failed to parse last sync log", e);
         }
-    }, []);
+    }, [expanded, scope]);
 
     return (
         <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
@@ -47,7 +59,22 @@ const DebugSessionPage: React.FC = () => {
                 </p>
             </header>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <section className="rounded-2xl bg-white p-4 text-slate-900 dark:bg-slate-900 dark:text-white">
+                <h2 className="font-bold">{t("supportReport.title")}</h2>
+                <p className="my-2 text-sm">{t("supportReport.hint")}</p>
+                <pre className="select-all whitespace-pre-wrap break-words text-sm">{JSON.stringify({
+                    version: APP_VERSION,
+                    toast_success: counts.toast_success,
+                    empty_state_viewed: counts.empty_state_viewed,
+                    empty_state_action: counts.empty_state_action,
+                }, null, 2)}</pre>
+            </section>
+            {scope && <button type="button" aria-expanded={expanded}
+                className="min-h-11 rounded-xl bg-slate-800 px-4 text-white"
+                onClick={() => setExpandedFor(expanded ? null : scope)}>
+                {t(expanded ? "supportReport.hide" : "supportReport.show")}
+            </button>}
+            {expanded && <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/5 rounded-2xl shadow-sm">
                     <h2 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-4">Identity & Organization</h2>
                     <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
@@ -129,7 +156,7 @@ const DebugSessionPage: React.FC = () => {
                         </pre>
                     </details>
                 </div>
-            </div>
+            </div>}
         </div>
     );
 };

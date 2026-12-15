@@ -403,6 +403,19 @@ export const ModalProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     setChordKeyRepairState(null);
   }, []);
 
+  // Router POP can unmount the list while its portal provider stays mounted.
+  const previousPath = React.useRef(location.pathname);
+  React.useEffect(() => {
+    const origin = previousPath.current;
+    previousPath.current = location.pathname;
+    if (!scaleToView || origin === location.pathname) return;
+    const base = scaleType === 'band' ? '/band-scales/' : '/scales/';
+    if (origin === base + scaleToView.id) {
+      setScaleToView(null);
+      setScaleType(null);
+    }
+  }, [location.pathname, scaleToView, scaleType]);
+
   const handleCloseScaleDetail = useCallback(() => {
     const currentPath = location.pathname;
     const isMusicScalePath = currentPath.startsWith('/scales/');

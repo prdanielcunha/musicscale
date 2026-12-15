@@ -9,7 +9,7 @@ import {
   purgeHubTrialStageCaches,
   type OfflineStageReadSnapshot,
 } from '../services/offline/stageReadCache';
-import { readMusicDataCache } from '../lib/musicDataCache';
+import { musicDataStorage, readMusicDataCache } from '../lib/musicDataCache';
 import { logger } from '../lib/logger';
 
 interface MusicDataContextType {
@@ -121,7 +121,7 @@ export const MusicDataProvider: React.FC<{ children: ReactNode }> = ({ children 
     const timer = window.setTimeout(() => {
       const sourceReadAt = Date.now();
       const sourceCache = readMusicDataCache<any>(
-        window.localStorage,
+        musicDataStorage(),
         userId,
         organizationId,
         sourceReadAt,

@@ -37,6 +37,7 @@ vi.mock('../../services/offline/stageReadCache', () => ({
 }));
 
 vi.mock('../../lib/musicDataCache', () => ({
+  musicDataStorage: () => window.localStorage,
   readMusicDataCache: (...args: any[]) => testState.readCanonicalCache(...args),
 }));
 

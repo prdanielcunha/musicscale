@@ -666,7 +666,7 @@ export const DashboardPage: React.FC = () => {
             {contextualSubtitle}
           </p>
         </div>
-        {showCreateShortcut && (
+        {showCreateShortcut && experience.mode !== "continue-draft" && (
           <button type="button" onClick={() => openScaleForm()}
             className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 sm:w-auto">
             <PlusSquare size={17} aria-hidden="true" />
@@ -704,6 +704,14 @@ export const DashboardPage: React.FC = () => {
           onDeleteDraft={handleDeleteDraft}
         />
       )}
+        {showCreateShortcut && experience.mode === "continue-draft" && (
+          <button type="button" onClick={() => openScaleForm()}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/20 px-3 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 sm:w-auto">
+            <PlusSquare size={17} aria-hidden="true" />
+            {t('dashboard.focus.createNextEvent')}
+          </button>
+        )}
+
 
       {!showToolsEarly && quickTools}
 
