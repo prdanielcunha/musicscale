@@ -1,6 +1,8 @@
 import React from 'react';
 import { isChordToken } from '../../utils/chordEngine';
 
+export type MusicalNotation = 'musical' | 'ascii';
+
 const glyph=(value:string)=>value==='#'||value==='♯'?'♯':'♭';
 const notePattern=/^([A-Ga-g])([#b♯♭]{0,2})(.*)$/;
 export function formatMusicalNote(value:string):string {
@@ -8,6 +10,12 @@ export function formatMusicalNote(value:string):string {
   if(!match||!isChordToken(value.replace(/♭/g,'b').replace(/♯/g,'#')))return value;
   return match[1]+match[2].split('').map(glyph).join('')+
     match[3].replace(/([#b♯♭])(?=\d|$)/g,(_,accidental)=>glyph(accidental));
+}
+
+function displayNote(value: string, notation: MusicalNotation): string {
+  if (notation === 'musical') return formatMusicalNote(value);
+  const canonical = value.replace(/♭/g, 'b').replace(/♯/g, '#');
+  return isChordToken(canonical) ? canonical : value;
 }
 
 function accidental(value:string,index:number,mono:boolean) {
@@ -22,19 +30,19 @@ function visualNote(value:string,mono:boolean) {
   );
 }
 /** Presentation only: do not pass formatted glyphs into audio, storage or chord transposition. */
-export function MusicalNote({value,className=''}:{value:string;className?:string}) {
-  const formatted=formatMusicalNote(value);
+export function MusicalNote({value,className='',notation='musical'}:{value:string;className?:string;notation?:MusicalNotation}) {
+  const formatted=displayNote(value,notation);
   return <span className={'inline-block whitespace-nowrap leading-none tracking-normal '+className} aria-label={formatted} data-musical-note={value}>
-    <span aria-hidden="true">{visualNote(formatted,false)}</span>
+    <span aria-hidden="true">{notation === 'ascii' ? formatted : visualNote(formatted,false)}</span>
   </span>;
 }
 /** Keep the accidental cell the same width as the original ASCII character. */
-export function MusicalChordLine({value, preserveRow = false}:{value:string; preserveRow?:boolean}) {
+export function MusicalChordLine({value, preserveRow = false, notation = 'musical'}:{value:string; preserveRow?:boolean; notation?:MusicalNotation}) {
   return <span className={preserveRow ? "whitespace-pre" : "whitespace-pre-wrap"} aria-label={value}>
     <span aria-hidden="true">{value.split(/(\s+|\|)/).map((token,index)=>
       isChordToken(token.replace(/♭/g,'b').replace(/♯/g,'#'))
-        ? <span key={index} data-chord-token={token} className="inline-block whitespace-nowrap">{visualNote(formatMusicalNote(token),true)}</span>
-        : <React.Fragment key={index}>{visualNote(formatMusicalNote(token),true)}</React.Fragment>
+        ? <span key={index} data-chord-token={token} className="inline-block whitespace-nowrap">{notation === 'ascii' ? displayNote(token,notation) : visualNote(formatMusicalNote(token),true)}</span>
+        : <React.Fragment key={index}>{notation === 'ascii' ? token : visualNote(formatMusicalNote(token),true)}</React.Fragment>
     )}</span>
   </span>;
 }

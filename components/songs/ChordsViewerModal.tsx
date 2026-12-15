@@ -1,6 +1,6 @@
 import { mergeScoreDescriptors } from "./scoreDescriptors";
 import SongMaterials from './SongMaterials';
-import { MusicalNote, MusicalChordLine } from '../common/MusicalNote';
+import { MusicalNote, MusicalChordLine, type MusicalNotation } from '../common/MusicalNote';
 import { mergeTabDescriptors } from '../../utils/tablatureTranspose';
 import React, {
   useState,
@@ -285,6 +285,23 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     try {
       if (tablaturePreferenceKey) localStorage.setItem(tablaturePreferenceKey, String(expanded));
     } catch { /* This session can still use the preference. */ }
+  };
+  // Reader-only display preference, scoped to the signed-in user on this device.
+  const notationPreferenceKey = user?.uid ? `musicScale.readerNotation.${user.uid}` : null;
+  const [notationPreference, setNotationPreference] = useState<{ key: string | null; value: MusicalNotation }>({ key: null, value: 'musical' });
+  const readerNotation = notationPreference.key === notationPreferenceKey ? notationPreference.value : 'musical';
+  useEffect(() => {
+    let value: MusicalNotation = 'musical';
+    try {
+      if (notationPreferenceKey && localStorage.getItem(notationPreferenceKey) === 'ascii') value = 'ascii';
+    } catch { /* Default remains musical. */ }
+    setNotationPreference({ key: notationPreferenceKey, value });
+  }, [notationPreferenceKey]);
+  const updateReaderNotation = (value: MusicalNotation) => {
+    setNotationPreference({ key: notationPreferenceKey, value });
+    try {
+      if (notationPreferenceKey) localStorage.setItem(notationPreferenceKey, value);
+    } catch { /* Keep the session preference. */ }
   };
   const readerFont = resolveReaderFont(settings.fontFamily);
   const activeLyricsColor =
@@ -1608,7 +1625,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
 
                       if (line.type === "technical") {
                         return <TechnicalPassage key={`${song.id}:${index}:${showTabsByDefault}`}
-                          content={line.content} color={activeChordsColor} showByDefault={showTabsByDefault}
+                          content={line.content} color={activeChordsColor} notation={readerNotation} showByDefault={showTabsByDefault}
                           section={passageSectionLabels[index]} unplaced={line.unplaced} referenceKey={line.referenceKey} performanceKey={effectivePerformanceKey} baseKey={basePerformanceKey} transpose={transpose} setup={line.setup} />;
                       }
                       if (line.type === "section") {
@@ -1662,7 +1679,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                                 ease: "easeOut",
                               }}
                             >
-                              <MusicalChordLine value={line.content || " "} preserveRow />
+                              <MusicalChordLine value={line.content || " "} preserveRow notation={readerNotation} />
                             </motion.div>
                           </div>
                         );
@@ -1776,7 +1793,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                 aria-label={t("pad.stage_open", "Abrir Pad de palco")}
                 onClick={() => { setActiveTab("none"); setIsStageMetronomeOpen(false); setIsStagePadOpen(true); }}>
                 <AudioLines size={18} className="text-violet-300" aria-hidden="true" />
-                <span className="flex gap-1.5">Pad <MusicalNote value={formatPadDisplayKey(effectivePerformanceKey)} className="text-slate-400" /></span>
+                <span className="flex gap-1.5">Pad <MusicalNote value={formatPadDisplayKey(effectivePerformanceKey)} className="text-slate-400" notation={readerNotation} /></span>
               </button>
               {!!document.documentElement.requestFullscreen && (
                 <button type="button" className={toolTile + " hidden md:flex"} aria-pressed={isFullscreen} onClick={toggleFullscreen}>
@@ -1791,7 +1808,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               <span className="text-sm font-medium">{t("stageDock.key")}</span>
               <div className="flex items-center">
                 <button type="button" className={stepButton} aria-label={t("readerDesign.lowerKey")} onClick={() => setTranspose(value => value - 1)}>−</button>
-                <span className="min-w-12 text-center font-semibold text-sky-200" aria-live="polite"><MusicalNote value={effectivePerformanceKey || "–"} /></span>
+                <span className="min-w-12 text-center font-semibold text-sky-200" aria-live="polite"><MusicalNote value={effectivePerformanceKey || "–"} notation={readerNotation} /></span>
                 <button type="button" className={stepButton} aria-label={t("readerDesign.raiseKey")} onClick={() => setTranspose(value => value + 1)}>+</button>
               </div>
             </div>
@@ -1818,7 +1835,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                     { type: "lyric", content: t("readerDesign.previewLyric") },
                   ], (line, index) => (
                     <div key={index} className="tracking-normal" style={{ fontFamily: readerFont.stack, color: line.type === "chord" ? activeChordsColor : activeLyricsColor, fontWeight: line.type === "chord" ? 700 : 600 }}>
-                      {line.type === "chord" ? <MusicalChordLine value={line.content} preserveRow /> : line.content}
+                      {line.type === "chord" ? <MusicalChordLine value={line.content} preserveRow notation={readerNotation} /> : line.content}
                     </div>
                   ))}
                 </div>
@@ -1828,10 +1845,22 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   <button type="button" key={f.class} aria-pressed={readerFont.class === f.class}
                     className={`flex min-h-14 flex-col items-center justify-center rounded-lg px-1 py-1 text-xs focus-visible:outline-2 focus-visible:outline-violet-300 ${readerFont.class === f.class ? "bg-violet-300/15 text-violet-100" : "text-slate-300 hover:text-white"}`}
                     onClick={() => handleSettingsChange({ fontFamily: f.class })}>
-                    <span aria-hidden="true" className="text-base" style={{ fontFamily: f.stack }}><MusicalChordLine value="Bb F#m" preserveRow /></span>
+                    <span aria-hidden="true" className="text-base" style={{ fontFamily: f.stack }}><MusicalChordLine value="Bb F#m" preserveRow notation={readerNotation} /></span>
                     {t("readerDesign.font" + f.name)}
                   </button>
                 ))}
+              </div>
+              <div role="group" aria-label={t("readerDesign.notation")} className="space-y-1.5">
+                <div className="text-xs font-medium text-slate-300">{t("readerDesign.notation")}</div>
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#0c0c14] p-1">
+                  {(["musical", "ascii"] as const).map(value => (
+                    <button type="button" key={value} aria-pressed={readerNotation === value}
+                      className={`min-h-11 rounded-lg px-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-violet-300 ${readerNotation === value ? "bg-violet-300/15 text-violet-100" : "text-slate-300 hover:text-white"}`}
+                      onClick={() => updateReaderNotation(value)}>
+                      {t(value === "musical" ? "readerDesign.notationMusical" : "readerDesign.notationAscii")}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <ColorPicker label={t("premiumV2.performance.lyricsColor")} colors={lyricsPalette} selectedColor={activeLyricsColor}
@@ -1840,7 +1869,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   onSelect={color => handleSettingsChange({ chordsColorIndex: chordsPalette.indexOf(color) })} />
               </div>
               <button type="button" className="min-h-11 text-xs text-slate-400 hover:text-white"
-                onClick={() => handleSettingsChange(defaultSettings)}>
+                onClick={() => { handleSettingsChange(defaultSettings); updateReaderNotation('musical'); }}>
                 {t("premiumV2.performance.resetDefaults")}
               </button>
             </div>
@@ -1987,7 +2016,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                       {t("stageDock.key")}
                     </span>
                     <span className="text-[18px] font-semibold text-sky-300 leading-none" data-testid="chords-viewer-transposed-key">
-                      <MusicalNote value={song ? effectivePerformanceKey : ""} />
+                      <MusicalNote value={song ? effectivePerformanceKey : ""} notation={readerNotation} />
                     </span>
                   </div>
                   <button
