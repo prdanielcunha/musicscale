@@ -7,6 +7,14 @@ import type { ReleaseAction } from './appRelease';
  */
 export const PINNED_PRODUCT_HIGHLIGHTS = [
   {
+    id: 'reader',
+    translationKey: 'readerBeta012',
+    titleKey: 'releaseNews.readerBeta012.title',
+    descriptionKey: 'releaseNews.readerBeta012.description',
+    howKey: 'releaseNews.readerBeta012.appearance.how',
+    action: { kind: 'internal', to: '/songs' },
+  },
+  {
     id: 'tuner',
     translationKey: 'nestTunerBeta010',
     titleKey: 'releaseNews.pinned.tuner',
@@ -44,6 +52,7 @@ export const PINNED_PRODUCT_HIGHLIGHTS = [
  * published, localized release copy rather than speculative marketing text.
  */
 export const RELEASE_DETAIL_GROUPS = [
+  'readerBeta012',
   'recoveryBeta0116',
   'libraryStabilityBeta0115',
   'operationalFixesBeta0114',
