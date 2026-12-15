@@ -65,6 +65,8 @@ test('keeps solo accompaniment visible with tablature closed and exposes reader 
 
     await summary.click();
     await expect(tab.locator('pre')).toBeVisible();
+    await expect(accompaniment).toBeVisible();
+    await expect(tab.locator('pre')).not.toContainText('C G Am F');
     await captureFullPage(page, testInfo, 'performance-tablature-expanded');
     await summary.click();
     await expect(tab.locator('pre')).toBeHidden();

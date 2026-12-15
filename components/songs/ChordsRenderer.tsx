@@ -451,10 +451,24 @@ export const TechnicalPassage: React.FC<{
   const [original,setOriginal]=React.useState(false);
   const converted=result?.status==='transposed';
   const unavailable=result?.status==='unsupported'||result?.status==='unplayable';
+  // Keep the accompaniment outside the disclosure in both states. Only
+  // positively identified chord rows are removed from the technical display;
+  // part labels, fingering, annotations and original whitespace are retained.
+  const selectedTechnicalContent = converted && !original ? result.content : content;
+  const technicalRows = selectedTechnicalContent.split('\n');
+  const accompanimentByIndex = new Map(accompaniment.map(row => [row.index, row]));
+  const technicalDisplay = technicalRows.length === lines.length
+    ? technicalRows.flatMap((line, index) => {
+        const row = accompanimentByIndex.get(index);
+        if (!row?.chords) return [line];
+        return row.label ? [row.label] : [];
+      }).join('\n')
+    : selectedTechnicalContent;
   return (
     <div className="group/passage my-3 min-w-0 max-w-full" style={{ color }} onClick={event => event.stopPropagation()}>
       {accompaniment.length > 0 && (
-        <div className="space-y-0.5 border-l-2 border-current/25 pl-3 group-has-[>details[open]]/passage:hidden">
+        <div data-testid="technical-accompaniment" className="space-y-1 border-l-2 border-current/35 pl-3">
+          {accompaniment.some(row => row.chords) && <div className="font-sans text-[0.68em] font-medium tracking-wide opacity-80">{t('technicalParts.harmonic_base')}</div>}
           {accompaniment.map(({ index, label, chords }) => (
             <div key={index} className="flex flex-wrap items-baseline gap-x-3">
               {label && <span className="font-sans text-[0.75em] font-semibold">{label}</span>}
@@ -463,9 +477,9 @@ export const TechnicalPassage: React.FC<{
           ))}
         </div>
       )}
-      {hasSoloContent && <details open={isTab && showByDefault} className="group mt-1 min-w-0 max-w-full rounded-lg border border-current/15 px-3 text-sm">
+      {hasSoloContent && <details open={isTab && showByDefault} className="group mt-2 min-w-0 max-w-full rounded-xl border border-current/15 bg-current/5 px-3 text-sm">
         <summary className="flex min-h-11 cursor-pointer list-none select-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
-          <span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
+          <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg border border-current/20 text-lg leading-none transition-transform group-open:rotate-90 motion-reduce:transition-none">›</span>
           <span className="group-open:hidden">
             {unplaced ? t('technicalParts.view_unplaced_tab') :
               isTab && section ? t('technicalParts.view_tab_in_section', { section }) :
@@ -490,8 +504,8 @@ export const TechnicalPassage: React.FC<{
               <p className="font-medium">{t('technicalParts.tab_key_mismatch',{reference:referenceKey, current:performanceKey})}</p>}
           </div>
         )}
-        <pre className="overflow-x-auto whitespace-pre py-2 font-mono text-[0.95em] leading-relaxed" tabIndex={0}>
-          {(converted && !original ? result.content : content).replace(/^\n+|\n+$/g, '')}
+        <pre className="mb-2 overflow-x-auto whitespace-pre rounded-lg border border-current/10 bg-black/20 p-2.5 font-mono text-[0.95em] leading-relaxed focus-visible:outline-2 focus-visible:outline-current" tabIndex={0}>
+          {technicalDisplay.replace(/^\n+|\n+$/g, '')}
         </pre>
       </details>}
     </div>
