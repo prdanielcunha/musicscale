@@ -70,7 +70,14 @@ export async function ingestNewLocalSong(
   const candidateId = resolvedOriginal && resolvedOriginal.status !== 'pending_review'
     ? hash('duplicate:' + organizationId + ':' + songId) : fingerprint;
   const candidateRef = db.collection('globalLibraryCandidates').doc(candidateId);
-  const occurrenceRef = candidateRef.collection('occurrences').doc(hash(organizationId + ':' + songId));
+  const occurrenceId = hash(organizationId + ':' + songId);
+  const occurrenceRef = candidateRef.collection('occurrences').doc(occurrenceId);
+  // A replay can select a different candidate after a reviewer resolves the
+  // original. Check both possible locations before creating another occurrence.
+  const alternateCandidateId = candidateId === fingerprint
+    ? hash('duplicate:' + organizationId + ':' + songId) : fingerprint;
+  const alternateOccurrenceRef = db.collection('globalLibraryCandidates')
+    .doc(alternateCandidateId).collection('occurrences').doc(occurrenceId);
   const localRef = db.collection('songs').doc(songId);
   const titleArtistReservation = db.collection('globalSongUniqueKeys')
     .doc(hash(identity.normalizedTitle + '|' + identity.normalizedArtists.join('|')));
@@ -82,13 +89,14 @@ export async function ingestNewLocalSong(
   const now = Date.now();
 
   return db.runTransaction(async (tx: any) => {
-    const [localSnap, candidateSnap, occurrenceSnap, reservationSnap, globalSnap, orgSnap] = await Promise.all([
+    const [localSnap, candidateSnap, occurrenceSnap, reservationSnap, globalSnap, orgSnap, alternateOccurrenceSnap] = await Promise.all([
       tx.get(localRef), tx.get(candidateRef), tx.get(occurrenceRef),
-      tx.get(titleArtistReservation), tx.get(globalRef), tx.get(orgRef)
+      tx.get(titleArtistReservation), tx.get(globalRef), tx.get(orgRef),
+      tx.get(alternateOccurrenceRef)
     ]);
     if (!localSnap.exists || localSnap.data()?.organizationId !== organizationId) return 'ignored';
     if (localSnap.data()?.originGlobalSongId) return 'already_processed';
-    if (occurrenceSnap.exists) return 'already_processed';
+    if (occurrenceSnap.exists || alternateOccurrenceSnap.exists) return 'already_processed';
 
     // Recheck the visible index under transaction locking. Never auto-publish
     // if another writer acquired the canonical title+artist reservation.

@@ -1,3 +1,6 @@
+MusicScale 0.11.7-beta.0 — 15/12/2026
+Sincronizar versão do servidor e cliente; validar prontidão da API e IAM inalterado antes do Hosting. Publicar após QA integral. Functions têm workflow separado e verificação própria.
+
 MusicScale 0.11.6-beta.0 — 15/12/2026
 Atualização do ambiente Node e do servidor. Validar a API e a preservação de IAM antes de acionar o Hosting no mesmo commit.
 Confirmar a retomada local, global e mista com gravações confirmadas após recarga no QA do commit integrado. Publicar o cliente somente após a prontidão desta revisão da API.

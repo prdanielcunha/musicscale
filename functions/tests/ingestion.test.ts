@@ -98,6 +98,17 @@ async function main() {
   assert.equal(await ingestNewLocalSong('s5', 'orgE', db.docs.get('songs/s5'), db),
     'pending', 'incomplete metadata must never auto-publish');
 
+  // A retry after a curator resolves the original candidate must not create
+  // another occurrence under the alternate deterministic candidate ID.
+  const reviewed = entries(db, 'globalLibraryCandidates')
+    .find(([, data]) => data.title === 'Canção Nova');
+  assert.ok(reviewed);
+  db.docs.set(reviewed[0], { ...reviewed[1], status: 'rejected' });
+  const beforeRetry = db.docs.size;
+  assert.equal(await ingestNewLocalSong('s5', 'orgE', db.docs.get('songs/s5'), db),
+    'already_processed', 'a resolved candidate must not create a second occurrence');
+  assert.equal(db.docs.size, beforeRetry);
+
   console.log('Universal global song ingestion tests passed');
 }
 main().catch(error => { console.error(error); process.exit(1); });
