@@ -1,6 +1,7 @@
 import type { PerformanceRecoveryState } from '../services/offline/database';
 
 export interface PerformanceRecoveryContext {
+  userId: string;
   organizationId: string;
   songId: string;
   scaleId?: string;
@@ -20,7 +21,10 @@ export function isPerformanceRecoveryStateForContext(
   state: PerformanceRecoveryState | null | undefined,
   context: PerformanceRecoveryContext,
 ): state is PerformanceRecoveryState {
-  if (!state || !context.organizationId || !context.songId) return false;
+  if (!state || !context.userId || state.userId !== context.userId ||
+      !context.organizationId || !context.songId) return false;
+  const age = Date.now() - state.timestamp;
+  if (!Number.isFinite(state.timestamp) || age < 0 || age >= 2 * 60 * 60 * 1000) return false;
 
   return (
     state.organizationId === context.organizationId &&

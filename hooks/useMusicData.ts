@@ -1,3 +1,4 @@
+import { standardRoleId } from '../utils/standardRoleId';
 import { resolveMemberMusicRoleId } from '../utils/memberMusicRole';
 import { markStartupMetric, markStartupFailure, recordStartupGauge } from '../lib/startupTelemetry';
 import { logger } from '../lib/logger';
@@ -13,7 +14,7 @@ import { musicDataStorage, readMusicDataCache, writeMusicDataCache, removeMusicD
 export type UsersStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 // Share only concurrent work in this JS context. Firestore remains authoritative.
-const provisioning = new Map<string, Promise<string>>();
+const provisioning = new Map<string, Promise<Role>>();
 const roleKeys = ['owner', 'admin', 'leader', 'musician', 'visitor'] as const;
 
 export const useMusicData = () => {
@@ -578,7 +579,8 @@ export const useMusicData = () => {
         { organizationId: orgId, name: 'Visitante', description: 'Apenas visualização do acervo.', permissions: { canManageUsers: false, canManageRoles: false, canManageRepertoire: false, canManageScales: false, canManageChords: false, canViewContent: true } },
       ];
 
-      const missingStandardRoles = standardRoles.filter(dr => {
+      const missingStandardRoles = standardRoles.filter((dr, index) => {
+          if (rolesData.some(role => role.id === standardRoleId(orgId, roleKeys[index]))) return false;
           let found = false;
           uniqueRolesMap.forEach(r => {
              const rName = r.name.toLowerCase();
@@ -610,11 +612,10 @@ export const useMusicData = () => {
             const key = JSON.stringify([user.uid, orgId, roleKeys[standardRoles.indexOf(role)]]);
             let pending = provisioning.get(key);
             if (!pending) {
-              pending = api.roles.create(role).finally(() => provisioning.delete(key));
+              pending = api.provisionDefaultRole(role, roleKeys[standardRoles.indexOf(role)]).finally(() => provisioning.delete(key));
               provisioning.set(key, pending);
             }
-            const id = await pending;
-            return id ? { ...role, id } : null;
+            return await pending ?? null;
           } catch {
             return null; // Members without role-management access can still use the directory.
           }

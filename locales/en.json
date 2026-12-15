@@ -2061,6 +2061,7 @@
   },
   "teamSetup": {
     "progress": {
+      "planAndSetup": "Plan and team setup",
       "emptyTitle": "Your team starts here",
       "emptyDescription": "Add people and then set access and functions for each.",
       "incompleteTitle": "Complete team setup",

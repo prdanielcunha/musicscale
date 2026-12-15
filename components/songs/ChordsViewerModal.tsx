@@ -774,13 +774,14 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     const songId = song?.id;
     const scaleId = scaleContext?.scaleId;
 
-    if (organizationId && songId) {
+    if (user?.uid && !isSupportMode && organizationId && songId) {
       if (saveScrollTimeoutRef.current) {
         window.clearTimeout(saveScrollTimeoutRef.current);
       }
       saveScrollTimeoutRef.current = window.setTimeout(() => {
         saveScrollTimeoutRef.current = null;
         void savePerformanceState({
+          userId: user.uid,
           organizationId,
           songId,
           scaleId,
@@ -805,7 +806,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     if (closestSectionIndex !== activeSectionIndex) {
       setActiveSectionIndex(closestSectionIndex);
     }
-  }, [activeSectionIndex, effectiveOrganizationId, song?.id, scaleContext?.scaleId]);
+  }, [activeSectionIndex, effectiveOrganizationId, song?.id, scaleContext?.scaleId, user?.uid, isSupportMode]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -822,7 +823,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         saveScrollTimeoutRef.current = null;
       }
     };
-  }, [effectiveOrganizationId, song?.id, scaleContext?.scaleId]);
+  }, [effectiveOrganizationId, song?.id, scaleContext?.scaleId, user?.uid, isSupportMode]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -840,7 +841,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     };
 
     const restoreState = async () => {
-      if (!organizationId || !songId) {
+      if (!user?.uid || isSupportMode || !organizationId || !songId) {
         setScrollPosition(0);
         return;
       }
@@ -850,6 +851,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
         if (cancelled) return;
 
         const scrollPosition = getSafeRecoveryScrollPosition(state, {
+          userId: user.uid,
           organizationId,
           songId,
           scaleId,
@@ -885,7 +887,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       if (restoreFrame !== null) cancelAnimationFrame(restoreFrame);
       if (restoreFallback !== null) window.clearTimeout(restoreFallback);
     };
-  }, [song?.id, scaleContext?.scaleId, effectiveOrganizationId, isOpen]);
+  }, [song?.id, scaleContext?.scaleId, effectiveOrganizationId, isOpen, user?.uid, isSupportMode]);
 
   useEffect(() => {
     if (isOpen) {

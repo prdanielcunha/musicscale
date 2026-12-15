@@ -2061,6 +2061,7 @@
   },
   "teamSetup": {
     "progress": {
+      "planAndSetup": "Plan y configuración del equipo",
       "emptyTitle": "Tu equipo empieza aquí",
       "emptyDescription": "Agrega personas y luego define el acceso y las funciones de cada una.",
       "incompleteTitle": "Completa la configuración del equipo",

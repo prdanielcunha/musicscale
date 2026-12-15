@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { isPerformanceRecoveryStateForContext } from '../../utils/performanceRecovery';
 import { getPerformanceState, clearPerformanceState } from '../../services/offline/database';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMusic } from '../../contexts/MusicDataContext';
 import { useModals } from '../../contexts/ModalContext';
 
 export const PerformanceRecovery: React.FC = () => {
-    const { loading: authLoading } = useAuth();
+    const { loading: authLoading, user, effectiveOrganizationId, isSupportMode } = useAuth();
     const { populatedScales, songs, loading: musicLoading } = useMusic();
     const { openSongDetail } = useModals();
     
@@ -13,13 +14,16 @@ export const PerformanceRecovery: React.FC = () => {
     const hasRecovered = useRef(false);
 
     useEffect(() => {
+        setRecoveryState(null);
+        hasRecovered.current = false;
+        if (!user?.uid || !effectiveOrganizationId || isSupportMode) return;
         let isMounted = true;
         const fetchState = async () => {
             try {
                 const state = await getPerformanceState();
                 if (!isMounted) return;
 
-                if (!state || !state.songId) {
+                if (!state?.songId || state.userId !== user.uid || state.organizationId !== effectiveOrganizationId) {
                     return;
                 }
 
@@ -39,24 +43,29 @@ export const PerformanceRecovery: React.FC = () => {
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [user?.uid, effectiveOrganizationId, isSupportMode]);
 
     useEffect(() => {
         if (!recoveryState || authLoading || musicLoading || hasRecovered.current) {
             return;
         }
 
+        if (!user?.uid || !effectiveOrganizationId || isSupportMode ||
+            !isPerformanceRecoveryStateForContext(recoveryState, {
+                userId: user.uid, organizationId: effectiveOrganizationId,
+                songId: recoveryState.songId, scaleId: recoveryState.scaleId,
+            })) return;
+
         const executeRecovery = async () => {
-            hasRecovered.current = true;
             try {
                 const songToRecover = songs.find(s => s.id === recoveryState.songId);
-                if (!songToRecover) {
+                if (!songToRecover || songToRecover.organizationId !== effectiveOrganizationId) {
                     return;
                 }
 
                 let scaleContext = null;
                 if (recoveryState.scaleId && populatedScales) {
-                    const scale = populatedScales.find(s => s.id === recoveryState.scaleId);
+                    const scale = populatedScales.find(s => s.id === recoveryState.scaleId && 'organizationId' in s && s.organizationId === effectiveOrganizationId);
                     if (scale) {
                         const index = scale.songs.findIndex(s => s.id === songToRecover.id);
                         if (index !== -1) {
@@ -69,6 +78,8 @@ export const PerformanceRecovery: React.FC = () => {
                     }
                 }
 
+                if (recoveryState.scaleId && !scaleContext) return;
+                hasRecovered.current = true;
                 openSongDetail(songToRecover, false, scaleContext, true);
 
                 const timerId = setTimeout(() => {
@@ -85,7 +96,7 @@ export const PerformanceRecovery: React.FC = () => {
         return () => {
             cleanup.then(fn => fn && fn());
         };
-    }, [recoveryState, authLoading, musicLoading, songs, populatedScales, openSongDetail]);
+    }, [recoveryState, authLoading, musicLoading, songs, populatedScales, openSongDetail, user?.uid, effectiveOrganizationId, isSupportMode]);
 
     return null;
 };
