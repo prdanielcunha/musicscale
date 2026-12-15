@@ -1,3 +1,6 @@
+MusicScale 0.11.7-beta.0 — 15/12/2026
+Correções #652 e #661: preservar retorno dos versos após riffs, evitar replays obsoletos e duplicações na Biblioteca Viva, confirmar política de retry das quatro Functions no deploy. QA integral obrigatório no SHA exato; conferir API, Hosting, manifesto e Functions pós-deploy. Sem mudanças adicionais de IAM, Rules, cobrança ou migração de dados.
+
 MusicScale 0.11.6-beta.0 — 15/12/2026
 Correções na retomada de restaurações, navegação e busca da equipe em telas pequenas. Aguardar a API da mesma versão e conferir o manifesto após a publicação.
 
