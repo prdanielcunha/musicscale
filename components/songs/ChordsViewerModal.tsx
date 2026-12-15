@@ -139,7 +139,7 @@ const fontFamilies = [
 const resolveReaderFont = (value: string) =>
   fontFamilies.find(font => font.class === value) ?? fontFamilies[0];
 
-const toolTile = "flex min-h-[82px] min-w-0 flex-col items-start justify-center gap-2 rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.07] to-white/[0.025] px-3 py-3 text-left text-xs font-medium text-slate-100 transition-colors hover:border-violet-300/35 hover:bg-violet-300/10 focus-visible:outline-2 focus-visible:outline-violet-300";
+const toolTile = "flex min-h-[68px] min-w-0 flex-col items-start justify-center gap-1.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-slate-100 transition-colors hover:bg-white/[0.08] aria-pressed:bg-sky-300/10 focus-visible:outline-2 focus-visible:outline-sky-300";
 const stepButton = "grid size-11 place-items-center rounded-lg text-lg text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-violet-300";
 
 const defaultSettings = {
@@ -161,63 +161,25 @@ const ColorPicker: React.FC<{
   colors: string[];
   selectedColor: string;
   onSelect: (color: string) => void;
-}> = ({ label, colors, selectedColor, onSelect }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const pickerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        pickerRef.current &&
-        !pickerRef.current.contains(event.target as Node)
-      )
-        setIsOpen(false);
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  return (
-    <div
-      ref={pickerRef}
-      className="relative flex min-h-11 min-w-0 items-center justify-between gap-1"
-    >
-      <span className="text-xs font-medium text-slate-300">
-        {label}
-      </span>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setIsOpen(!isOpen);
-        }}
-        className="w-8 h-8 rounded-full border border-slate-200 dark:border-white/10 shrink-0 outline-none ring-offset-2 dark:ring-offset-slate-900 focus:ring-2 focus:ring-primary/50 transition-transform hover:scale-105"
-        aria-label={label}
-        aria-expanded={isOpen}
-        style={{ backgroundColor: selectedColor || "#000000" }}
-      />
-      {isOpen && (
-        <div className="absolute right-0 bottom-11 p-2 bg-white/95 dark:bg-slate-800/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-2xl shadow-xl flex flex-wrap gap-1 w-32 z-10 animate-scale-in">
-          {colors.map((color) => (
-            <button
-              key={color}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelect(color);
-                setIsOpen(false);
-              }}
-              className={`w-8 h-8 rounded-full transition-transform hover:scale-110 ${(selectedColor || "").toLowerCase() === color.toLowerCase() ? "ring-2 ring-primary ring-offset-2 dark:ring-offset-slate-800" : ""}`}
-              aria-label={color}
-              aria-pressed={selectedColor === color}
-              style={{ backgroundColor: color }}
-            />
-          ))}
-        </div>
-      )}
+}> = ({ label, colors, selectedColor, onSelect }) => (
+  <div role="group" aria-label={label} className="min-w-0 space-y-1">
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-xs font-medium text-slate-300">{label}</span>
+      <span className="text-[10px] tabular-nums text-slate-400">{selectedColor.toUpperCase()}</span>
     </div>
-  );
-};
+    <div className="flex flex-wrap gap-0.5">
+      {colors.map(color => (
+        <button key={color} type="button" aria-label={color} aria-pressed={selectedColor === color}
+          onClick={() => onSelect(color)}
+          className="grid size-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-sky-300">
+          <span aria-hidden="true" className={`grid size-7 place-items-center rounded-full border border-white/20 ${selectedColor === color ? "ring-2 ring-sky-200 ring-offset-2 ring-offset-[#101019]" : ""}`} style={{ backgroundColor: color }}>
+            {selectedColor === color && <span className="size-2 rounded-full bg-[#101019] ring-1 ring-white/70" />}
+          </span>
+        </button>
+      ))}
+    </div>
+  </div>
+);
 
 import { ReaderFormatSwitch } from "./ReaderFormatSwitch";
 import { RehearsalReferenceCard } from "./RehearsalReferenceCard";
@@ -1769,19 +1731,11 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       </AnimatePresence>
 
       <Modal isOpen={activeTab === "font"} title={t("readerDesign.tools")} onClose={() => { setActiveTab("none"); markControlsActivity(); }} maxWidth="max-w-md" zIndexClass="z-[165]">
-        <div className="space-y-3.5 text-white">
+        <div className="space-y-5 text-white" data-testid="reader-tools-workspace">
+          <section aria-label={t("readerDesign.stageSection")} className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#18303b] via-[#171d2c] to-[#12131e] p-3">
+            <h4 className="mb-2 px-1 text-xs font-semibold tracking-wide text-sky-200">{t("readerDesign.stageSection")}</h4>
           {!isEditing && (
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-2">
-              {canManageChords && <button type="button" className={toolTile} onClick={() => {
-                setActiveTab("none");
-                setEditedChords(canonicalPerformanceSong?.chords || song.chords);
-                closeStageTool();
-                setIsEditing(true);
-                setIsUIVisible(true);
-              }}>
-                <Pencil size={18} className="text-violet-300" aria-hidden="true" />
-                {t("premiumV2.performance.edit")}
-              </button>}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-1 border-b border-white/10 pb-2">
               <button type="button" className={toolTile} aria-pressed={isStageMetronomeOpen}
                 aria-label={t("metronome.stage_open", "Abrir metrônomo de palco")}
                 onClick={() => { setActiveTab("none"); setIsStagePadOpen(false); setIsStageMetronomeOpen(true); }}>
@@ -1803,7 +1757,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               )}
             </div>
           )}
-          <div className="rounded-xl border border-white/10 bg-[#101019] px-3 py-1">
+          <div className="px-1 pt-1">
             <div className="flex min-h-12 items-center justify-between gap-2">
               <span className="text-sm font-medium">{t("stageDock.key")}</span>
               <div className="flex items-center">
@@ -1812,21 +1766,14 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                 <button type="button" className={stepButton} aria-label={t("readerDesign.raiseKey")} onClick={() => setTranspose(value => value + 1)}>+</button>
               </div>
             </div>
-            <div className="flex min-h-12 items-center justify-between gap-2 border-t border-white/[0.08]">
-              <span className="text-sm font-medium">{t("premiumV2.performance.textSize")}</span>
-              <div className="flex items-center">
-                <button type="button" className={stepButton} disabled={settings.fontSize <= 12} aria-label={t("readerDesign.smallerText")} onClick={() => handleSettingsChange({ fontSize: Math.max(12, settings.fontSize - 1) })}>−</button>
-                <span className="min-w-12 text-center text-sm font-semibold tabular-nums" aria-live="polite">{settings.fontSize}</span>
-                <button type="button" className={stepButton} disabled={settings.fontSize >= 48} aria-label={t("readerDesign.largerText")} onClick={() => handleSettingsChange({ fontSize: Math.min(48, settings.fontSize + 1) })}>+</button>
-              </div>
-            </div>
           </div>
-          <details className="group rounded-xl border border-white/10 bg-white/[0.035] px-3">
+          </section>
+          <details className="group rounded-2xl bg-white/[0.025] px-3">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
               {t("readerDesign.appearance")}
               <ChevronRight size={16} className="text-slate-400 transition-transform group-open:rotate-90" aria-hidden="true" />
             </summary>
-            <div className="space-y-2 pb-2">
+            <div className="space-y-3 pb-3">
               <div className="rounded-xl border border-white/10 bg-[#0a0a0c] p-3" data-testid="reader-appearance-preview">
                 <div className="mb-2 text-xs font-medium text-slate-400">{t("readerDesign.preview")}</div>
                 <div style={{ fontSize: `${settings.fontSize}px`, fontFamily: readerFont.stack, fontWeight: 600, letterSpacing: "-0.01em", lineHeight: 1.55 }}>
@@ -1840,6 +1787,14 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   ))}
                 </div>
               </div>
+            <div className="flex min-h-12 items-center justify-between gap-2 border-b border-white/[0.08]">
+              <span className="text-sm font-medium">{t("premiumV2.performance.textSize")}</span>
+              <div className="flex items-center">
+                <button type="button" className={stepButton} disabled={settings.fontSize <= 12} aria-label={t("readerDesign.smallerText")} onClick={() => handleSettingsChange({ fontSize: Math.max(12, settings.fontSize - 1) })}>−</button>
+                <span className="min-w-12 text-center text-sm font-semibold tabular-nums" aria-live="polite">{settings.fontSize}</span>
+                <button type="button" className={stepButton} disabled={settings.fontSize >= 48} aria-label={t("readerDesign.largerText")} onClick={() => handleSettingsChange({ fontSize: Math.min(48, settings.fontSize + 1) })}>+</button>
+              </div>
+            </div>
               <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#0c0c14] p-1">
                 {fontFamilies.map(f => (
                   <button type="button" key={f.class} aria-pressed={readerFont.class === f.class}
@@ -1862,7 +1817,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-3 border-t border-white/10 pt-3">
                 <ColorPicker label={t("premiumV2.performance.lyricsColor")} colors={lyricsPalette} selectedColor={activeLyricsColor}
                   onSelect={color => handleSettingsChange({ lyricsColorIndex: lyricsPalette.indexOf(color) })} />
                 <ColorPicker label={t("premiumV2.performance.chordsColor")} colors={chordsPalette} selectedColor={activeChordsColor}
@@ -1874,13 +1829,25 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               </button>
             </div>
           </details>
+          <section aria-label={t("readerDesign.musicSection")} className="space-y-2">
+            <h4 className="px-1 text-xs font-semibold tracking-wide text-slate-400">{t("readerDesign.musicSection")}</h4>
           <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-1 text-sm text-slate-200">
             {t("technicalParts.expand_tabs_by_default")}
             <input type="checkbox" checked={showTabsByDefault}
               onChange={event => updateTablaturePreference(event.currentTarget.checked)}
               className="size-5 shrink-0 accent-violet-500" />
           </label>
-          <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2">
+          <div className="flex flex-wrap items-center gap-1 border-t border-white/10 pt-2">
+              {canManageChords && <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-100 hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-sky-300" onClick={() => {
+                setActiveTab("none");
+                setEditedChords(canonicalPerformanceSong?.chords || song.chords);
+                closeStageTool();
+                setIsEditing(true);
+                setIsUIVisible(true);
+              }}>
+                <Pencil size={18} className="text-violet-300" aria-hidden="true" />
+                {t("premiumV2.performance.edit")}
+              </button>}
             <button type="button" onClick={openMaterials} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-medium text-violet-200 hover:bg-violet-300/10">
               <FileMusic size={17} aria-hidden="true" />{t("materials.title")}
             </button>
@@ -1905,6 +1872,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               </Button>
             )}
           </div>
+          </section>
         </div>
       </Modal>
       {materialsOpen && <SongMaterials key={operationScope} song={materialSong} onScoresChange={handleScoresChange} offlineScope={!isSupportMode&&user?.uid&&effectiveOrganizationId===song.organizationId?{userId:user.uid,organizationId:song.organizationId,songId:song.id}:undefined} performanceKey={effectivePerformanceKey} canEdit={canManageChords} close={() => setMaterialsOpen(false)}
