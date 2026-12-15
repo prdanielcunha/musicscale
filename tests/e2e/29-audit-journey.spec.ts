@@ -149,6 +149,7 @@ test('reload resumes only the final write of a 101-song import', async ({ page }
   expect(result).toBe('paused');
   const before = await query.get();
   expect(before.size).toBe(100);
+  await page.evaluate(async path => (await import(path)).pauseEmulator(), '/tests/e2e/helpers/pauseEmulator.ts');
   await page.reload();
   await page.waitForURL('**/login', { timeout: 20_000 });
   // Emulator authentication is memory-only. Sign in again in the same tab.

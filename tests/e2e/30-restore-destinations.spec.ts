@@ -58,6 +58,7 @@ for (const local of [false, true]) {
       expect(await restore(true)).toBe('paused');
       const before = await read();
       expect(before.map(s => s.size)).toEqual(local ? [101, 99, 99] : [0, 100, 100]);
+      await page.evaluate(async path => (await import(path)).pauseEmulator(), '/tests/e2e/helpers/pauseEmulator.ts');
       await page.reload();
       await page.waitForURL('**/login', { timeout: 20_000 });
       await loginAsLeaderA(page);
