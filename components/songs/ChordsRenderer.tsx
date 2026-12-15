@@ -456,7 +456,7 @@ export const TechnicalPassage: React.FC<{
   // part labels, fingering, annotations and original whitespace are retained.
   const selectedTechnicalContent = converted && !original ? result.content : content;
   const technicalRows = selectedTechnicalContent.split('\n');
-  const accompanimentByIndex = new Map(accompaniment.map(row => [row.index, row]));
+  const accompanimentByIndex = new Map<number, { index: number; label: string; chords: string }>(accompaniment.map(row => [row.index, row]));
   const technicalDisplay = technicalRows.length === lines.length
     ? technicalRows.flatMap((line, index) => {
         const row = accompanimentByIndex.get(index);
