@@ -22,10 +22,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
   const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
-    emotionTracker.track(
-      "hesitation",
-      `empty_state_viewed_${contextTrackingKey || title.toLowerCase().replace(/\s/g, "_")}`,
-    );
+    emotionTracker.track("empty_state_viewed");
   }, [contextTrackingKey, title]);
 
   const transition = shouldReduceMotion
@@ -66,10 +63,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
         <div
           className="flex w-full justify-center"
           onClick={() =>
-            emotionTracker.track(
-              "recovery",
-              `empty_state_action_${contextTrackingKey || title.toLowerCase().replace(/\s/g, "_")}`,
-            )
+            emotionTracker.track("empty_state_action")
           }
         >
           {action}

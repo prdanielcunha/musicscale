@@ -44,7 +44,7 @@ beforeEach(() => {
 describe('OrganizationSelector preference persistence', () => {
   it('continues to remote preference persistence after canonical in-memory success', async () => {
     render(<OrganizationSelector />);
-    fireEvent.click(screen.getByRole('button', { name: 'Alternar Organização' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Organization A · Alternar Organização' }));
     fireEvent.click(screen.getByText('Organization B').closest('button')!);
 
     await waitFor(() => expect(mocks.switchOrganization).toHaveBeenCalledWith('org-b'));

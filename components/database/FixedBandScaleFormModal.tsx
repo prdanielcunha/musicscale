@@ -8,6 +8,7 @@ import type {
   UserProfile,
   InstrumentCategory,
 } from "../../types";
+import { useFormationHistory } from "../../hooks/useFormationHistory";
 import Modal from "../common/Modal";
 import Button from "../common/Button";
 import Spinner from "../common/Spinner";
@@ -99,6 +100,22 @@ const FixedBandScaleFormModal: React.FC<FixedBandScaleFormModalProps> = ({
     }
   }, [isOpen, scaleToEdit]);
 
+  const dirty = formData.name !== (scaleToEdit?.name ?? "") ||
+    JSON.stringify(formData.assignments) !== JSON.stringify(scaleToEdit?.assignments ?? []);
+  const canClose = () => !isSubmitting && (!dirty || window.confirm(t("scaleModal.discardChangesTitle")));
+  const requestClose = () => { if (canClose()) onClose(); };
+  useFormationHistory(isOpen, canClose, onClose);
+
+  useEffect(() => {
+    if (!isOpen || !dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isOpen, dirty]);
+
   const instrumentsByCat = useMemo(() => {
     const categoryOrder: InstrumentCategory[] = [
       "Ministro",
@@ -145,7 +162,7 @@ const FixedBandScaleFormModal: React.FC<FixedBandScaleFormModalProps> = ({
 
   const footer = (
     <>
-      <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+      <Button variant="secondary" onClick={requestClose} disabled={isSubmitting}>
         {t("common.cancel", "Cancelar")}
       </Button>
       {(!formData.name.trim() || validAssignments.length === 0) && (
@@ -166,7 +183,7 @@ const FixedBandScaleFormModal: React.FC<FixedBandScaleFormModalProps> = ({
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={requestClose}
       title={scaleToEdit
         ? t("bandScalesPage.editFixedScaleTitle", "Editar Escala Fixa")
         : t("bandScalesPage.newFixedScaleTitle", "Nova Escala Fixa")}

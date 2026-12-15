@@ -68,6 +68,24 @@ describeEmulator('Global Library Search (Emulator)', () => {
     });
   };
 
+  it.each([29, 30, 31, 35, 39, 40, 41, 61, 69, 70])('returns every active song once in a window of %i', async size => {
+    const expected = Array.from({ length: size }, (_, i) => 'track-' + String(i).padStart(3, '0'));
+    await Promise.all(expected.map(id => createSong(id, { title: id, importCount: 1 })));
+    await Promise.all([2, 8].map(i => createSong(expected[i] + 'x', { status: 'archived', importCount: 1 })));
+    const ids: string[] = [];
+    let cursor;
+    for (let page = 0; page < 5; page++) {
+      const result = await getGlobalSongs('', cursor, 30);
+      ids.push(...result.songs.map(song => song.id));
+      if (!result.hasMore) {
+        expect(ids.sort()).toEqual(expected);
+        return;
+      }
+      cursor = result.lastVisible;
+    }
+    throw new Error('cursor did not terminate');
+  }, 30000);
+
   it('1. should find a song whose title starts with the query', async () => {
     await createSong('s1', { title: 'Jesus Esta Aqui', artist: 'Banda A' });
     await createSong('s2', { title: 'Alfa e Omega', artist: 'Banda B' });

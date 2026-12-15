@@ -35,10 +35,10 @@ jobs:
         git fetch --no-tags origin production
         node scripts/check-release-version.mjs
 
-    - name: Set up Node.js 22
+    - name: Set up Node.js 24
       uses: actions/setup-node@v4
       with:
-        node-version: 22
+        node-version: 24
         cache: 'npm'
 
     - name: Install dependencies and refresh lock for Firebase fix validation
@@ -189,10 +189,10 @@ jobs:
     - name: Trust only the checked out CI workspace
       run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-    - name: Set up Node.js 22
+    - name: Set up Node.js 24
       uses: actions/setup-node@v4
       with:
-        node-version: 22
+        node-version: 24
         cache: 'npm'
 
     - name: Install dependencies

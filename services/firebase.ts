@@ -124,3 +124,12 @@ if (useEmulators && !globalAny.__FIREBASE_EMULATORS_CONNECTED__) {
 }
 
 export { auth, db };
+
+export function roleCommitRoot() {
+  const database = firebaseConfig.firestoreDatabaseId || '(default)';
+  const root = 'projects/' + firebaseConfig.projectId + '/databases/' + database + '/documents';
+  if (!useEmulators) return { root, endpoint: 'https://firestore.googleapis.com' };
+  const port = Number(import.meta.env?.VITE_E2E_FIRESTORE_EMULATOR_PORT || safeProcessEnv.VITE_E2E_FIRESTORE_EMULATOR_PORT || 8080);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid emulator port');
+  return { root, endpoint: 'http://127.0.0.1:' + port };
+}

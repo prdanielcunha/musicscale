@@ -424,25 +424,15 @@ service cloud.firestore {
     }
 
     function hasCanonicalJoinRequestReadAccess(orgId) {
+      // Mirror the Hub tenant read contract. Global review uses Hub commands.
       return isAuthenticated() && (
-        hasCanonicalGlobalRole() ||
-        hasCanonicalSupportRole() ||
+        exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.get('status', '') == 'active' &&
         (
-          exists(/databases/$(database)/documents/organizations/$(orgId)) &&
-          (
-            get(/databases/$(database)/documents/organizations/$(orgId)).data.get('ownerUid', '') == request.auth.uid ||
-            get(/databases/$(database)/documents/organizations/$(orgId)).data.get('ownerId', '') == request.auth.uid ||
-            get(/databases/$(database)/documents/organizations/$(orgId)).data.get('owner_user_id', '') == request.auth.uid ||
-            get(/databases/$(database)/documents/organizations/$(orgId)).data.get('ownerUserId', '') == request.auth.uid ||
-            (
-              exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)) &&
-              get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.get('status', '') in ['active', 'ativo'] &&
-              (
-                get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.get('role', '') in ['owner', 'admin'] ||
-                get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.get('organizationRole', '') in ['owner', 'admin']
-              )
-            )
-          )
+          get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.get('role', '') == 'owner' ||
+          get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.get('role', '') == 'admin' ||
+          get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.get('organizationRole', '') == 'owner' ||
+          get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.get('organizationRole', '') == 'admin'
         )
       );
     }

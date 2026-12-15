@@ -1,3 +1,5 @@
+import { provisionRole } from './defaultRole';
+import { standardRoleId } from '../utils/standardRoleId';
 import { defaultSpecialtyRecords, specialtyKey } from '../utils/specialtyCatalog';
 import { logger } from '../lib/logger';
 
@@ -506,11 +508,9 @@ export const updateUserRolesBatch = async (updates: { uid: string, roleId: strin
 
 export const seedDefaultRolesForOrg = async (user: UserProfile, orgId: string): Promise<string | null> => {
     try {
-        const rolesCollection = collection(db, 'roles');
         // Fetch only roles for this org or global
         const q = createOrgQuery('roles', orgId);
         const rolesSnapshot = await getDocs(q);
-        const existingRoleNames = rolesSnapshot.docs.map(doc => doc.data().name);
 
         const defaultRoles: Omit<Role, 'id'>[] = [
             {
@@ -539,29 +539,16 @@ export const seedDefaultRolesForOrg = async (user: UserProfile, orgId: string): 
             },
         ];
 
-        let adminRoleId = rolesSnapshot.docs.find(doc => doc.data().name === 'Administrador')?.id || null;
-        const rolesToAdd = defaultRoles.filter(dr => !existingRoleNames.includes(dr.name));
-
-        if (rolesToAdd.length === 0) {
-            return adminRoleId;
-        }
-
-        const batch = writeBatch(db);
-
-        rolesToAdd.forEach(roleData => {
-            const docRef = doc(rolesCollection);
-            if (roleData.name === 'Administrador') {
-                adminRoleId = docRef.id;
-            }
-            batch.set(docRef, {
-                ...roleData,
-                organizationId: orgId,
-                createdBy: { uid: user.uid, displayName: user.displayName || null, photoURL: user.photoURL || null },
-                createdAt: serverTimestamp(),
-            });
-        });
-        await batch.commit();
-        return adminRoleId;
+        const keys = ['owner', 'admin', 'leader', 'musician', 'member', 'visitor'] as const;
+        const saved = await Promise.all(defaultRoles.map(async (role, index) => {
+            const key = keys[index];
+            const stableId = standardRoleId(orgId, key);
+            const existing = rolesSnapshot.docs.find(item => item.id === stableId)
+                ?? rolesSnapshot.docs.find(item => item.data().name === role.name);
+            if (existing) return existing.id;
+            return (await provisionRole(orgId, user.uid, key, role)).id;
+        }));
+        return saved[keys.indexOf('admin')];
     } catch (error) {
         handleFirestoreError(error, OperationType.WRITE, 'roles');
         return null;

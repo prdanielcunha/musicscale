@@ -1,3 +1,4 @@
+import { operationFromEvent } from './utils/operationTelemetry.js';
 import songScoresRouter from './services/server/songScores.js';
 import { applyEcosystemEntitlements } from './services/effectiveEntitlements.js';
 import { organizationHasEcosystemAccess } from './services/server/ecosystemEntitlements.js';
@@ -3374,10 +3375,8 @@ app.post(
 
   // API Route for Emotion Telemetry
   app.post("/api/telemetry/emotion", (req, res) => {
-      // In a real application, we would store this timeline in the database to build Session Intelligence
-      // For now, we log it quietly without delaying the response
-      const { event, sessionId } = req.body;
-      logger.info(`[EmotionTelemetry] Session: ${sessionId} | Type: ${event?.type} | Context: ${event?.context}`);
+      const operation = operationFromEvent(req.body);
+      if (operation) logger.info(`[OperationTelemetry] ${operation}`);
       res.status(202).send();
   });
 

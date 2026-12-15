@@ -1,3 +1,5 @@
+import { provisionRole } from './defaultRole';
+import type { StandardRole } from '../utils/standardRoleId';
 import { BaseRepository, removeUndefinedValues } from '../lib/BaseRepository';
 import { 
     Song, Scale, EventType, Location, EventName, Tag, Instrument, BandScale, FixedBandScale, UserProfile, Role, LiveWorshipSession, ChordSourceConfirmation, MedleyTemplate
@@ -25,6 +27,11 @@ export class MusicRepository {
     public roles: BaseRepository<Role>;
     public liveSessions: BaseRepository<LiveWorshipSession>;
     public medleyTemplates: BaseRepository<MedleyTemplate>;
+
+    async provisionDefaultRole(role: Pick<Role, 'name' | 'description' | 'permissions'>, key: StandardRole) {
+        if (!this.userProfile?.uid) throw new Error('Missing user');
+        return provisionRole(this.orgId, this.userProfile.uid, key, role);
+    }
 
     constructor(orgId: string, userProfile?: UserProfile | null) {
         this.orgId = orgId;

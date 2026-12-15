@@ -88,13 +88,13 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       unsubscribe = onSnapshot(q, (snapshot) => {
         if (!mounted) return;
 
-        const notifs: Notification[] = [];
+        const notifs: { data: Notification; time: number }[] = [];
         const newNotifs: Notification[] = [];
         const currentIds = new Set<string>();
 
         snapshot.forEach((snapshotDoc) => {
           const data = { id: snapshotDoc.id, ...snapshotDoc.data() } as Notification;
-          notifs.push(data);
+          notifs.push({ data, time: getCreatedAtMillis(data.createdAt) ?? 0 });
           currentIds.add(snapshotDoc.id);
         });
 
@@ -115,13 +115,8 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
 
         currentIds.forEach((id) => seenNotificationIdsRef.current.add(id));
 
-        notifs.sort((a, b) => {
-          const timeA = getCreatedAtMillis(a.createdAt) || 0;
-          const timeB = getCreatedAtMillis(b.createdAt) || 0;
-          return timeB - timeA;
-        });
-
-        setNotifications(notifs);
+        notifs.sort((a, b) => b.time - a.time);
+        setNotifications(notifs.map(item => item.data));
 
         if (!isFirstLoadRef.current) {
           newNotifs.forEach((notif) => {
@@ -197,7 +192,10 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
     };
   }, [user, organization?.id, toast, i18n.language]);
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const unreadCount = React.useMemo(
+    () => notifications.reduce((count, item) => count + (item.isRead ? 0 : 1), 0),
+    [notifications],
+  );
 
   const markAsRead = async (id: string) => {
     if (!organization?.id) return;

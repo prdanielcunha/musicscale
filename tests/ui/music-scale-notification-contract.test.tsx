@@ -1,3 +1,4 @@
+import i18next from 'i18next';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -50,43 +51,17 @@ vi.mock('../../services/firebase', () => ({
   auth: { mockAuth: true },
 }));
 
-// Mock react-i18next with actual translations
+// Keep the provider synthetic, but resolve plural categories with the production engine.
+const translations = i18next.createInstance();
+void translations.init({
+  initAsync: false,
+  fallbackLng: false,
+  resources: Object.fromEntries(Object.entries(locales).map(([lng, translation]) => [lng, { translation }])),
+});
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, defaultValue?: string, options?: { count?: number }) => {
-      const keys = key.split('.');
-      let val: unknown = locales[currentLanguage];
-      for (const k of keys) {
-        if (val && typeof val === 'object') {
-          val = (val as Record<string, unknown>)[k];
-        } else {
-          val = undefined;
-          break;
-        }
-      }
-      if (typeof val === 'string') {
-        if (options && options.count !== undefined) {
-          // simple interpolation
-          if (options.count === 1) {
-            return val.replace('{{count}}', String(options.count));
-          } else {
-            // Check for plural key if available
-            const pluralKey = keys[keys.length - 1] + '_plural';
-            let pVal: unknown = locales[currentLanguage];
-            for (let i = 0; i < keys.length - 1; i++) {
-              pVal = (pVal as Record<string, unknown>)[keys[i]];
-            }
-            const pValString = pVal && typeof pVal === 'object' ? (pVal as Record<string, unknown>)[pluralKey] : undefined;
-            if (typeof pValString === 'string') {
-              return pValString.replace('{{count}}', String(options.count));
-            }
-            return val.replace('{{count}}', String(options.count));
-          }
-        }
-        return val;
-      }
-      return defaultValue || key;
-    },
+    t: translations.getFixedT(currentLanguage),
     i18n: {
       language: currentLanguage,
       changeLanguage: vi.fn((lng: string) => {
@@ -295,6 +270,41 @@ describe('NotificationContext & NotificationsPage UI Contract Integration', () =
     expect(mockCollection).toHaveBeenCalledWith(expect.any(Object), 'organizations/org-2/notifications');
   });
 
+  it.each([10, 500, 5000])('limits rendered cards while retaining old notices and bulk actions across %i records', async size => {
+    const readTime = vi.fn((index: number) => 100000 + index);
+    currentMockSnapshot = {
+      docChanges: () => [],
+      forEach: cb => {
+        for (let index = 0; index < size; index++) {
+          cb({ id: 'id-' + index, data: () => ({
+            recipientId: 'u1', type: 'system', title: 'Notice ' + index, message: 'Sample',
+            isRead: index % 2 === 1, isArchived: false,
+            createdAt: { toMillis: () => readTime(index), toDate: () => new Date(100000 + index) },
+          }) });
+        }
+      },
+    } satisfies MockSnapshot;
+    renderContextAndPage();
+    expect(await screen.findByTestId('notification-card-id-' + (size - 1))).toBeVisible();
+    expect(readTime).toHaveBeenCalledTimes(size);
+    expect(screen.getAllByTestId(/^notification-card-/)).toHaveLength(Math.min(50, size));
+    expect(screen.getByTestId('context-unread-count')).toHaveTextContent(String(size / 2));
+    if (size > 50) {
+      expect(screen.queryByTestId('notification-card-id-0')).toBeNull();
+      const range = screen.getByRole('combobox', { name: 'Intervalo de notificações' });
+      fireEvent.change(range, { target: { value: String(size / 50 - 1) } });
+      expect(screen.getByTestId('notification-card-id-0')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Mais antigas' })).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: /Selecionar Todas/ }));
+      expect(screen.getByRole('status')).toHaveTextContent(String(size));
+      fireEvent.click(screen.getByRole('button', { name: 'Mais recentes' }));
+      expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(51);
+      fireEvent.click(screen.getByRole('toolbar').querySelector('button[aria-label="Marcar como lida"]')!);
+      await waitFor(() => expect(mockUpdateDoc).toHaveBeenCalledTimes(size), { timeout: 4000 });
+      expect(new Set(mockDoc.mock.calls.map(call => call[2])).size).toBe(size);
+    }
+  }, 15000);
+
   it('6. unreadCount reflete exatamente documentos não lidos', async () => {
     renderContextAndPage();
 
@@ -311,6 +321,7 @@ describe('NotificationContext & NotificationsPage UI Contract Integration', () =
     }
 
     await waitFor(() => expect(screen.getByTestId('context-unread-count')).toHaveTextContent('2'));
+    expect(screen.getByText('Você tem 2 notificações não lidas')).toBeInTheDocument();
   });
 
   it('7. markAsRead grava no caminho canônico', async () => {

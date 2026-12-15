@@ -43,7 +43,7 @@ describe('P3.3 stage recovery viewer contract', () => {
       /savePerformanceState\(\{[\s\S]*?organizationId,[\s\S]*?songId,[\s\S]*?scaleId,[\s\S]*?scrollPosition:/,
     );
     expect(viewer.sourceText).toContain(
-      '[activeSectionIndex, effectiveOrganizationId, song?.id, scaleContext?.scaleId]',
+      '[activeSectionIndex, effectiveOrganizationId, song?.id, scaleContext?.scaleId, user?.uid, isSupportMode]',
     );
   });
 
@@ -58,6 +58,7 @@ describe('P3.3 stage recovery viewer contract', () => {
 
     expect(cleanupEffect).toBeDefined();
     expect(cleanupEffect).toContain('song?.id');
+    expect(cleanupEffect).toContain('user?.uid');
   });
 
   it('guards asynchronous restore work and matches the exact active context', () => {

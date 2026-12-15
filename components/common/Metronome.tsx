@@ -209,7 +209,9 @@ const Metronome: React.FC<MetronomeProps> = ({ initialBpm }) => {
       disposeAudioContext();
       setIsPlaying(false);
       setAudioError(
-        t(
+        error instanceof Error && error.message === "WEB_AUDIO_UNSUPPORTED"
+          ? t("accessibilityActions.audio")
+          : t(
           "metronome.audio_blocked",
           "O áudio não foi liberado pelo navegador. Toque em Play novamente.",
         ),

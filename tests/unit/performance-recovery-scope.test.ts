@@ -6,6 +6,7 @@ import {
 import type { PerformanceRecoveryState } from '../../services/offline/database';
 
 const context = {
+  userId: 'u',
   organizationId: 'org-A',
   scaleId: 'scale-1',
   songId: 'song-1',
@@ -14,11 +15,12 @@ const context = {
 function state(overrides: Partial<PerformanceRecoveryState> = {}): PerformanceRecoveryState {
   return {
     id: 'current',
+    userId: 'u',
     organizationId: 'org-A',
     scaleId: 'scale-1',
     songId: 'song-1',
     scrollPosition: 480,
-    timestamp: 1,
+    timestamp: Date.now(),
     ...overrides,
   };
 }
@@ -45,10 +47,19 @@ describe('performance recovery tenant/context scope', () => {
   });
 
   it('keeps standalone-song recovery distinct from scale-scoped recovery', () => {
-    const standaloneContext = { organizationId: 'org-A', songId: 'song-1' };
+    const standaloneContext = { userId: 'u', organizationId: 'org-A', songId: 'song-1' };
 
     expect(isPerformanceRecoveryStateForContext(state({ scaleId: undefined }), standaloneContext)).toBe(true);
     expect(isPerformanceRecoveryStateForContext(state(), standaloneContext)).toBe(false);
+  });
+
+  it('requires the same account and a recent save, even in the same organization', () => {
+    for (const userId of [undefined, '', 'another']) {
+      expect(getSafeRecoveryScrollPosition(state({ userId }), context)).toBe(0);
+    }
+    for (const timestamp of [NaN, Date.now() + 60000, Date.now() - 7200000]) {
+      expect(getSafeRecoveryScrollPosition(state({ timestamp }), context)).toBe(0);
+    }
   });
 
   it('never restores malformed, negative or non-finite scroll positions', () => {

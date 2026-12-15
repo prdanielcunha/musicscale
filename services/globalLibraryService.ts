@@ -1,3 +1,4 @@
+import { libraryCursor } from '../utils/libraryCursor';
 import { collection, doc, query, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, where, limit, startAfter, orderBy, DocumentData, QueryDocumentSnapshot, serverTimestamp, increment, writeBatch, getCountFromServer } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import type { GlobalSong, SongSubmission, Song, FreshnessMetadata } from '../types';
@@ -205,10 +206,11 @@ export const getGlobalSongs = async (
     };
   }
 
+  const fetchLimit = pageSize + 10;
   q = query(
     collRef,
     orderBy('importCount', 'desc'),
-    limit(pageSize + 10) 
+    limit(fetchLimit)
   );
 
   if (lastVisible) {
@@ -225,16 +227,7 @@ export const getGlobalSongs = async (
   const selectedDocs = activeDocs.slice(0, pageSize);
   const songs = selectedDocs.map(docSnap => ({ id: docSnap.id, ...(docSnap.data() as any) }) as GlobalSong);
 
-  const fetchLimit = pageSize + 10;
-  const lastVisibleDoc = selectedDocs.length === pageSize
-    ? selectedDocs[selectedDocs.length - 1]
-    : snapshot.docs[snapshot.docs.length - 1] || null;
-
-  return {
-    songs,
-    lastVisible: lastVisibleDoc,
-    hasMore: snapshot.docs.length === fetchLimit
-  };
+  return { songs, ...libraryCursor(snapshot.docs, activeDocs, pageSize, fetchLimit) };
 };
 
 export const getGlobalLibraryMetrics = async () => {

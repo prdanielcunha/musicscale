@@ -1481,6 +1481,18 @@ const UsersPage: React.FC = () => {
 
   const [isExistingMemberSetupOpen, setIsExistingMemberSetupOpen] = useState(false);
   const [isHubInviteOpen, setIsHubInviteOpen] = useState(false);
+  const setupDetails = useCallback((node: HTMLDetailsElement | null) => {
+    if (!node) return;
+    if (!window.matchMedia) {
+      node.open = true;
+      return;
+    }
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const syncDetails = () => { node.open = desktop.matches; };
+    syncDetails();
+    desktop.addEventListener("change", syncDetails);
+    return () => desktop.removeEventListener("change", syncDetails);
+  }, []);
   const [membersSearch, setMembersSearch] = useState("");
   const [selectedMemberForDetail, setSelectedMemberForDetail] = useState<UserProfile | null>(null);
   const [isMemberSubmitting, setIsMemberSubmitting] = useState(false);
@@ -1932,10 +1944,10 @@ const UsersPage: React.FC = () => {
   }
 
   return (
-    <div className="ms-users-page space-y-8">
+    <div className="ms-users-page space-y-3 md:space-y-8">
 
       <div>
-        <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+        <div className="flex flex-wrap justify-between items-center gap-3">
           <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
             {t("users.management_title", "Equipe e Permissões")}
           </h1>
@@ -1948,17 +1960,21 @@ const UsersPage: React.FC = () => {
             </Button>
           )}
         </div>
-        <UserUsageBanner />
       </div>
 
-      {!loading && canManageTeamSetup && (
-        <TeamSetupProgressCard
-          summary={teamSetupSummary}
-          onReview={handleReviewTeamSetup}
-          onConfigure={() => setIsExistingMemberSetupOpen(true)}
-        />
-      )}
-      
+      <details ref={setupDetails} className="space-y-3">
+        <summary className="cursor-pointer py-3 text-sm font-semibold">
+          {t("teamSetup.progress.planAndSetup")}
+        </summary>
+        <UserUsageBanner />
+        {!loading && canManageTeamSetup && (
+          <TeamSetupProgressCard
+            summary={teamSetupSummary}
+            onReview={handleReviewTeamSetup}
+            onConfigure={() => setIsExistingMemberSetupOpen(true)}
+          />
+        )}
+      </details>
 
       {joinRequests.length > 0 && (
         <Card padding="none" className="overflow-hidden mb-8 border-amber-200 dark:border-amber-900/50">
@@ -2020,8 +2036,8 @@ const UsersPage: React.FC = () => {
 
 
       {!isExistingMemberSetupOpen && (
-      <Card className="p-0 overflow-hidden">
-        <div className="flex flex-col gap-4 p-5 sm:p-6 border-b border-slate-200/70 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
+      <Card padding="none" className="overflow-hidden">
+        <div className="flex flex-col gap-4 p-3 sm:p-6 border-b border-slate-200/70 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -2031,7 +2047,7 @@ const UsersPage: React.FC = () => {
                 {allUsers.length}
               </span>
             </div>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            <p className="hidden sm:block mt-1 text-sm text-slate-500 dark:text-slate-400">
               {t("users.members_subtitle", "Abra um integrante para ver os dados, função, especialidades e ações permitidas pelo seu nível de acesso.")}
             </p>
           </div>
@@ -2039,7 +2055,7 @@ const UsersPage: React.FC = () => {
             <Button
               onClick={() => setIsHubInviteOpen(true)}
               leftIcon={<UserPlusIcon className="w-4 h-4" />}
-              className="w-full sm:w-auto"
+              className="hidden sm:inline-flex"
             >
               {t("users.invite_user", "Convidar pessoa")}
             </Button>

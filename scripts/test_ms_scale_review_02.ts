@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { normalizeScaleSongSettings, applyScaleSongSettings } from '../utils/scaleSongSettings';
 
 let passed = 0;
@@ -117,10 +118,16 @@ async function runTests() {
     const appliedS9 = applyScaleSongSettings(songS9, { bpm: 120 });
     assert(appliedS9.bpm === 120, "Cenário 9: BPM local válido é aplicado");
 
-    // 10. ausência de override retorna o objeto conforme o contrato atual sem mutação indevida.
-    const songS10 = { id: "s10", selectedKey: "D", key: "C", originalKey: "B", chords: "[D]" } as any;
-    const appliedS10 = applyScaleSongSettings(songS10, undefined);
-    assert(appliedS10 === songS10, "Cenário 10: ausência de override retorna o objeto conforme o contrato atual");
+    // 10. Sem override, a cifra já está em D. O tom de execução é normalizado na cópia.
+    for (const newline of ["\n", "\r\n"]) {
+        const song = { id: "s10", selectedKey: "D", key: "C", originalKey: "B", chords: "[D]" + newline + "[A]" } as any;
+        const before = structuredClone(song);
+        const result = applyScaleSongSettings(song, undefined);
+        assert(isDeepStrictEqual(song, before), "Cenário 10: preserva o repertório");
+        assert(result.key === "D" && result.selectedKey === "D" && result.originalKey === "B", "Cenário 10: tom de execução e original");
+        assert(result.metadata?.chordContentKey === "D" && result.chords.replace(/\r\n/g, "\n") === "[D]\n[A]", "Cenário 10: origem e conteúdo da cifra");
+        assert(isDeepStrictEqual(applyScaleSongSettings(result, undefined), result), "Cenário 10: idempotência");
+    }
 
     // 11. entradas órfãs são removidas pela normalização.
     const activeIdsS11 = ["songA"];

@@ -19,6 +19,14 @@ export interface CacheEnvelope<T> {
   data: T;
 }
 
+export function musicDataStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 export function getMusicDataCacheKey(uid: string, organizationId: string): string {
   return `musicscale:music-data:v2:${uid}:${organizationId}`;
 }
@@ -34,7 +42,12 @@ export function readMusicDataCache<T>(
   }
 
   const key = getMusicDataCacheKey(uid, organizationId);
-  const raw = storage.getItem(key);
+  let raw: string | null;
+  try {
+    raw = storage.getItem(key);
+  } catch {
+    return { status: 'miss', data: null, ageMs: 0 };
+  }
 
   if (!raw) {
     return { status: 'miss', data: null, ageMs: 0 };
@@ -52,14 +65,14 @@ export function readMusicDataCache<T>(
       !parsed.data ||
       typeof parsed.data !== 'object'
     ) {
-      storage.removeItem(key);
+      removeMusicDataCache(storage, uid, organizationId);
       return { status: 'invalid', data: null, ageMs: 0 };
     }
 
     const ageMs = nowMs - parsed.issuedAt;
 
     if (ageMs > STALE_LIMIT_MS || ageMs < 0) {
-      storage.removeItem(key);
+      removeMusicDataCache(storage, uid, organizationId);
       return { status: 'invalid', data: null, ageMs };
     }
 
@@ -69,7 +82,7 @@ export function readMusicDataCache<T>(
 
     return { status: 'fresh', data: parsed.data, ageMs };
   } catch (error) {
-    storage.removeItem(key);
+    removeMusicDataCache(storage, uid, organizationId);
     return { status: 'invalid', data: null, ageMs: 0 };
   }
 }
@@ -80,8 +93,8 @@ export function writeMusicDataCache<T>(
   organizationId: string,
   data: T,
   nowMs: number = Date.now()
-): void {
-  if (!storage) return;
+): 'saved' | 'quota' | 'unavailable' {
+  if (!storage) return 'unavailable';
 
   const key = getMusicDataCacheKey(uid, organizationId);
   const envelope: CacheEnvelope<T> = {
@@ -95,8 +108,9 @@ export function writeMusicDataCache<T>(
 
   try {
     storage.setItem(key, JSON.stringify(envelope));
+    return 'saved';
   } catch (error) {
-    // Ignore quota or availability errors
+    return (error instanceof DOMException || error instanceof Error) && error.name === 'QuotaExceededError' ? 'quota' : 'unavailable';
   }
 }
 
@@ -106,6 +120,9 @@ export function removeMusicDataCache(
   organizationId: string
 ): void {
   if (!storage) return;
-  const key = getMusicDataCacheKey(uid, organizationId);
-  storage.removeItem(key);
+  try {
+    storage.removeItem(getMusicDataCacheKey(uid, organizationId));
+  } catch {
+    // A blocked storage area must not interrupt an authorized network read.
+  }
 }
