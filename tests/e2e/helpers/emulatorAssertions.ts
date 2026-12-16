@@ -195,3 +195,30 @@ export async function seedVisualFixedFormation(projectName: string) {
   });
   return { id, cleanup: async () => { await ref.delete(); } };
 }
+
+/** Past schedule scoped to a single browser project; emulator only. */
+export async function seedPastScaleForResponsiveClone(projectName: string) {
+  if (!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '')) {
+    throw new Error('Responsive scale fixtures require a local Firestore emulator.');
+  }
+  const db = getDb();
+  const original = await db.collection('scales').doc(`scale_full_cycle_${projectName}`).get();
+  if (!original.exists) throw new Error('Missing canonical E2E schedule fixture.');
+  const source = original.data()!;
+  const id = `scale_responsive_clone_${projectName}`;
+  const ref = db.collection('scales').doc(id);
+  const date = new Date();
+  date.setDate(date.getDate() - 1);
+  const pastDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  await ref.set({
+    ...source,
+    id,
+    date: pastDate,
+    status: 'draft',
+    publishRevision: 0,
+    eventAssignments: [],
+    bandScaleId: null,
+    createdBy: { uid: 'user_leader_a', displayName: 'ResponsavelComNomeMuitoComprido E2E', photoURL: null },
+  });
+  return { id, cleanup: async () => { await ref.delete(); } };
+}
