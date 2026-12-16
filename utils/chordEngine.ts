@@ -964,7 +964,6 @@ export function stripTablatureArtifacts(input: string): string {
     const lines = input.split('\n');
     const result: string[] = [];
     
-    let inTabBlock = false;
 
     // Pattern to detect string tab lines
     const stringTabPattern = /^\s*(?:(?:[eEADGBeBGD])\s*\||##\s*\|)[-0-9hbp/\~\s|().]*$/;
@@ -974,28 +973,17 @@ export function stripTablatureArtifacts(input: string): string {
     // Pattern to detect standard section headers that should break the tab block
     const standardSectionPattern = /^\[?(Intro|Primeira Parte|Segunda Parte|Pré-Refrão|Refrão|Ponte|Final|Ministração|Verso|Interlúdio)[^\]]*\]?$/i;
 
-    // Pattern to detect exact match tab blocks
-    const tabSectionPattern = /^\[?(Tab\s*[:-]?\s*.*|Tab|Tab Intro|Tab - Solo)\]?$/i;
+    // Remove explicit tab headers, never the following musical material.
+    // A heading such as [Tabernáculo] is not a tablature marker.
+    const tabSectionPattern = /^(?:\[(?:Tab|Tablatura)(?:\s*[:-]\s*[^\]]+|\s+[^\]]+)?\]|(?:Tab|Tablatura)(?:\s*[:-]\s*.+|\s+(?:Intro|Solo))?)$/i;
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         const trimmed = line.trim();
         
-        // 1. Check if we are entering a Tab block
-        if (tabSectionPattern.test(trimmed)) {
-            inTabBlock = true;
-            continue; // Skip the tab header
-        }
-        
-        // 2. Check if we hit a standard section, which definitely closes a tab block
-        if (inTabBlock && standardSectionPattern.test(trimmed)) {
-            inTabBlock = false;
-        }
-
-        // 3. If in a tab block, skip standard tab artifact lines
-        if (inTabBlock) {
-            continue; 
-        }
+        // Only discard positively identified technical artifacts. Lyrics and
+        // accompaniment may resume without a new section heading.
+        if (tabSectionPattern.test(trimmed)) continue;
 
         // 4. Also handle loose tab artifacts outside of explicit [Tab - Intro] headers,
         // because sometimes they are left partially processed.
@@ -1017,10 +1005,8 @@ export function stripTablatureArtifacts(input: string): string {
                if (standardSectionPattern.test(adjacentTrimmed)) break;
             }
             if (hasTabAdjacent) {
-                // Also skip any helper chords immediately following "Parte 1 de X"
-                if (i + 1 < lines.length && isChordOnlyLine(lines[i+1])) {
-                   lines[i+1] = ''; // blank it out so it gets skipped
-                }
+                // The heading is a technical helper; its following chord
+                // row can still be the band's harmonic accompaniment.
                 continue;
             }
         }

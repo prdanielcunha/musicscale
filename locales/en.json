@@ -100,7 +100,7 @@
     "import": "Import data"
   },
   "stageDock": {"previous": "Previous song", "exit": "Exit set", "order": "Set order", "scale": "Set", "next": "Next song", "finish": "Finish set", "pause": "Pause scrolling", "play": "Start scrolling", "slower": "Decrease speed", "faster": "Increase speed", "key": "Key", "speed": "Speed"},
-  "readerDesign": {"tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome", "appearance": "Appearance", "fontMono": "Mono", "fontModern": "Modern", "fontEditorial": "Editorial", "lowerKey": "Lower key", "raiseKey": "Raise key", "smallerText": "Decrease text size", "largerText": "Increase text size", "backToTools": "Back to tools", "closeStageTool": "Close tool", "chartText": "Chart text",
+  "readerDesign": {"stageSection": "Stage", "musicSection": "Music and materials", "notation": "Chord notation", "notationMusical": "Musical ♭ ♯", "notationAscii": "Traditional b #", "preview": "Live preview", "previewLyric": "A new song", "fontSignature": "Signature", "tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome", "appearance": "Appearance", "fontMono": "Mono", "fontModern": "Modern", "fontEditorial": "Editorial", "lowerKey": "Lower key", "raiseKey": "Raise key", "smallerText": "Decrease text size", "largerText": "Increase text size", "backToTools": "Back to tools", "closeStageTool": "Close tool", "chartText": "Chart text",
     "continueFlow": "Continue this flow?"},
   "materials": {
     "noScore": "No score",
@@ -955,7 +955,7 @@
     "import_count": "Import {{count}} songs",
     "import_error": "The import was interrupted. Completed songs were preserved and no existing song was overwritten."
   },
-  "technicalParts": {
+  "technicalParts": {"harmonic_base": "Harmonic accompaniment", 
     "tab_setup_summary": "Tuning: {{tuning}} · Capo: {{capo}} · Frets: {{frets}}",
     "tab_tuning_auto": "Automatic",
     "tab_setup": "Instrument setup (optional)",

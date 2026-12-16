@@ -100,7 +100,7 @@
     "import": "Importar dados"
   },
   "stageDock": {"previous": "Música anterior", "exit": "Sair da escala", "order": "Ordem da escala", "scale": "Escala", "next": "Próxima música", "finish": "Concluir escala", "pause": "Pausar rolagem", "play": "Iniciar rolagem", "slower": "Diminuir velocidade", "faster": "Aumentar velocidade", "key": "Tom", "speed": "Vel."},
-  "readerDesign": {"tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo", "appearance": "Aparência", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Diminuir o tom", "raiseKey": "Subir o tom", "smallerText": "Diminuir o texto", "largerText": "Aumentar o texto", "backToTools": "Voltar às ferramentas", "closeStageTool": "Fechar ferramenta", "chartText": "Texto da cifra",
+  "readerDesign": {"stageSection": "Palco", "musicSection": "Música e materiais", "notation": "Notação dos acordes", "notationMusical": "Musical ♭ ♯", "notationAscii": "Tradicional b #", "preview": "Prévia ao vivo", "previewLyric": "Uma nova canção", "fontSignature": "Signature", "tools": "Ferramentas", "fullscreen": "Tela cheia", "metronome": "Metrônomo", "appearance": "Aparência", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Diminuir o tom", "raiseKey": "Subir o tom", "smallerText": "Diminuir o texto", "largerText": "Aumentar o texto", "backToTools": "Voltar às ferramentas", "closeStageTool": "Fechar ferramenta", "chartText": "Texto da cifra",
     "continueFlow": "Quer continuar este fluxo?"},
   "materials": {
     "noScore": "Sem partitura",
@@ -955,7 +955,7 @@
     "import_count": "Importar {{count}} músicas",
     "import_error": "A importação foi interrompida. As músicas já concluídas foram preservadas; nenhuma música existente foi sobrescrita."
   },
-  "technicalParts": {
+  "technicalParts": {"harmonic_base": "Base harmônica", 
     "tab_setup_summary": "Afinação: {{tuning}} · Capotraste: {{capo}} · Casas: {{frets}}",
     "tab_tuning_auto": "Automática",
     "tab_setup": "Configuração do instrumento (opcional)",

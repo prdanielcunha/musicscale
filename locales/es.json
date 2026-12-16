@@ -100,7 +100,7 @@
     "import": "Importar datos"
   },
   "stageDock": {"previous": "Canción anterior", "exit": "Salir del repertorio", "order": "Orden del repertorio", "scale": "Repertorio", "next": "Siguiente canción", "finish": "Concluir repertorio", "pause": "Pausar desplazamiento", "play": "Iniciar desplazamiento", "slower": "Reducir velocidad", "faster": "Aumentar velocidad", "key": "Tono", "speed": "Vel."},
-  "readerDesign": {"tools": "Herramientas", "fullscreen": "Pantalla completa", "metronome": "Metrónomo", "appearance": "Apariencia", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Bajar el tono", "raiseKey": "Subir el tono", "smallerText": "Reducir el texto", "largerText": "Aumentar el texto", "backToTools": "Volver a herramientas", "closeStageTool": "Cerrar herramienta", "chartText": "Texto del cifrado",
+  "readerDesign": {"stageSection": "Escenario", "musicSection": "Música y materiales", "notation": "Notación de acordes", "notationMusical": "Musical ♭ ♯", "notationAscii": "Tradicional b #", "preview": "Vista previa", "previewLyric": "Una nueva canción", "fontSignature": "Signature", "tools": "Herramientas", "fullscreen": "Pantalla completa", "metronome": "Metrónomo", "appearance": "Apariencia", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Bajar el tono", "raiseKey": "Subir el tono", "smallerText": "Reducir el texto", "largerText": "Aumentar el texto", "backToTools": "Volver a herramientas", "closeStageTool": "Cerrar herramienta", "chartText": "Texto del cifrado",
     "continueFlow": "¿Quieres continuar este flujo?"},
   "materials": {
     "noScore": "Sin partitura",
@@ -955,7 +955,7 @@
     "import_count": "Importar {{count}} canciones",
     "import_error": "La importación se interrumpió. Las canciones completadas se conservaron y ninguna canción existente fue sobrescrita."
   },
-  "technicalParts": {
+  "technicalParts": {"harmonic_base": "Base armónica", 
     "tab_setup_summary": "Afinación: {{tuning}} · Cejilla: {{capo}} · Trastes: {{frets}}",
     "tab_tuning_auto": "Automática",
     "tab_setup": "Configuración del instrumento (opcional)",

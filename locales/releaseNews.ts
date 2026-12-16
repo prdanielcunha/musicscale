@@ -1,5 +1,29 @@
 export const releaseNewsTranslations = {
   pt: {
+    readerBeta012: {
+      "title": "Sua cifra, do seu jeito",
+      "description": "Personalize fontes, cores e notação musical com prévia instantânea. As tablaturas mantêm a base harmônica visível para toda a banda.",
+      "appearance": {
+        "how": "Abra uma música em Performance, toque em Ferramentas e expanda Aparência. Confira a prévia antes de voltar à cifra."
+      },
+      "refinements": {
+        "title": "Integridade musical e navegação",
+        "items": [
+          {
+            "date": "15/12",
+            "text": "A importação preserva versos e acordes após marcadores de tablatura."
+          },
+          {
+            "date": "15/12",
+            "text": "Sugestões de reparo por IA são rejeitadas quando a verificação detecta perda de conteúdo protegido."
+          },
+          {
+            "date": "15/12",
+            "text": "Formações preservam o rascunho ao cancelar a confirmação de saída."
+          }
+        ]
+      }
+    },
     recoveryBeta0116: {
       refinements: {
         title: "Restauração e equipe",
@@ -269,6 +293,30 @@ export const releaseNewsTranslations = {
     },
   },
   en: {
+    readerBeta012: {
+      "title": "Your chart, your way",
+      "description": "Customize fonts, colors and musical notation with a live preview. Tablature keeps harmonic accompaniment visible for the entire band.",
+      "appearance": {
+        "how": "Open a song in Performance, choose Tools and expand Appearance. Check the preview before returning to the chart."
+      },
+      "refinements": {
+        "title": "Musical integrity and navigation",
+        "items": [
+          {
+            "date": "15/12",
+            "text": "Import preserves sung lines and chords following tablature markers."
+          },
+          {
+            "date": "15/12",
+            "text": "AI repair suggestions are rejected when the integrity check detects lost protected content."
+          },
+          {
+            "date": "15/12",
+            "text": "Band formations retain the draft when the exit confirmation is cancelled."
+          }
+        ]
+      }
+    },
     recoveryBeta0116: {
       refinements: {
         title: "Restore and team search",
@@ -538,6 +586,30 @@ export const releaseNewsTranslations = {
     },
   },
   es: {
+    readerBeta012: {
+      "title": "Tu cifrado, a tu manera",
+      "description": "Personaliza fuentes, colores y notación musical con vista previa instantánea. Las tablaturas mantienen visible la base armónica para toda la banda.",
+      "appearance": {
+        "how": "Abre una canción en Performance, entra en Herramientas y expande Apariencia. Revisa la vista previa antes de volver al cifrado."
+      },
+      "refinements": {
+        "title": "Integridad musical y navegación",
+        "items": [
+          {
+            "date": "15/12",
+            "text": "La importación conserva versos y acordes después de marcadores de tablatura."
+          },
+          {
+            "date": "15/12",
+            "text": "Se rechazan las sugerencias de IA cuando la comprobación detecta pérdida de contenido protegido."
+          },
+          {
+            "date": "15/12",
+            "text": "Las formaciones conservan el borrador al cancelar la confirmación de salida."
+          }
+        ]
+      }
+    },
     recoveryBeta0116: {
       refinements: {
         title: "Restauración y equipo",

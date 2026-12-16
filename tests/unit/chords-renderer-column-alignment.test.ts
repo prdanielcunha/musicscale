@@ -41,6 +41,21 @@ describe('ChordsRenderer column alignment', () => {
       .toBe('    Linha um');
   });
 
+  it('shares musical glyphs and selected fixed-width font between preview and live chart', () => {
+    const source = fs.readFileSync('components/songs/ChordsViewerModal.tsx', 'utf8');
+    expect(source).toContain('data-testid="reader-appearance-preview"');
+    expect(source.match(/fontFamily: readerFont.stack/g)?.length).toBeGreaterThanOrEqual(4);
+    expect(source).toContain('<MusicalChordLine value={line.content} preserveRow notation={readerNotation} />');
+    expect(source).toContain('font-signature');
+    expect(source).not.toContain('handleSettingsChange(defaultSettings); updateTablaturePreference(false)');
+    for (const lang of ['pt', 'en', 'es']) {
+      const messages = JSON.parse(fs.readFileSync(`locales/${lang}.json`, 'utf8'));
+      expect(messages.readerDesign.preview).toBeTruthy();
+      expect(messages.readerDesign.previewLyric).toBeTruthy();
+      expect(messages.readerDesign.fontSignature).toBeTruthy();
+    }
+  });
+
   it('uses the same monospaced column metrics in both reusable and live Performance renderers', () => {
     const reusableRenderer = fs.readFileSync('components/songs/ChordsRenderer.tsx', 'utf8');
     const performanceRenderer = fs.readFileSync('components/songs/ChordsViewerModal.tsx', 'utf8');

@@ -8,6 +8,7 @@ test('formation draft survives dismissed Escape and Back, then restores focus on
   await trigger.click();
   const name = page.locator('#fixed-scale-form #name');
   await name.fill('Ensaio');
+  await expect.poll(() => page.evaluate(() => !!history.state.usr?.formationParent)).toBe(true);
   const confirm = async (action: () => Promise<unknown>, discard: boolean) => {
     const answer = page.waitForEvent('dialog').then(async dialog => {
       if (discard) await dialog.accept();
