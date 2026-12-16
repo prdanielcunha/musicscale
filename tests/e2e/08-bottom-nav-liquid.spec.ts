@@ -108,8 +108,15 @@ test.describe('BottomNav Liquid Glass', () => {
     // The compact dock expands automatically when the scroll comes to rest.
     await expect(nav).toHaveAttribute('data-compact', 'false', { timeout: 4000 });
     await expect(createBtn.locator('span')).toHaveCSS('opacity', '1');
-    await scrollArea.evaluate(el => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')); });
-    await scrollArea.evaluate(el => { el.scrollTop = 180; el.dispatchEvent(new Event('scroll')); });
+    // The main workspace may use smooth scrolling. A second scroll must
+    // actually reach the top before starting the next downward gesture.
+    await scrollArea.evaluate(el => { el.scrollTo({ top: 0, behavior: 'instant' }); });
+    await expect.poll(() => scrollArea.evaluate(el => el.scrollTop)).toBe(0);
+    await scrollArea.evaluate(el => new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }));
+    await scrollArea.evaluate(el => { el.scrollTo({ top: 180, behavior: 'instant' }); });
+    await expect.poll(() => scrollArea.evaluate(el => el.scrollTop)).toBeGreaterThanOrEqual(92);
     await expect(nav).toHaveAttribute('data-compact', 'true');
 
     // The compact icon retains its accessible name, touch target and dialog.
