@@ -1616,7 +1616,7 @@ const ModernScaleForm: React.FC<ModernScaleFormProps> = ({
                    const isSelected = formData.musicScaleId === ms.id;
                    const dateObj = new Date(ms.date + "T00:00:00");
                    const day = dateObj.getDate().toString().padStart(2, "0");
-                   const month = dateObj.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "").toUpperCase();
+                   const month = dateObj.toLocaleDateString(i18n.resolvedLanguage || i18n.language || "pt-BR", { month: "short" }).replace(".", "").toUpperCase();
                    
                    return (
                       <div 
@@ -1779,7 +1779,7 @@ const ModernScaleForm: React.FC<ModernScaleFormProps> = ({
                   <span className="text-[10px] text-slate-400 uppercase font-bold tracking-widest">{t('scaleModal.date')}</span>
                   <span className="text-[13px] font-bold text-white">
                     {formData.date ? new Date(formData.date + "T12:00:00").toLocaleDateString(
-                      i18n.language === "es" ? "es-ES" : i18n.language === "en" ? "en-US" : "pt-BR", 
+                      i18n.resolvedLanguage || i18n.language || "pt-BR", 
                       { day: "2-digit", month: "2-digit", year: "numeric" }
                     ) : "-"}
                     {formData.time ? ` ${t('notifications.atTime', 'às')} ${formData.time}` : ""}
@@ -1836,7 +1836,7 @@ const ModernScaleForm: React.FC<ModernScaleFormProps> = ({
                         })}
                       </ul>
                     ) : (
-                      <span className="text-sm text-slate-400 italic">Nenhum integrante selecionado</span>
+                      <span className="text-sm text-slate-400 italic">{t("scaleModal.noMembersSelected")}</span>
                     )}
                   </div>
                 )}
