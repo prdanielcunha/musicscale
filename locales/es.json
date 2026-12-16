@@ -1344,6 +1344,7 @@
     "selectedSongsCount_one": "1 canción seleccionada",
     "selectedSongsCount_zero": "0 canciones seleccionadas",
     "noSongsSelected": "Ninguna canción seleccionada",
+    "noMembersSelected": "Ningún integrante seleccionado",
     "noSongsSelectedDescription": "Elige canciones de la biblioteca para armar el repertorio.",
     "addMoreSongs": "Agregar más canciones",
     "viewSetlist": "Ver repertorio",
