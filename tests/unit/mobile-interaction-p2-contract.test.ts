@@ -45,7 +45,7 @@ describe('mobile interaction P2 contract', () => {
     expect(privateApp).not.toContain('md:hidden bg-[radial-gradient');
     expect(privateApp).not.toContain('blur-[140px]');
     expect(privateApp).not.toContain('blur-[160px]');
-    expect(canvasCss).toMatch(/\.ms-app-shell\s*\{[^}]*background-image:\s*radial-gradient/s);
+    expect(canvasCss).toMatch(/\.ms-app-shell\s*\{[^}]*background-image:\s*linear-gradient/s);
     expect(canvasCss).toContain('background-size: 100% 100%');
     expect(canvasCss).toContain('prefers-contrast: more');
     expect(read('pages/LibraryPage.tsx')).toContain('overflow-x-hidden bg-slate-50 dark:bg-transparent pb-24');
@@ -64,7 +64,7 @@ describe('mobile interaction P2 contract', () => {
     expect(bottomNav).not.toContain('backdrop-blur-[16px]');
     const dockCss = read('components/layout/adaptive-dock.css');
     expect(bottomNav).toContain('ms-adaptive-dock pointer-events-auto');
-    expect(dockCss).toMatch(/\.ms-adaptive-dock\s*\{[^}]*background: linear-gradient\(160deg, #1b303d, #111822 56%, #090d15\)/s);
+    expect(dockCss).toMatch(/\.ms-adaptive-dock\s*\{[^}]*background: linear-gradient\(160deg, #151619, #101114 56%, #08090b\)/s);
     expect(dockCss).toContain('@supports');
     expect(dockCss).toContain('backdrop-filter: blur(14px) saturate(125%)');
     expect(dockCss).toContain('prefers-reduced-transparency: reduce');
