@@ -1,5 +1,25 @@
 export const releaseNewsTranslations = {
   pt: {
+    stageNavigationBeta013: {
+      "title": "Palco sempre à mão",
+      "description": "Uma navegação translúcida que se adapta à rolagem e controles de cifra que você pode manter visíveis durante a apresentação.",
+      "stage": {
+        "how": "Abra uma cifra em Performance e ative Fixar controles de palco em Ferramentas. Nas páginas gerais, a navegação se compacta ao rolar e volta ao repousar."
+      },
+      "refinements": {
+        "title": "Navegação e palco",
+        "items": [
+          {
+            "date": "16/12",
+            "text": "A barra inferior usa vidro localizado e retorna ao tamanho completo após a rolagem nas páginas gerais."
+          },
+          {
+            "date": "16/12",
+            "text": "Os controles fixados permanecem visíveis durante a sessão; a ordem da escala e os controles em foco também suspendem o ocultamento automático."
+          }
+        ]
+      }
+    },
     readerBeta012: {
       "title": "Sua cifra, do seu jeito",
       "description": "Personalize fontes, cores e notação musical com prévia instantânea. As tablaturas mantêm a base harmônica visível para toda a banda.",
@@ -293,6 +313,26 @@ export const releaseNewsTranslations = {
     },
   },
   en: {
+    stageNavigationBeta013: {
+      "title": "Stage controls at your fingertips",
+      "description": "Translucent navigation adapts to scrolling, and you can keep chord reader controls visible during a performance.",
+      "stage": {
+        "how": "Open a chart in Performance and enable Pin stage controls in Tools. On general pages, navigation compacts during scrolling and expands at rest."
+      },
+      "refinements": {
+        "title": "Navigation and stage",
+        "items": [
+          {
+            "date": "16/12",
+            "text": "The bottom bar uses bounded glass and returns to full size after scrolling on general pages."
+          },
+          {
+            "date": "16/12",
+            "text": "Pinned controls remain visible during the session; setlist order and focused controls also suspend automatic hiding."
+          }
+        ]
+      }
+    },
     readerBeta012: {
       "title": "Your chart, your way",
       "description": "Customize fonts, colors and musical notation with a live preview. Tablature keeps harmonic accompaniment visible for the entire band.",
@@ -586,6 +626,26 @@ export const releaseNewsTranslations = {
     },
   },
   es: {
+    stageNavigationBeta013: {
+      "title": "El escenario al alcance de tu mano",
+      "description": "La navegación translúcida se adapta al desplazamiento y puedes mantener visibles los controles del cifrado durante la presentación.",
+      "stage": {
+        "how": "Abre un cifrado en Performance y activa Fijar controles de escenario en Herramientas. En páginas generales, la navegación se compacta al desplazarse y se expande en reposo."
+      },
+      "refinements": {
+        "title": "Navegación y escenario",
+        "items": [
+          {
+            "date": "16/12",
+            "text": "La barra inferior usa vidrio localizado y recupera su tamaño completo al terminar el desplazamiento en páginas generales."
+          },
+          {
+            "date": "16/12",
+            "text": "Los controles fijados permanecen visibles durante la sesión; el orden de la lista y los controles enfocados también suspenden la ocultación automática."
+          }
+        ]
+      }
+    },
     readerBeta012: {
       "title": "Tu cifrado, a tu manera",
       "description": "Personaliza fuentes, colores y notación musical con vista previa instantánea. Las tablaturas mantienen visible la base armónica para toda la banda.",

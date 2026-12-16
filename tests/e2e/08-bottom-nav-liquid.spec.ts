@@ -95,8 +95,29 @@ test.describe('BottomNav Liquid Glass', () => {
     for (const link of [painelLink, musicasLink, escalasLink, bibliotecaLink]) {
       await expect(link.locator('span')).toHaveCSS('opacity', '0');
     }
+    const material = nav.getByTestId('adaptive-dock-material');
+    const optical = await material.evaluate(el => {
+      const style = getComputedStyle(el);
+      return { supported: CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'),
+        filter: style.getPropertyValue('backdrop-filter') || style.getPropertyValue('-webkit-backdrop-filter') };
+    });
+    if (optical.supported) expect(optical.filter).toContain('blur(14px)');
     const createDecoration = nav.getByTestId('mobile-create-highlight');
     expect(await createDecoration.evaluate(el => getComputedStyle(el, '::before').content)).toBe('none');
+
+    // The compact dock expands automatically when the scroll comes to rest.
+    await expect(nav).toHaveAttribute('data-compact', 'false', { timeout: 4000 });
+    await expect(createBtn.locator('span')).toHaveCSS('opacity', '1');
+    // The main workspace may use smooth scrolling. A second scroll must
+    // actually reach the top before starting the next downward gesture.
+    await scrollArea.evaluate(el => { el.scrollTo({ top: 0, behavior: 'instant' }); });
+    await expect.poll(() => scrollArea.evaluate(el => el.scrollTop)).toBe(0);
+    await scrollArea.evaluate(el => new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }));
+    await scrollArea.evaluate(el => { el.scrollTo({ top: 180, behavior: 'instant' }); });
+    await expect.poll(() => scrollArea.evaluate(el => el.scrollTop)).toBeGreaterThanOrEqual(92);
+    await expect(nav).toHaveAttribute('data-compact', 'true');
 
     // The compact icon retains its accessible name, touch target and dialog.
     await createBtn.click();

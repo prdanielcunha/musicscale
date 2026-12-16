@@ -35,7 +35,7 @@ describe('mobile interaction P2 contract', () => {
     expect(presenter).toContain("pathname.startsWith('/stage-tools')");
   });
 
-  it('limits mobile blur to the compact black glass header and keeps other chrome lightweight', () => {
+  it('limits mobile blur to the bounded header and adaptive dock with opaque fallback', () => {
     const privateApp = read('PrivateApp.tsx');
     const header = read('components/layout/Header.tsx');
     const bottomNav = read('components/layout/BottomNav.tsx');
@@ -54,7 +54,18 @@ describe('mobile interaction P2 contract', () => {
 
     expect(bottomNav).not.toContain('backdrop-blur-[24px]');
     expect(bottomNav).not.toContain('backdrop-blur-[16px]');
-    expect(bottomNav).toContain('rgba(24,24,29,0.98)');
+    const dockCss = read('components/layout/adaptive-dock.css');
+    expect(bottomNav).toContain('ms-adaptive-dock pointer-events-auto');
+    expect(dockCss).toMatch(/\.ms-adaptive-dock\s*\{[^}]*background: linear-gradient\(160deg, #1b303d, #111822 56%, #090d15\)/s);
+    expect(dockCss).toContain('@supports');
+    expect(dockCss).toContain('backdrop-filter: blur(14px) saturate(125%)');
+    expect(dockCss).toContain('prefers-reduced-transparency: reduce');
+    expect(dockCss).toContain('prefers-contrast: more');
+    expect(dockCss).toContain('forced-colors: active');
+    expect(dockCss).toContain('backdrop-filter: none');
+    const blurSizes = [...dockCss.matchAll(/backdrop-filter:\s*blur\((\d+)px\)/g)].map(match => Number(match[1]));
+    expect(blurSizes.length).toBeGreaterThan(0);
+    expect(blurSizes.every(size => size <= 14)).toBe(true);
   });
 
   it('keeps the release modal mobile surface opaque and its close transition short', () => {

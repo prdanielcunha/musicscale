@@ -7,6 +7,14 @@ import type { ReleaseAction } from './appRelease';
  */
 export const PINNED_PRODUCT_HIGHLIGHTS = [
   {
+    id: 'stageNavigation',
+    translationKey: 'stageNavigationBeta013',
+    titleKey: 'releaseNews.stageNavigationBeta013.title',
+    descriptionKey: 'releaseNews.stageNavigationBeta013.description',
+    howKey: 'releaseNews.stageNavigationBeta013.stage.how',
+    action: { kind: 'internal', to: '/songs' },
+  },
+  {
     id: 'reader',
     translationKey: 'readerBeta012',
     titleKey: 'releaseNews.readerBeta012.title',
@@ -52,6 +60,7 @@ export const PINNED_PRODUCT_HIGHLIGHTS = [
  * published, localized release copy rather than speculative marketing text.
  */
 export const RELEASE_DETAIL_GROUPS = [
+  'stageNavigationBeta013',
   'readerBeta012',
   'recoveryBeta0116',
   'libraryStabilityBeta0115',
