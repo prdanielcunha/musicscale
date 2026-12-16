@@ -1,3 +1,6 @@
+MusicScale 0.13.0-beta.1 — candidata 16/12/2026
+Revisão visual: fundo ambiente contínuo personalizável no modo Black, preservação dos materiais dos cards, cabeçalho integrado e botão Clonar responsivo nas escalas (#674/#675). Tema claro global não habilitado. Publicar somente após QA integral combinado, certificação da versão anterior, review, promoção assistida e smoke/manifesto/API. Sem mudança em IAM, Rules, billing ou migração.
+
 MusicScale 0.13.0-beta.0 — candidata 16/12/2026
 Dock adaptativo translúcido com fallback acessível e expansão em repouso; fixação opcional dos controles da cifra, foco e ordem da escala (#668/#671). Preserva a release 0.12.0-beta.0 e documentação vigente. Publicar somente após QA integral no SHA exato, review, promoção assistida e smoke/manifesto/API. Sem alteração de IAM, Rules, billing ou migração.
 

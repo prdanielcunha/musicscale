@@ -1,4 +1,5 @@
 {
+  "ambientAppearance": {"title":"Background appearance","description":"Choose an ambient color. MusicScale softens the tint to keep the background dark and cards readable. Saved on this device.","color":"Ambient color","reset":"Restore MusicScale default"},
   "supportReport": {
     "title": "Support summary",
     "hint": "Share only this summary. Counts cover up to 50 events in this session.",
@@ -1405,6 +1406,7 @@
     "bandOptionLabel_one": "Schedule {{name}}, {{date}}, {{count}} member",
     "bandOptionLabel_other": "Schedule {{name}}, {{date}}, {{count}} members",
     "cloneTitle": "Clone schedule",
+    "cloneAction": "Clone",
     "cloneUsingTemplate": "Using “{{name}}” as a template. Adjust the details below before creating the copy.",
     "cloneWillCopy": "Will be copied",
     "cloneSongs_one": "{{count}} song",

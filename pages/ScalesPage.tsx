@@ -567,11 +567,11 @@ const ScaleCard: React.FC<{
         </div>
 
         {/* Actions / Meta Block */}
-        <div className="shrink-0 w-full sm:w-auto sm:min-w-[140px] flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-3 pt-4 sm:pt-0 border-t border-black/[0.04] dark:border-white/[0.06] sm:border-0 mt-2 sm:mt-0 relative z-20">
+        <div className="shrink-0 min-w-0 w-full sm:w-auto sm:min-w-[140px] flex flex-row flex-wrap sm:flex-nowrap sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-3 pt-4 sm:pt-0 border-t border-black/[0.04] dark:border-white/[0.06] sm:border-0 mt-2 sm:mt-0 relative z-20">
            
-           <div className="flex flex-col items-start sm:items-end">
+           <div className="flex min-w-0 max-w-full flex-col items-start sm:items-end">
               {organization && (
-                  <span className="text-[10px] md:text-[9px] font-bold tracking-[0.2em] text-slate-400 dark:text-white/40 uppercase mb-1">{organization.name}</span>
+                  <span className="max-w-full break-words text-[10px] md:text-[9px] font-bold tracking-[0.2em] text-slate-400 dark:text-white/40 uppercase mb-1">{organization.name}</span>
               )}
               {scale.createdBy?.displayName && (
                   <div className="flex items-center gap-1.5 text-[11px] md:text-[12px] font-medium text-slate-500 dark:text-white/60">
@@ -583,7 +583,7 @@ const ScaleCard: React.FC<{
            </div>
 
            <Can I="musicscale.scales.manage">
-               <div className="flex items-center gap-1 mt-1">
+               <div className="flex max-w-full flex-wrap items-center justify-end gap-1 mt-1 ml-auto sm:ml-0">
                    {onEdit && (
                        <button
                            onClick={(e) => { e.stopPropagation(); onEdit(scale); }}
@@ -603,15 +603,17 @@ const ScaleCard: React.FC<{
                        </button>
                    )}
                    {isPast && onClone && (
-                       <div className="ml-1" onClick={(e) => { e.stopPropagation(); onClone(scale); }}>
-                          <Button
-                             variant="secondary"
-                             className="min-h-11 px-3 rounded-lg flex items-center justify-center gap-1.5 text-[11px] font-bold tracking-[0.1em] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-white/80 hover:bg-white dark:hover:bg-white/10 bg-white/50 dark:bg-transparent transition-all shadow-sm active:scale-95 uppercase"
-                          >
-                             <Copy className="w-3 h-3" />
-                             {t("scaleModal.cloneTitle")}
-                          </Button>
-                       </div>
+                       <button
+                           type="button"
+                           data-testid={`clone-music-scale-${scale.id}`}
+                           aria-label={t("scaleModal.cloneTitle")}
+                           title={t("scaleModal.cloneTitle")}
+                           onClick={(e) => { e.stopPropagation(); onClone(scale); }}
+                           className="size-11 shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400 bg-white/50 dark:bg-white/5 hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800 dark:text-white/60 dark:hover:text-white border border-transparent dark:border-white/5 hover:border-black/5 dark:hover:border-white/10 transition-all shadow-sm active:scale-95 xl:w-auto xl:px-3"
+                       >
+                           <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                           <span className="hidden xl:inline whitespace-nowrap text-xs font-semibold">{t("scaleModal.cloneAction")}</span>
+                       </button>
                    )}
                </div>
            </Can>

@@ -45,6 +45,15 @@
   }
 }
 
+/* At rest the header is part of the ambient canvas. Once content scrolls
+   underneath it, preserve the existing dark glass for text legibility. */
+.ms-app-shell .ms-v3-header:not(.is-scrolled) {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
 /* Tablet/iPad is a deliberate workspace mode, not a stretched phone. The existing
    compact sidebar becomes a floating rail; content keeps a readable central
    measure and contextual drawers may occupy the right edge. */
