@@ -25,3 +25,9 @@ export function getAmbientPalette(value: unknown, mode: 'dark' | 'light' = 'dark
     mid: tint === DEFAULT_THEME_TINT ? '#10232b' : mix('#090a0d', tint, .10),
   };
 }
+
+export const THEME_MODE_STORAGE = 'musicscale:theme-mode:v1';
+export type AppearanceMode = 'dark' | 'light';
+export function normalizeAppearanceMode(value: unknown): AppearanceMode {
+  return value === 'light' ? 'light' : 'dark';
+}

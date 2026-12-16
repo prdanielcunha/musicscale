@@ -65,6 +65,7 @@ const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps>(({
     return (
       <a
         ref={ref as React.Ref<HTMLAnchorElement>}
+        data-ms-button-variant={variant}
         className={combinedClasses}
         {...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
       >
@@ -76,7 +77,8 @@ const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonProps>(({
   return (
     <button
       ref={ref as React.Ref<HTMLButtonElement>}
-      className={combinedClasses}
+      data-ms-button-variant={variant}
+        className={combinedClasses}
       {...(props as React.ButtonHTMLAttributes<HTMLButtonElement>)}
     >
       {content}

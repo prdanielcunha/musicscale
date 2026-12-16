@@ -157,8 +157,8 @@ const resizeImage = (file: File): Promise<string> => {
 
 const ProfilePage: React.FC = () => {
   const { t, i18n } = useTranslation();
-  const { tintColor, setTintColor } = useTheme();
-  const ambient = getAmbientPalette(tintColor);
+  const { theme, setTheme, tintColor, setTintColor } = useTheme();
+  const ambient = getAmbientPalette(tintColor, theme === 'light' ? 'light' : 'dark');
   const { showToast } = useToast();
   const [diagnosticsResult, setDiagnosticsResult] = useState<any>(null);
   const [missingRuntimeKeys, setMissingRuntimeKeys] = useState<string[]>([]);
@@ -1124,15 +1124,23 @@ const ProfilePage: React.FC = () => {
 
           <Card padding="none" className="overflow-hidden">
             <section aria-label={t("ambientAppearance.title")} className="p-5 space-y-4">
-              <h3 className="font-semibold text-white">{t("ambientAppearance.title")}</h3>
-              <p className="text-sm text-slate-400">{t("ambientAppearance.description")}</p>
+              <h3 className="font-semibold text-slate-900 dark:text-white">{t("ambientAppearance.title")}</h3>
+              <p className="text-sm text-slate-600 dark:text-slate-400">{t("ambientAppearance.description")}</p>
+              <div role="group" aria-label={t("ambientAppearance.mode")} className="grid grid-cols-2 gap-2">
+                {(["dark", "light"] as const).map(mode => (
+                  <button key={mode} type="button" aria-pressed={theme === mode} onClick={() => setTheme(mode)}
+                    className={`min-h-11 rounded-xl border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-primary ${theme === mode ? "border-primary bg-primary/10 text-primary dark:text-primary-light" : "border-slate-200 bg-slate-50 text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"}`}>
+                    {t(mode === "dark" ? "ambientAppearance.dark" : "ambientAppearance.light")}
+                  </button>
+                ))}
+              </div>
               <div aria-hidden="true" className="h-20 rounded-xl border border-white/10" style={{ background: `radial-gradient(ellipse 125% 120% at 0% 0%, ${ambient.top}, ${ambient.mid} 45%, ${ambient.base} 85%)` }} />
               <div className="flex items-center justify-between gap-3">
-                <label htmlFor="ambient-theme-tint" className="text-sm text-slate-200">{t("ambientAppearance.color")}</label>
+                <label htmlFor="ambient-theme-tint" className="text-sm text-slate-700 dark:text-slate-200">{t("ambientAppearance.color")}</label>
                 <input id="ambient-theme-tint" type="color" value={tintColor} onChange={event => setTintColor(event.target.value)}
                   className="h-11 w-16 rounded-xl border border-white/20 bg-white/5 p-1 focus-visible:outline-2 focus-visible:outline-sky-300" />
               </div>
-              <button type="button" onClick={() => setTintColor(DEFAULT_THEME_TINT)} className="min-h-11 text-sm font-medium text-sky-200 focus-visible:outline-2 focus-visible:outline-sky-300">{t("ambientAppearance.reset")}</button>
+              <button type="button" onClick={() => setTintColor(DEFAULT_THEME_TINT)} className="min-h-11 text-sm font-medium text-blue-700 dark:text-sky-200 focus-visible:outline-2 focus-visible:outline-sky-300">{t("ambientAppearance.reset")}</button>
             </section>
           </Card>
 
