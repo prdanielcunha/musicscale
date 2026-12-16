@@ -1405,6 +1405,7 @@
     "bandOptionLabel_one": "Escala {{name}}, {{date}}, {{count}} integrante",
     "bandOptionLabel_other": "Escala {{name}}, {{date}}, {{count}} integrantes",
     "cloneTitle": "Clonar escala",
+    "cloneAction": "Clonar",
     "cloneUsingTemplate": "Usando “{{name}}” como modelo. Ajuste os dados abaixo antes de criar a cópia.",
     "cloneWillCopy": "Será copiado",
     "cloneSongs_one": "{{count}} música",
