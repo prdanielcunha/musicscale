@@ -21,8 +21,8 @@ export function getAmbientPalette(value: unknown, mode: 'dark' | 'light' = 'dark
   }
   return {
     base: '#090a0d',
-    top: tint === DEFAULT_THEME_TINT ? '#12343e' : mix('#10151c', tint, .24),
-    mid: tint === DEFAULT_THEME_TINT ? '#10232b' : mix('#090a0d', tint, .10),
+    top: tint === DEFAULT_THEME_TINT ? '#0b262b' : mix('#0b1015', tint, .14),
+    mid: tint === DEFAULT_THEME_TINT ? '#0b1418' : mix('#090a0d', tint, .045),
   };
 }
 
