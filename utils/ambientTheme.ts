@@ -31,3 +31,10 @@ export type AppearanceMode = 'dark' | 'light';
 export function normalizeAppearanceMode(value: unknown): AppearanceMode {
   return value === 'light' ? 'light' : 'dark';
 }
+
+// The native browser chrome cannot render the application's two-dimensional
+// gradient. Match the actual horizontal top edge independently of the base.
+export function getAmbientChrome(value: unknown, mode: AppearanceMode = 'dark') {
+  const palette = getAmbientPalette(value, mode);
+  return { top: mix(palette.base, palette.top, mode === 'light' ? .60 : .48), bottom: palette.base };
+}
