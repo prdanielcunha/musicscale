@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useLayoutEffect, ReactNode, useMemo, useState, useCallback } from 'react';
-import { AMBIENT_TINT_STORAGE, DEFAULT_THEME_TINT, THEME_MODE_STORAGE, normalizeAmbientTint, normalizeAppearanceMode, getAmbientPalette } from '../utils/ambientTheme';
+import { AMBIENT_TINT_STORAGE, DEFAULT_THEME_TINT, THEME_MODE_STORAGE, normalizeAmbientTint, normalizeAppearanceMode, getAmbientPalette, getAmbientChrome } from '../utils/ambientTheme';
 
 export type ThemeMode = 'light' | 'dark' | 'tinted';
 
@@ -43,6 +43,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   useLayoutEffect(() => {
     const root = document.documentElement;
     const palette = getAmbientPalette(tintColor, theme);
+    const chrome = getAmbientChrome(tintColor, theme);
     const colors = theme === 'light' ? LIGHT_THEME : DARK_THEME;
     const previousMode = root.getAttribute('data-ms-theme');
     const previousDark = root.classList.contains('dark');
@@ -52,6 +53,7 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       '--ms-ambient-top': palette.top,
       '--ms-ambient-mid': palette.mid,
       '--ms-ambient-base': palette.base,
+      '--ms-ambient-edge': chrome.top,
     };
     for (const [name, value] of Object.entries(colors)) {
       properties['--color-' + name] = value;
@@ -63,7 +65,9 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     root.setAttribute('data-ms-theme', theme);
     root.classList.toggle('dark', theme === 'dark');
     for (const [name, value] of Object.entries(properties)) root.style.setProperty(name, value);
-    themeMeta?.setAttribute('content', palette.top);
+    // Legacy Safari/Android use a single tint for browser chrome. Keep the
+    // Black fallback neutral; modern Safari samples the separate edge elements.
+    themeMeta?.setAttribute('content', chrome.bottom);
     return () => {
       root.classList.toggle('dark', previousDark);
       if (previousMode === null) root.removeAttribute('data-ms-theme');
