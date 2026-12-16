@@ -12,7 +12,7 @@
   --ms-stroke-strong: rgba(36, 55, 79, .23);
   --ms-text: #162237;
   --ms-text-secondary: #47566b;
-  --ms-text-tertiary: #526278;
+  --ms-text-tertiary: #455367;
   --ms-blue: #2754b7;
   --ms-action: #2a59cc;
   --ms-focus: #315fc5;
@@ -43,6 +43,10 @@
   --ms-positive: #38d996;
   --ms-warning: #f2b84b;
   --ms-danger: #ff6868;
+  --app-bg: #050507;
+  --app-surface: #0d0d11;
+  --color-background: #050507;
+  --color-surface: #0d0d11;
   --app-primary: #4f8cff;
   --app-primary-light: #7aa8ff;
   --app-primary-dark: #376fd6;
@@ -74,8 +78,8 @@
 :root[data-ms-theme="light"] :is(input,select,textarea):focus:not(:where(.ms-black-material,.ms-black-material *)) {
   background-color: #fff;
 }
-:root[data-ms-theme="light"] :is(input,textarea)::placeholder {
-  color: #526278;
+:root[data-ms-theme="light"] :is(input,textarea):not(:where(.ms-black-material,.ms-black-material *))::placeholder {
+  color: #455367;
 }
 :root[data-ms-theme="light"] [data-ms-button-variant="secondary"]:not(:where(.ms-black-material,.ms-black-material *)) {
   background: #edf2f8; border-color: var(--ms-stroke); color: #25364d;

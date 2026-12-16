@@ -20,7 +20,7 @@ describe('light material system', () => {
     for (const tint of ['#000000','#ffffff','#ff0000','#00ff00','#0000ff','#ff00ff',DEFAULT_THEME_TINT]) {
       const palette = getAmbientPalette(tint, 'light');
       for (const surface of Object.values(palette)) {
-        for (const ink of ['#162237','#47566b','#526278']) expect(ratio(ink, surface)).toBeGreaterThanOrEqual(4.5);
+        for (const ink of ['#162237','#47566b','#455367']) expect(ratio(ink, surface)).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
