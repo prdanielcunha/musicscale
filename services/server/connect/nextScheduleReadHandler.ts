@@ -160,6 +160,8 @@ export function createConnectNextScheduleReadHandler(
     const organizationId = getHeader(req, 'x-organization-id');
     const locale = normalizeLocale(getHeader(req, 'accept-language'));
     const scope = getHeader(req, 'x-connect-schedule-scope');
+    // Only this list/read endpoint accepts upcoming; repertoire/presence day scopes stay unchanged.
+    const upcoming = scope === 'upcoming';
 
     if (bearerResolution.ok === false) {
       return res.status(401).json({
@@ -181,7 +183,7 @@ export function createConnectNextScheduleReadHandler(
       });
     }
 
-    if (scope && !isConnectScheduleScope(scope)) {
+    if (scope && !upcoming && !isConnectScheduleScope(scope)) {
       return res.status(400).json({ success: false, code: 'INVALID_SCHEDULE_SCOPE', auditId });
     }
 
@@ -248,22 +250,32 @@ export function createConnectNextScheduleReadHandler(
         scales: snapshot.scales,
         bandScales: snapshot.bandScales,
         nowMs: now(),
-        scope,
+        scope: upcoming ? undefined : scope,
       };
       if (scope) {
-        const schedules = Array.from(assignedSchedules(selectionInput), ({ scale, functionNames }) => ({
-          id: scale.id, organizationId, date: scale.date || null, time: scale.time || null,
-          functionNames, deepLink: `/scales/${encodeURIComponent(scale.id)}`,
-        }));
+        // Collect one extra row to signal truncation without projecting every assignment.
+        const schedules = [];
+        for (const { scale, functionNames } of assignedSchedules(selectionInput)) {
+          schedules.push({
+            id: scale.id, organizationId, date: scale.date || null, time: scale.time || null,
+            functionNames, deepLink: `/scales/${encodeURIComponent(scale.id)}`,
+          });
+          if (schedules.length === 11) break;
+        }
         const summaries = {
           'pt-BR': ['Estas são suas escalas para o dia solicitado.', 'Não encontrei escalas atribuídas a você para o dia solicitado.'],
           en: ['These are your schedules for the requested day.', 'I found no schedules assigned to you for the requested day.'],
           es: ['Estos son tus turnos para el día solicitado.', 'No encontré turnos asignados a ti para el día solicitado.'],
         };
+        const upcomingSummaries = {
+          'pt-BR': ['Estas são suas próximas escalas.', 'Não encontrei próximas escalas atribuídas a você.'],
+          en: ['These are your upcoming schedules.', 'I found no upcoming schedules assigned to you.'],
+          es: ['Estos son tus próximos turnos.', 'No encontré próximos turnos asignados a ti.'],
+        };
         return res.status(200).json({
           success: true, protocolVersion: '1.0.0', auditId, organizationId, scope,
           schedules: schedules.slice(0, 10), moreSchedules: schedules.length > 10,
-          humanSummary: summaries[locale][schedules.length ? 0 : 1],
+          humanSummary: (upcoming ? upcomingSummaries : summaries)[locale][schedules.length ? 0 : 1],
         });
       }
 
