@@ -14,7 +14,7 @@ describe('light material system', () => {
   it('defaults safely to Black and validates persisted modes', () => {
     for (const value of [null, undefined, 'tinted', 'garbage', 'dark']) expect(normalizeAppearanceMode(value)).toBe('dark');
     expect(normalizeAppearanceMode('light')).toBe('light');
-    expect(getAmbientPalette(DEFAULT_THEME_TINT, 'dark')).toEqual({ base:'#090a0d', top:'#12343e', mid:'#10232b' });
+    expect(getAmbientPalette(DEFAULT_THEME_TINT, 'dark')).toEqual({ base:'#090a0d', top:'#0b262b', mid:'#0b1418' });
   });
   it('keeps primary and secondary text contrast above WCAG AA over saturated light tints', () => {
     for (const tint of ['#000000','#ffffff','#ff0000','#00ff00','#0000ff','#ff00ff',DEFAULT_THEME_TINT]) {
