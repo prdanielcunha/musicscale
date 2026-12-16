@@ -820,8 +820,8 @@ export default function LibraryPage() {
   const isGlobalAdmin = ['owner', 'ecosystem_owner', 'founder', 'ceo', 'admin', 'global_admin'].includes(userProfile?.systemRole?.toLowerCase() || '');
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-slate-50 dark:bg-[#070709] pb-24 md:pb-0">
-      <header className="border-b border-slate-200 bg-white dark:border-white/10 dark:bg-[#101017]">
+    <div data-testid="library-ambient-workspace" className="min-h-screen w-full max-w-full overflow-x-hidden bg-slate-50 dark:bg-transparent pb-24 md:pb-0">
+      <header className="border-b border-slate-200 bg-white dark:border-white/10 dark:bg-transparent">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
           <div>
             <h1 className="text-[clamp(1.55rem,5vw,2.15rem)] font-semibold leading-tight tracking-tight text-slate-950 dark:text-white">

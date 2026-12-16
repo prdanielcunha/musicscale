@@ -22,6 +22,11 @@ describe('MusicScale premium home shell',()=>{
     expect(styles).not.toContain('url(');
     expect(styles).not.toContain('@font-face');
   });
+  it('does not repaint the global ambient canvas in the dashboard workspace',()=>{
+    expect(styles).toMatch(/\.ms-app-shell:has\(\.ms-premium-dashboard\) \.ms-main-shell\s*\{\s*background: transparent;\s*\}/);
+    expect(styles).not.toContain('background-image:');
+    expect(styles).not.toContain('.ms-app-shell:has(.ms-premium-dashboard) .ms-v3-header');
+  });
   it('keeps locale parity on primary visual header',()=>{
     for(const lang of ['pt','en','es']){
       const locale=JSON.parse(fs.readFileSync(`locales/${lang}.json`,'utf8'));

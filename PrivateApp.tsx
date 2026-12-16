@@ -165,23 +165,12 @@ const AppLayout: React.FC = () => {
     return (
         <div
             data-device-layout={deviceLayout}
-            className="ms-app-shell flex h-[100dvh] font-sans bg-[var(--color-background)] overflow-hidden relative"
+            data-testid="app-ambient-canvas"
+            className="ms-app-shell flex h-[100dvh] font-sans overflow-hidden relative"
         >
             <PerformanceRecovery />
 
-            {/* Premium Dashboard Background. Mobile uses static radial gradients,
-                avoiding huge filter:blur surfaces in WebKit's compositor. */}
-            <div className="pointer-events-none absolute inset-0 -z-10 bg-[#0a0a0b] dark:bg-[#050505] overflow-hidden" aria-hidden="true">
-                <div className="absolute inset-0 md:hidden bg-[radial-gradient(circle_at_92%_-8%,rgba(59,130,246,0.085),transparent_42%),radial-gradient(circle_at_-8%_42%,rgba(139,92,246,0.065),transparent_46%)]" />
-                <div className="hidden md:block absolute top-[-10%] opacity-30 right-[-5%] h-[600px] w-[600px] rounded-full bg-blue-500/10 blur-[140px]" />
-                <div className="hidden md:block absolute top-[20%] opacity-20 left-[-10%] h-[800px] w-[800px] rounded-full bg-violet-500/10 blur-[160px]" />
-            </div>
-
-            {/* Subtle Premium Noise */}
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -z-10 opacity-[0.015] mix-blend-overlay [background-image:radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.4)_1px,transparent_0)] [background-size:24px_24px]"
-            />
+            {/* One viewport-sized ambient canvas is painted by ms-app-shell. */}
 
             {isMobileViewport ? (
                 <MobileSidebarDrawer ref={mobileSidebarRef} />

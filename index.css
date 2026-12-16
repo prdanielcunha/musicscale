@@ -178,10 +178,35 @@ p {
 }
 
 /* Premium V2 app primitives ------------------------------------------------ */
+/* The application canvas belongs to the whole viewport, not a card, a
+   max-width workspace or the scrollable route. Static gradients avoid the
+   extra compositor layers of large blurred decorative elements. */
 .ms-app-shell {
   isolation: isolate;
-  background: transparent;
+  background-color: var(--ms-ambient-base, #090a0d);
+  background-image:
+    radial-gradient(ellipse 135% 100% at 0% 0%, var(--ms-ambient-top, #12343e) 0%, var(--ms-ambient-mid, #10232b) 37%, transparent 86%),
+    linear-gradient(180deg, var(--ms-ambient-mid, #10232b) 0%, var(--ms-ambient-base, #090a0d) 74%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
   color: var(--ms-text);
+}
+
+.ms-app-shell .ms-main-shell,
+.ms-app-shell .ms-route-scroll,
+.ms-app-shell .ms-route-workspace {
+  background-color: transparent;
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .ms-app-shell {
+    background-image: none;
+    background-color: var(--ms-bg);
+  }
+}
+
+@media (forced-colors: active) {
+  .ms-app-shell { background-color: Canvas; }
 }
 
 .ms-app-backdrop {
@@ -509,4 +534,19 @@ textarea::placeholder { color: #666675; }
   .premium-interactive:active,
   .ms-card-interactive:hover,
   .glass-card-hover:hover { transform: none; }
+}
+
+/* Paint the device's top inset with the same ambient tone. The private
+   header already reserves safe-area-inset-top for its interactive content. */
+html:has(.ms-app-shell) {
+  background-color: var(--ms-ambient-top, #12343e);
+}
+@media (display-mode: standalone) {
+  #root:not(:has(.ms-app-shell)) {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .ms-app-shell .ms-route-scroll {
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  }
 }

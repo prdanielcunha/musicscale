@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useEffect, ReactNode, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, ReactNode, useMemo, useState, useCallback } from 'react';
+
+import { AMBIENT_TINT_STORAGE, DEFAULT_THEME_TINT, normalizeAmbientTint, getAmbientPalette } from '../utils/ambientTheme';
 
 export type ThemeMode = 'light' | 'dark' | 'tinted';
 
@@ -22,7 +24,23 @@ const DARK_THEME = {
 
 export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const theme: ThemeMode = 'dark';
-  const tintColor = DARK_THEME.primary;
+  const [tintColor, updateTintColor] = useState(() => {
+    try { return normalizeAmbientTint(localStorage.getItem(AMBIENT_TINT_STORAGE)); }
+    catch { return DEFAULT_THEME_TINT; }
+  });
+  const setTintColor = useCallback((value: string) => {
+    const next = normalizeAmbientTint(value);
+    updateTintColor(next);
+    try { localStorage.setItem(AMBIENT_TINT_STORAGE, next); } catch { /* session fallback */ }
+  }, []);
+  useEffect(() => {
+    const palette = getAmbientPalette(tintColor, 'dark');
+    const root = document.documentElement;
+    root.style.setProperty('--ms-ambient-top', palette.top);
+    root.style.setProperty('--ms-ambient-mid', palette.mid);
+    root.style.setProperty('--ms-ambient-base', palette.base);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palette.top);
+  }, [tintColor]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -46,9 +64,8 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }, []);
 
   const setTheme = () => {};
-  const setTintColor = () => {};
 
-  const value = useMemo(() => ({ theme, setTheme, tintColor, setTintColor }), [theme, tintColor]);
+  const value = useMemo(() => ({ theme, setTheme, tintColor, setTintColor }), [theme, tintColor, setTintColor]);
 
   return (
     <ThemeContext.Provider value={value}>

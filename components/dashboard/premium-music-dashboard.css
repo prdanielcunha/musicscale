@@ -1,23 +1,8 @@
-/*
- * MusicScale premium home: light belongs to the whole app canvas, never to
- * the max-width dashboard column. The :has selector confines it to opted-in
- * Home only, so other app routes and the legacy dashboard are untouched.
+/* The dashboard inherits the single ambient canvas from the app shell.
+ * Its cards, accents and local musical materials retain their own styles.
  */
 .ms-app-shell:has(.ms-premium-dashboard) .ms-main-shell {
-  background-color: #05070d;
-  background-image:
-    radial-gradient(ellipse 110% 68% at 4% -8%, rgba(2, 131, 169, 0.18), transparent 74%),
-    radial-gradient(ellipse 110% 72% at 104% 40%, rgba(57, 55, 134, 0.13), transparent 80%),
-    radial-gradient(ellipse 86% 48% at 48% 106%, rgba(20, 53, 104, 0.085), transparent 82%),
-    linear-gradient(180deg, #07111b 0%, #080c15 44%, #05070d 100%);
-}
-
-.ms-app-shell:has(.ms-premium-dashboard) .ms-v3-header {
-  background-color: rgba(6, 7, 10, 0.58);
-}
-
-.ms-app-shell:has(.ms-premium-dashboard) .ms-v3-header.is-scrolled {
-  background-color: rgba(5, 6, 9, 0.66);
+  background: transparent;
 }
 
 .ms-app-shell:has(.ms-premium-dashboard) .ms-route-scroll,

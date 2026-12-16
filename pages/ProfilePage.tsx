@@ -10,6 +10,8 @@ import { useApi } from "../contexts/ApiContext";
 import { useAuth } from "../contexts/AuthContext";
 import { useEcosystem } from "../contexts/EcosystemContext";
 import { useToast } from "../contexts/ToastContext";
+import { useTheme } from "../contexts/ThemeContext";
+import { DEFAULT_THEME_TINT, getAmbientPalette } from "../utils/ambientTheme";
 import { useMusic } from "../contexts/MusicDataContext";
 import {
   updateUserProfile,
@@ -155,6 +157,8 @@ const resizeImage = (file: File): Promise<string> => {
 
 const ProfilePage: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const { tintColor, setTintColor } = useTheme();
+  const ambient = getAmbientPalette(tintColor);
   const { showToast } = useToast();
   const [diagnosticsResult, setDiagnosticsResult] = useState<any>(null);
   const [missingRuntimeKeys, setMissingRuntimeKeys] = useState<string[]>([]);
@@ -1117,6 +1121,20 @@ const ProfilePage: React.FC = () => {
               </form>
             </Card>
           )}
+
+          <Card padding="none" className="overflow-hidden">
+            <section aria-label={t("ambientAppearance.title")} className="p-5 space-y-4">
+              <h3 className="font-semibold text-white">{t("ambientAppearance.title")}</h3>
+              <p className="text-sm text-slate-400">{t("ambientAppearance.description")}</p>
+              <div aria-hidden="true" className="h-20 rounded-xl border border-white/10" style={{ background: `radial-gradient(ellipse 125% 120% at 0% 0%, ${ambient.top}, ${ambient.mid} 45%, ${ambient.base} 85%)` }} />
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="ambient-theme-tint" className="text-sm text-slate-200">{t("ambientAppearance.color")}</label>
+                <input id="ambient-theme-tint" type="color" value={tintColor} onChange={event => setTintColor(event.target.value)}
+                  className="h-11 w-16 rounded-xl border border-white/20 bg-white/5 p-1 focus-visible:outline-2 focus-visible:outline-sky-300" />
+              </div>
+              <button type="button" onClick={() => setTintColor(DEFAULT_THEME_TINT)} className="min-h-11 text-sm font-medium text-sky-200 focus-visible:outline-2 focus-visible:outline-sky-300">{t("ambientAppearance.reset")}</button>
+            </section>
+          </Card>
 
           {/* Card: Idioma e Integridade Global (UX) */}
           <Card padding="none" className="overflow-hidden">
