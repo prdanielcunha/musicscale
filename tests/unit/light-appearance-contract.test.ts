@@ -38,6 +38,20 @@ describe('light material system', () => {
     expect(css).toContain('.ms-v3-header :is(.text-slate-400,.text-slate-500)');
     expect(css).toContain('.ms-v3-header :is(.text-indigo-200,[class~="text-indigo-200/70"])');
   });
+  it('uses legible shared dialog and skeleton materials without changing Black styling', () => {
+    const css = fs.readFileSync('light-theme.css','utf8');
+    const modal = fs.readFileSync('components/common/Modal.tsx','utf8');
+    for (const part of ['surface','header','footer','close','handle']) {
+      expect(modal).toContain('data-ms-dialog-' + part);
+      expect(css).toContain('[data-ms-dialog-' + part + ']');
+    }
+    expect(modal).toContain('text-slate-900 dark:text-white');
+    expect(css).toContain('[data-ms-workspace-skeleton]');
+    for (const file of ['RouteWorkspaceSkeleton','MusicWorkspaceSkeleton','OperationalWorkspaceSkeleton']) {
+      expect(fs.readFileSync('components/common/' + file + '.tsx','utf8')).toContain('data-ms-workspace-skeleton="true"');
+    }
+    expect(ratio('#47566b','#edf2f8')).toBeGreaterThanOrEqual(4.5);
+  });
   it('scopes the light stylesheet and preserves the original reader material', () => {
     const css = fs.readFileSync('light-theme.css','utf8');
     expect(css).toContain(':root[data-ms-theme="light"]');
