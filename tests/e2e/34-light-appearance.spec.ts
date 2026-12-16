@@ -1,6 +1,7 @@
 import { test, expect } from './helpers/base';
 import { loginAsLeaderA } from './helpers/auth';
 import { captureFullPage } from './helpers/visualHelper';
+import { seedPastScaleForResponsiveClone } from './helpers/emulatorAssertions';
 
 test('switches appearance independently of tint and restores the original Black scale material', async ({ page }, testInfo) => {
   await loginAsLeaderA(page);
@@ -52,4 +53,31 @@ test('switches appearance independently of tint and restores the original Black 
   await page.goto('/scales');
   await expect(page.getByTestId(cardId!)).toBeVisible();
   expect(await material()).toEqual(black);
+});
+
+test('keeps the shared clone dialog legible and dismissible in Light', async ({ page }, testInfo) => {
+  const { id, cleanup } = await seedPastScaleForResponsiveClone(testInfo.project.name);
+  try {
+    await loginAsLeaderA(page);
+    await page.goto('/profile');
+    await page.getByRole('button', { name: 'Claro', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-ms-theme', 'light');
+    await page.goto('/scales?tab=past');
+    await page.getByTestId(`clone-music-scale-${id}`).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const surface = dialog.locator('[data-ms-dialog-surface]');
+    const title = dialog.getByRole('heading', { name: 'Clonar escala', exact: true });
+    const close = dialog.locator('[data-ms-dialog-close]');
+    await expect(surface).toHaveCSS('background-color', 'rgb(247, 248, 250)');
+    await expect(title).toHaveCSS('color', 'rgb(15, 23, 42)');
+    await expect(close).toHaveCSS('color', 'rgb(71, 86, 107)');
+    await captureFullPage(page, testInfo, 'light-clone-dialog');
+    await close.click();
+    await expect(dialog).toHaveCount(0);
+  } finally {
+    await page.goto('/profile');
+    await page.getByRole('button', { name: 'Escuro', exact: true }).click();
+    await cleanup();
+  }
 });
