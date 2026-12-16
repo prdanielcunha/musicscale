@@ -136,7 +136,7 @@ export const BottomNav: React.FC = () => {
       >
         <motion.div
           data-testid="adaptive-dock-material"
-          className="ms-adaptive-dock pointer-events-auto relative flex w-full items-center justify-between border p-[4px]"
+          className="dark ms-black-material ms-adaptive-dock pointer-events-auto relative flex w-full items-center justify-between border p-[4px]"
           animate={{ borderRadius: isCompact ? 22 : 28 }}
           transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2 }}
         >
@@ -164,12 +164,12 @@ export const BottomNav: React.FC = () => {
                     <motion.div
                       layoutId="bottom-nav-liquid-indicator"
                       aria-hidden="true"
-                      className={`absolute inset-0 -z-10 border border-white/[0.105] bg-[linear-gradient(180deg,rgba(255,255,255,0.105),rgba(255,255,255,0.05))] shadow-[inset_0_1px_0_rgba(255,255,255,0.075)] ${
+                      className={`absolute inset-0 -z-10 border border-white/[0.08] bg-[linear-gradient(180deg,rgba(255,255,255,0.105),rgba(255,255,255,0.05))] shadow-[inset_0_1px_0_rgba(255,255,255,0.075)] ${
                         isCompact ? "rounded-[19px]" : "rounded-[24px]"
                       }`}
                       transition={transition}
                     >
-                      <div className="absolute inset-x-[28%] top-0 h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent" />
+                      <div className="absolute inset-x-[28%] top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
                       {!shouldReduceMotion && direction !== 0 && (
                         <motion.div
                           initial={{ opacity: 0, x: direction * -16 }}

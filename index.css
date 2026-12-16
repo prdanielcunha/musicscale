@@ -185,11 +185,24 @@ p {
   isolation: isolate;
   background-color: var(--ms-ambient-base, #090a0d);
   background-image:
-    radial-gradient(ellipse 135% 100% at 0% 0%, var(--ms-ambient-top, #12343e) 0%, var(--ms-ambient-mid, #10232b) 37%, transparent 86%),
-    linear-gradient(180deg, var(--ms-ambient-mid, #10232b) 0%, var(--ms-ambient-base, #090a0d) 74%);
+    linear-gradient(180deg, var(--ms-ambient-edge, #0a171b) 0px, var(--ms-ambient-edge, #0a171b) 12px, transparent max(32px, 14%)),
+    radial-gradient(ellipse 105% 44% at 0% 0%, var(--ms-ambient-top, #0b262b) 0%, var(--ms-ambient-mid, #0b1418) 35%, transparent 88%);
   background-repeat: no-repeat;
   background-size: 100% 100%;
   color: var(--ms-text);
+}
+
+/* The small preview uses exactly the same material and stops as the canvas. */
+.ms-ambient-preview {
+  background-color: var(--ms-ambient-base, #090a0d);
+  background-image: linear-gradient(180deg, var(--ms-ambient-edge, #0a171b) 0px, var(--ms-ambient-edge, #0a171b) 12px, transparent max(32px, 14%)),
+    radial-gradient(ellipse 105% 44% at 0% 0%, var(--ms-ambient-top, #0b262b) 0%, var(--ms-ambient-mid, #0b1418) 35%, transparent 88%);
+}
+:root[data-ms-theme="light"] :is(.ms-app-shell,.ms-ambient-preview) {
+  background-image:
+    linear-gradient(180deg, var(--ms-ambient-edge) 0px, var(--ms-ambient-edge) 12px, transparent max(32px, 14%)),
+    radial-gradient(ellipse 135% 100% at 0% 0%, var(--ms-ambient-top) 0%, var(--ms-ambient-mid) 37%, transparent 86%),
+    linear-gradient(180deg, var(--ms-ambient-mid) 0%, var(--ms-ambient-base) 74%);
 }
 
 .ms-app-shell .ms-main-shell,
@@ -536,10 +549,23 @@ textarea::placeholder { color: #666675; }
   .glass-card-hover:hover { transform: none; }
 }
 
-/* Paint the device's top inset with the same ambient tone. The private
-   header already reserves safe-area-inset-top for its interactive content. */
-html:has(.ms-app-shell) {
-  background-color: var(--ms-ambient-top, #12343e);
+/* Browser chrome fallback and overscroll are neutral at both ends. Safari
+   can sample a separate fixed top edge; never tint the whole document petroleum. */
+html:has(.ms-app-shell),
+html:has(.ms-app-shell) body {
+  background-color: var(--ms-ambient-base, #090a0d);
+  background-image: none;
+}
+html:has(.ms-app-shell) body {
+  transition-property: color;
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  html:has(.ms-app-shell),
+  html:has(.ms-app-shell) body { background-color: var(--ms-bg); }
+}
+@media (forced-colors: active) {
+  html:has(.ms-app-shell),
+  html:has(.ms-app-shell) body { background-color: Canvas; }
 }
 @media (display-mode: standalone) {
   #root:not(:has(.ms-app-shell)) {
@@ -549,4 +575,30 @@ html:has(.ms-app-shell) {
     padding-left: max(1rem, env(safe-area-inset-left, 0px));
     padding-right: max(1rem, env(safe-area-inset-right, 0px));
   }
+}
+
+/* Separate actual edge surfaces for Safari's native chrome sampling.
+   They paint the exact same color as the adjoining canvas, are outside the
+   hit targets, and do not move the layout. No fullscreen compositor layer. */
+.ms-browser-top-edge, .ms-browser-bottom-edge { display: none; }
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: browser) {
+    .ms-browser-top-edge, .ms-browser-bottom-edge {
+      display: block;
+      position: fixed;
+      inset-inline: 0;
+      height: 12px;
+      pointer-events: none;
+      z-index: 89;
+    }
+    .ms-browser-top-edge { top: 0; background-color: var(--ms-ambient-edge, #0a171b); }
+    .ms-browser-bottom-edge { bottom: 0; background-color: var(--ms-ambient-base, #090a0d); }
+  }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .ms-app-shell, .ms-ambient-preview { background-image: none; background-color: var(--ms-bg); }
+  .ms-browser-top-edge, .ms-browser-bottom-edge { background-color: var(--ms-bg); }
+}
+@media (forced-colors: active) {
+  .ms-app-shell, .ms-ambient-preview, .ms-browser-top-edge, .ms-browser-bottom-edge { background: Canvas; }
 }

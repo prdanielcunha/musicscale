@@ -16,7 +16,7 @@ const OperationalWorkspaceSkeleton: React.FC<OperationalWorkspaceSkeletonProps> 
 }) => {
   if (variant === 'profile') {
     return (
-      <div className="ms-profile-page space-y-6" aria-busy="true">
+      <div className="ms-profile-page space-y-6" aria-busy="true" data-ms-workspace-skeleton="true">
         <div className="ms-panel flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
           <Pulse className="h-24 w-24 shrink-0 rounded-[24px] bg-white/[0.06]" />
           <div className="flex-1 space-y-3">
@@ -42,7 +42,7 @@ const OperationalWorkspaceSkeleton: React.FC<OperationalWorkspaceSkeletonProps> 
 
   if (variant === 'scales') {
     return (
-      <div className="ms-band-scales-page space-y-5" aria-busy="true">
+      <div className="ms-band-scales-page space-y-5" aria-busy="true" data-ms-workspace-skeleton="true">
         <div className="flex items-end justify-between gap-4">
           <div className="space-y-2">
             <Pulse className="h-7 w-52 rounded-full bg-white/[0.07]" />
@@ -77,7 +77,7 @@ const OperationalWorkspaceSkeleton: React.FC<OperationalWorkspaceSkeletonProps> 
 
   const isDirectory = variant === 'directory';
   return (
-    <div className={isDirectory ? 'ms-band-page space-y-5' : 'ms-users-page space-y-5'} aria-busy="true">
+    <div className={isDirectory ? 'ms-band-page space-y-5' : 'ms-users-page space-y-5'} aria-busy="true" data-ms-workspace-skeleton="true">
       <div className="flex items-end justify-between gap-4">
         <div className="space-y-2">
           <Pulse className="h-7 w-48 rounded-full bg-white/[0.07]" />

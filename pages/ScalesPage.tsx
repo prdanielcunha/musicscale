@@ -305,7 +305,7 @@ const ScaleCard: React.FC<{
   const { songs: librarySongs, refreshData } = useMusic();
   const api = useApi();
   const { toast } = useToast();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { hasCapability } = useCapability();
 
   const [songsExpanded, setSongsExpanded] = useState(false);
@@ -410,9 +410,11 @@ const ScaleCard: React.FC<{
 
   const getScaleTitle = (s: PopulatedScale) => getScaleTitleHelper(s);
   const dateObj = new Date(scale.date + "T00:00:00");
-  const month = dateObj.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "").toUpperCase();
+  const language = (i18n.resolvedLanguage || i18n.language || "pt").split("-")[0];
+  const dateLocale = language === "en" ? "en-US" : language === "es" ? "es-ES" : "pt-BR";
+  const month = dateObj.toLocaleDateString(dateLocale, { month: "short" }).replace(".", "").toUpperCase();
   const day = dateObj.getDate().toString().padStart(2, "0");
-  const weekday = dateObj.toLocaleDateString("pt-BR", { weekday: "long" });
+  const weekday = dateObj.toLocaleDateString(dateLocale, { weekday: "long" });
 
   const getLocalYYYYMMDD = () => {
       const today = new Date();
@@ -480,7 +482,7 @@ const ScaleCard: React.FC<{
                  
                  {isPast && (
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 dark:border-white/[0.04] bg-slate-100 dark:bg-white/5 shadow-sm">
-                       <span className="text-[10px] font-bold text-slate-500 dark:text-white/50 uppercase tracking-[0.2em] leading-none mt-px">Passada</span>
+                       <span className="text-[10px] font-bold text-slate-500 dark:text-white/50 uppercase tracking-[0.2em] leading-none mt-px">{t("premiumV2.scaleList.pastBadge")}</span>
                     </div>
                  )}
                  <span className="text-[12px] md:text-[13px] font-semibold text-slate-500 dark:text-white/60 capitalize tracking-wide">{weekday}{scale.time ? ` • ${scale.time}` : ''}</span>
@@ -512,7 +514,7 @@ const ScaleCard: React.FC<{
                     ))}
                     {repertoireItems.length > 3 && (
                       <button type="button" aria-expanded={songsExpanded} onClick={() => setSongsExpanded(value => !value)} className="min-h-11 rounded-xl px-3 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-primary">
-                        {songsExpanded ? t('refinement.showLess') : t('refinement.moreSongs', { count: repertoireItems.length - 3 })}
+                        {songsExpanded ? t('refinement.showLess') : t('premiumV2.scaleList.moreSongs', { count: repertoireItems.length - 3 })}
                       </button>
                     )}
                     <button
@@ -529,7 +531,7 @@ const ScaleCard: React.FC<{
                     <span>{(songsExpanded ? repertoireItems : repertoireItems.slice(0, 3)).map(item => item.kind === 'medley' ? item.title : item.song.title).join(' • ')}</span>
                     {repertoireItems.length > 3 && (
                       <button type="button" aria-expanded={songsExpanded} onClick={(e) => { e.stopPropagation(); setSongsExpanded(value => !value); }} className="min-h-11 rounded-xl px-2 text-xs font-semibold text-primary focus-visible:ring-2 focus-visible:ring-primary">
-                        {songsExpanded ? t('refinement.showLess') : t('refinement.moreSongs', { count: repertoireItems.length - 3 })}
+                        {songsExpanded ? t('refinement.showLess') : t('premiumV2.scaleList.moreSongs', { count: repertoireItems.length - 3 })}
                       </button>
                     )}
                   </span>
@@ -560,7 +562,7 @@ const ScaleCard: React.FC<{
              {scale.bandScale && (
                <div className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border shadow-sm ${isPast ? 'text-slate-500 dark:text-white/40 border-black/5 dark:border-white/5 bg-transparent' : 'text-slate-600 dark:text-white/80 bg-slate-50 dark:bg-white/5 border-slate-200/60 dark:border-white/[0.04]'}`}>
                   <UsersIcon className="w-3.5 h-3.5 opacity-60" />
-                  <span className="tracking-wide">{scale.bandScale.assignments.length} escalados</span>
+                  <span className="tracking-wide">{t("premiumV2.scaleList.assigned", { count: scale.bandScale.assignments.length })}</span>
                </div>
              )}
            </div>
@@ -977,8 +979,8 @@ const ScalesPage: React.FC = () => {
         <div className="w-full max-w-5xl mx-auto py-8 lg:py-12 px-4 sm:px-6 lg:px-8 pb-32">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
                 <div>
-                    <h1 className="text-3xl lg:text-4xl font-bold text-slate-900 dark:text-white tracking-tight drop-shadow-sm dark:drop-shadow-none">Escalas Musicais</h1>
-                    <p className="text-slate-500 dark:text-white/60 mt-2 text-[15px] max-w-xl leading-relaxed tracking-wide">Gerencie e organize as escalas da sua equipe com clareza e precisão.</p>
+                    <h1 className="text-3xl lg:text-4xl font-bold text-slate-900 dark:text-white tracking-tight drop-shadow-sm dark:drop-shadow-none">{t("premiumV2.scaleList.title")}</h1>
+                    <p className="text-slate-500 dark:text-white/60 mt-2 text-[15px] max-w-xl leading-relaxed tracking-wide">{t("premiumV2.scaleList.subtitle")}</p>
                 </div>
                 
                 <Can I="musicscale.scales.manage">
@@ -987,7 +989,7 @@ const ScalesPage: React.FC = () => {
                         disabled={dataUnavailable || musicLoading || isContextSyncing}
                         className="shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all duration-300 rounded-2xl h-12 lg:h-14 px-6 lg:px-8 font-bold tracking-wide text-[14px] w-full sm:w-auto"
                     >
-                        Nova Escala
+                        {t("scales.new_scale")}
                         <PlusIcon className="w-5 h-5 ml-2 opacity-80" />
                     </Button>
                 </Can>
@@ -1014,7 +1016,7 @@ const ScalesPage: React.FC = () => {
                             : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
                         }`}
                     >
-                        Próximas
+                        {t("premiumV2.scaleList.upcoming")}
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === "upcoming" ? "bg-primary/10 text-primary" : "bg-black/5 dark:bg-white/5 text-slate-500 dark:text-white/40"}`}>
                             {upcomingScales.length}
                         </span>
@@ -1029,7 +1031,7 @@ const ScalesPage: React.FC = () => {
                             : "text-slate-500 hover:text-slate-700 dark:text-white/50 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
                         }`}
                     >
-                        Passadas
+                        {t("premiumV2.scaleList.past")}
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === "past" ? "bg-primary/10 text-primary" : "bg-black/5 dark:bg-white/5 text-slate-500 dark:text-white/40"}`}>
                             {pastScales.length}
                         </span>
@@ -1043,26 +1045,26 @@ const ScalesPage: React.FC = () => {
                                 onClick={() => handleSelectAll(currentScales)}
                                 className="text-[13px] font-semibold tracking-wide text-slate-500 hover:text-slate-900 dark:text-white/60 dark:hover:text-white px-4 py-2.5 rounded-lg bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors border border-transparent dark:border-white/5 w-full md:w-auto text-center shadow-sm"
                             >
-                                Selecionar Todas
+                                {t("premiumV2.scaleList.selectAll")}
                             </button>
                         )}
                         {selectedScaleIds.length > 0 && (
                             <div className="flex items-center gap-2 bg-slate-900 dark:bg-[#1A1A1C]/95 dark:backdrop-blur-3xl border border-slate-800 dark:border-white/[0.08] rounded-xl p-1.5 shadow-lg w-full md:w-auto overflow-x-auto">
                                 <div className="flex items-center justify-center bg-white/10 text-white rounded-lg px-3 py-1.5 text-[12px] font-bold shrink-0">
-                                    {selectedScaleIds.length} selecionadas
+                                    {t("premiumV2.scaleList.selected", { count: selectedScaleIds.length })}
                                 </div>
                                 <button 
                                     onClick={() => setSelectedScaleIds([])}
                                     className="text-[12px] font-bold text-white/70 hover:text-white px-3 py-1.5 rounded-lg hover:bg-white/10 transition-colors shrink-0"
                                 >
-                                    Nenhum
+                                    {t("premiumV2.scaleList.clearSelection")}
                                 </button>
                                 <button 
                                     onClick={handleDeleteSelected}
                                     className="flex items-center gap-1.5 text-[12px] font-bold text-red-500 hover:text-white px-3 py-1.5 rounded-lg hover:bg-red-500 transition-colors shrink-0"
                                 >
                                     <Trash2 className="w-3.5 h-3.5" />
-                                    Excluir
+                                    {t("premiumV2.scaleList.delete")}
                                 </button>
                             </div>
                         )}
@@ -1076,12 +1078,12 @@ const ScalesPage: React.FC = () => {
                 <div className="text-center py-20 bg-slate-50 dark:bg-[#1A1A1C]/50 border border-slate-200/50 dark:border-white/[0.05] rounded-[32px] mt-6 shadow-sm">
                     <CalendarIcon className="mx-auto h-12 w-12 text-slate-300 dark:text-white/20 mb-4" />
                     <h3 className="text-[18px] font-bold text-slate-800 dark:text-white mb-2">
-                        {activeTab === "upcoming" ? "Nenhuma escala próxima" : "Nenhuma escala passada"}
+                        {activeTab === "upcoming" ? t("premiumV2.scaleList.emptyUpcoming") : t("premiumV2.scaleList.emptyPast")}
                     </h3>
                     <p className="text-[14px] text-slate-500 dark:text-white/50 max-w-sm mx-auto leading-relaxed mb-6">
                         {activeTab === "upcoming" 
-                            ? "Crie uma nova escala para organizar o próximo culto e definir a equipe."
-                            : "Quando uma escala passar da data, ela aparecerá aqui para consulta e clonagem."
+                            ? t("premiumV2.scaleList.emptyUpcomingHint")
+                            : t("premiumV2.scaleList.emptyPastHint")
                         }
                     </p>
                     {activeTab === "upcoming" && (
@@ -1091,7 +1093,7 @@ const ScalesPage: React.FC = () => {
                                 className="shadow-xl shadow-primary/20 hover:-translate-y-1 hover:scale-105 active:scale-95 transition-all duration-300 rounded-full h-[44px] px-8 font-bold tracking-wide text-[13px]"
                             >
                                 <PlusIcon className="w-4 h-4 mr-2 opacity-80" />
-                                Começar Escala
+                                {t("premiumV2.scaleList.start")}
                             </Button>
                         </Can>
                     )}
@@ -1132,10 +1134,10 @@ const ScalesPage: React.FC = () => {
                 isOpen={isDeleteConfirmOpen}
                 onClose={() => !isDeleting && setIsDeleteConfirmOpen(false)}
                 onConfirm={confirmDeleteSelected}
-                title="Excluir Escalas"
-                message={`Tem certeza que deseja excluir ${selectedScaleIds.length} escala(s)? Essa ação não pode ser desfeita.`}
-                confirmText="Excluir"
-                cancelText="Cancelar"
+                title={t("premiumV2.scaleList.deleteTitle")}
+                message={t("premiumV2.scaleList.deleteMessage", { count: selectedScaleIds.length })}
+                confirmText={t("premiumV2.scaleList.delete")}
+                cancelText={t("common.cancel")}
                 isLoading={isDeleting}
             />
         </div>

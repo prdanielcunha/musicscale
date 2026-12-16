@@ -96,6 +96,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
 
           <button
             onClick={openWhatsNew}
+            data-ms-header-action="true"
             className="premium-interactive hidden min-h-[40px] items-center gap-2 rounded-[13px] border border-white/[0.07] bg-white/[0.03] px-3.5 text-white/66 hover:border-white/[0.12] hover:bg-white/[0.055] hover:text-white sm:flex"
           >
             {hasUnseenRelease && <span className="relative flex h-2 w-2" aria-hidden="true">
@@ -109,6 +110,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
 
           <button
             onClick={() => openHelpModal("faq")}
+            data-ms-header-action="true"
             className="premium-interactive hidden h-10 w-10 items-center justify-center rounded-[13px] border border-white/[0.07] bg-white/[0.03] text-white/45 hover:border-white/[0.11] hover:bg-white/[0.055] hover:text-white/85 sm:flex"
             aria-label={t("nav.open_help_center", "Abrir central de ajuda")}
           >

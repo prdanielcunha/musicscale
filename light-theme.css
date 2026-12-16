@@ -1,0 +1,192 @@
+/* Light is a distinct material system, not an inversion filter.
+   All rules are scoped to the private light mode; Black keeps its original CSS. */
+:root[data-ms-theme="light"] {
+  color-scheme: light;
+  --ms-bg: #f7f8fa;
+  --ms-bg-raised: #f0f3f7;
+  --ms-surface-1: #fff;
+  --ms-surface-2: #f4f6fa;
+  --ms-surface-3: #eaf0f6;
+  --ms-surface-soft: rgba(30, 53, 81, .045);
+  --ms-stroke: rgba(36, 55, 79, .14);
+  --ms-stroke-strong: rgba(36, 55, 79, .23);
+  --ms-text: #162237;
+  --ms-text-secondary: #47566b;
+  --ms-text-tertiary: #455367;
+  --ms-blue: #2754b7;
+  --ms-action: #2a59cc;
+  --ms-focus: #315fc5;
+  --ms-violet: #5644c4;
+  --ms-cyan: #116f80;
+  --ms-positive: #08734d;
+  --ms-warning: #875309;
+  --ms-danger: #b72c34;
+  --ms-light-card: linear-gradient(145deg, rgba(255,255,255,.99), rgba(245,248,252,.98));
+  --ms-light-shadow: 0 16px 42px -30px rgba(43,60,82,.42), inset 0 1px 0 rgba(255,255,255,.9);
+}
+
+/* Stage and navigation retain the established Black material. */
+:root[data-ms-theme="light"] .ms-black-material {
+  color-scheme: dark;
+  --ms-bg: #050507;
+  --ms-bg-raised: #09090c;
+  --ms-surface-1: #0d0d11;
+  --ms-surface-2: #121218;
+  --ms-surface-3: #181820;
+  --ms-surface-soft: rgba(255,255,255,.035);
+  --ms-stroke: rgba(255,255,255,.075);
+  --ms-stroke-strong: rgba(255,255,255,.13);
+  --ms-text: #f7f7fa;
+  --ms-text-secondary: #a6a6b2;
+  --ms-text-tertiary: #70707d;
+  --ms-blue: #4f8cff;
+  --ms-action: #2a59cc;
+  --ms-focus: #9cbaff;
+  --ms-violet: #7868ff;
+  --ms-cyan: #3ed5dd;
+  --ms-positive: #38d996;
+  --ms-warning: #f2b84b;
+  --ms-danger: #ff6868;
+  --app-bg: #050507;
+  --app-surface: #0d0d11;
+  --color-background: #050507;
+  --color-surface: #0d0d11;
+  --color-primary: #4f8cff;
+  --color-primary-light: #7aa8ff;
+  --color-primary-dark: #376fd6;
+  --color-accent: #7868ff;
+  --app-primary: #4f8cff;
+  --app-primary-light: #7aa8ff;
+  --app-primary-dark: #376fd6;
+  --app-accent: #7868ff;
+}
+
+:root[data-ms-theme="light"] :is(.ms-card,.ms-panel,.ms-surface,.ms-surface-raised,.premium-glass,.glass-card,.glass-elevated,.glass-modal,.glass-panel,.glass-navbar):not(:where(.ms-black-material,.ms-black-material *)) {
+  background: var(--ms-light-card);
+  border-color: var(--ms-stroke);
+  box-shadow: var(--ms-light-shadow);
+}
+:root[data-ms-theme="light"] :is(.ms-card-interactive,.glass-card-hover):hover:not(:where(.ms-black-material,.ms-black-material *)) {
+  border-color: var(--ms-stroke-strong);
+  box-shadow: 0 20px 48px -32px rgba(43,60,82,.5);
+}
+:root[data-ms-theme="light"] :is(.glass-subtle,.glass-active,.ms-chip,.input-base,.ms-btn-secondary):not(:where(.ms-black-material,.ms-black-material *)) {
+  background: rgba(236,241,248,.85);
+  border-color: var(--ms-stroke);
+  color: var(--ms-text);
+}
+:root[data-ms-theme="light"] .ms-icon-well:not(:where(.ms-black-material,.ms-black-material *)) {
+  color: #2754b7;
+  background: linear-gradient(145deg,#e4edff,#ece8ff);
+  border-color: rgba(49,95,197,.18);
+}
+:root[data-ms-theme="light"] .ms-divider:not(:where(.ms-black-material,.ms-black-material *)) {
+  background: linear-gradient(90deg,transparent,var(--ms-stroke) 12%,var(--ms-stroke) 88%,transparent);
+}
+:root[data-ms-theme="light"] :is(input,select,textarea):focus:not(:where(.ms-black-material,.ms-black-material *)) {
+  background-color: #fff;
+}
+:root[data-ms-theme="light"] :is(input,textarea):not(:where(.ms-black-material,.ms-black-material *))::placeholder {
+  color: #455367;
+}
+:root[data-ms-theme="light"] [data-ms-button-variant="secondary"]:not(:where(.ms-black-material,.ms-black-material *)) {
+  background: #edf2f8; border-color: var(--ms-stroke); color: #25364d;
+}
+:root[data-ms-theme="light"] [data-ms-button-variant="ghost"]:not(:where(.ms-black-material,.ms-black-material *)) {
+  color: #47566b;
+}
+:root[data-ms-theme="light"] [data-ms-button-variant="danger"]:not(:where(.ms-black-material,.ms-black-material *)) {
+  color: #a2222a; background: #fcecee; border-color: #e9bdc1;
+}
+:root[data-ms-theme="light"] [data-ms-button-variant="white"]:not(:where(.ms-black-material,.ms-black-material *)) {
+  border-color: var(--ms-stroke-strong);
+}
+:root[data-ms-theme="light"] .ms-v3-header.is-scrolled {
+  background: rgba(247,248,250,.88);
+  box-shadow: 0 12px 28px -25px rgba(43,60,82,.5);
+}
+:root[data-ms-theme="light"] .ms-v3-header h2 { color: var(--ms-text); }
+:root[data-ms-theme="light"] .ms-v3-header :is(.ms-v3-menu-trigger,[data-ms-header-action]) {
+  background: rgba(255,255,255,.46); color: #47566b; border-color: var(--ms-stroke);
+  box-shadow: none;
+}
+:root[data-ms-theme="light"] .ms-v3-header :is(.ms-v3-menu-trigger,[data-ms-header-action]):hover {
+  color: var(--ms-text); background: rgba(255,255,255,.88);
+}
+/* The organization name and release notice use literal dark-mode utility
+   colors; override only these header labels in Light, including hover. */
+:root[data-ms-theme="light"] .ms-v3-header :is(.text-slate-400,.text-slate-500) {
+  color: var(--ms-text-secondary);
+}
+:root[data-ms-theme="light"] .ms-v3-header button:hover :is(.text-slate-400,.text-slate-500) {
+  color: var(--ms-text);
+}
+:root[data-ms-theme="light"] .ms-v3-header :is(.text-indigo-200,[class~="text-indigo-200/70"]) {
+  color: #2754b7;
+}
+:root[data-ms-theme="light"] .ms-v3-header [class~="text-indigo-200/70"]:hover {
+  background: rgba(39,84,183,.10);
+}
+:root[data-ms-theme="light"] [data-testid="library-ambient-workspace"] { background-color: transparent; }
+:root[data-ms-theme="light"] [data-testid^="scale-card-"],
+:root[data-ms-theme="light"] .ms-notifications-page [data-testid^="notification-card-"],
+:root[data-ms-theme="light"] .ms-users-page > div:first-child,
+:root[data-ms-theme="light"] .ms-band-page > div:nth-child(2),
+:root[data-ms-theme="light"] .ms-songs-page > div:has(> div > input[type="search"]) {
+  background: var(--ms-light-card) !important;
+  border-color: var(--ms-stroke) !important;
+  box-shadow: var(--ms-light-shadow) !important;
+}
+:root[data-ms-theme="light"] [data-testid^="scale-card-"] div.mb-4 > span:has(> span > button) > span {
+  background: #eef3fa !important; border-color: var(--ms-stroke) !important;
+}
+:root[data-ms-theme="light"] .ms-songs-page input[type="search"] { background: #fff !important; }
+:root[data-ms-theme="light"] .ms-premium-dashboard { color-scheme: light; color: var(--ms-text); }
+:root[data-ms-theme="light"] .ms-premium-dashboard__header h1 { color: var(--ms-text); }
+:root[data-ms-theme="light"] .ms-premium-dashboard__header p { color: var(--ms-text-secondary); }
+:root[data-ms-theme="light"] .ms-premium-dashboard :is([aria-labelledby="preparation-week-title"],[aria-labelledby="dashboard-upcoming-events-title"],[aria-labelledby="dashboard-explore-title"]) :is(h2,h3,h4) {
+  color: var(--ms-text);
+}
+:root[data-ms-theme="light"] .ms-premium-dashboard :is([aria-labelledby="preparation-week-title"],[aria-labelledby="dashboard-upcoming-events-title"],[aria-labelledby="dashboard-explore-title"]) :is(p,span,div,svg)[class^="text-white/"],
+:root[data-ms-theme="light"] .ms-premium-dashboard :is([aria-labelledby="preparation-week-title"],[aria-labelledby="dashboard-upcoming-events-title"],[aria-labelledby="dashboard-explore-title"]) :is(p,span,div,svg)[class*=" text-white/"] {
+  color: var(--ms-text-secondary);
+}
+:root[data-ms-theme="light"] [data-testid="toast-success-viewport"] > div {
+  background: #fff;
+  border-color: var(--ms-stroke);
+  box-shadow: var(--ms-light-shadow);
+}
+@media (forced-colors: active) {
+  :root[data-ms-theme="light"] .ms-app-shell { background: Canvas; color: CanvasText; }
+}
+
+/* Common portaled dialogs must follow the selected theme, not the old
+   white-on-black chrome. Explicit attributes avoid touching stage readers. */
+:root[data-ms-theme="light"] [data-ms-dialog-surface]:not(:where(.ms-black-material,.ms-black-material *)) {
+  background: #f7f8fa;
+  border-color: var(--ms-stroke);
+  box-shadow: 0 28px 80px -28px rgba(27,43,66,.42);
+}
+:root[data-ms-theme="light"] :is([data-ms-dialog-header],[data-ms-dialog-footer]):not(:where(.ms-black-material,.ms-black-material *)) {
+  background: rgba(255,255,255,.66);
+  border-color: var(--ms-stroke);
+}
+:root[data-ms-theme="light"] [data-ms-dialog-handle]:not(:where(.ms-black-material,.ms-black-material *)) {
+  background: #a4b1c1;
+}
+:root[data-ms-theme="light"] [data-ms-dialog-close]:not(:where(.ms-black-material,.ms-black-material *)) {
+  color: var(--ms-text-secondary);
+  background: #edf2f8;
+  border-color: var(--ms-stroke);
+}
+:root[data-ms-theme="light"] [data-ms-dialog-close]:hover:not(:where(.ms-black-material,.ms-black-material *)) {
+  color: var(--ms-text);
+  background: #e1e8f1;
+  border-color: var(--ms-stroke-strong);
+}
+/* Loading placeholders must remain visible on pale cards. Limit to
+   content-shaped skeletons, not arbitrary white translucent controls. */
+:root[data-ms-theme="light"] [data-ms-workspace-skeleton] :is([class^="bg-white/"],[class*=" bg-white/"]) {
+  background-color: #e2e8f0;
+  border-color: var(--ms-stroke);
+}

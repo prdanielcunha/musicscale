@@ -10,7 +10,7 @@ interface RouteWorkspaceSkeletonProps {
 const GenericWorkspaceSkeleton: React.FC = () => {
   const { t } = useTranslation();
   return (
-    <div className="space-y-5" aria-busy="true" aria-label={t('premiumV2.loading.content')} data-testid="route-workspace-skeleton">
+    <div className="space-y-5" aria-busy="true" data-ms-workspace-skeleton="true" aria-label={t('premiumV2.loading.content')} data-testid="route-workspace-skeleton">
       <div className="flex items-end justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="h-7 w-52 max-w-[70%] animate-pulse rounded-full bg-white/[0.07] motion-reduce:animate-none" />

@@ -1326,7 +1326,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   return createPortal(
     <div
       data-performance-mode="true"
-      className={`fixed inset-x-0 top-0 h-dvh z-[120] overflow-hidden flex flex-col font-sans transition-colors duration-300 ${isWorshipFlow ? "bg-[#0A0A0C]" : "bg-[#0A0A0C]"}`}
+      className={`dark ms-black-material fixed inset-x-0 top-0 h-dvh z-[120] overflow-hidden flex flex-col font-sans transition-colors duration-300 ${isWorshipFlow ? "bg-[#0A0A0C]" : "bg-[#0A0A0C]"}`}
     >
       <header
         onPointerDown={markControlsActivity} onBlur={markControlsActivity}
