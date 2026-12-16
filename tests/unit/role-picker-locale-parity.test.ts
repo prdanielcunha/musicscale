@@ -12,6 +12,11 @@ describe('Role picker localization and search accessibility', () => {
     expect(modal).toContain('t("common.cancel")');
     expect(modal).not.toContain('Nenhum outro usuário encontrado.');
   });
+  it('keeps long translated footer actions wrapped and at least 44px high', () => {
+    expect(modal).toContain('flex flex-wrap justify-between items-center gap-3');
+    expect(modal).toContain('flex flex-wrap items-center justify-end gap-2 ml-auto');
+    expect(modal.match(/size="sm" className="min-h-11"/g)).toHaveLength(2);
+  });
   it.each(['pt', 'en', 'es'])('provides all picker strings in %s', lang => {
     const locale = JSON.parse(fs.readFileSync('locales/' + lang + '.json', 'utf8'));
     const labels = locale.users.role_picker;
