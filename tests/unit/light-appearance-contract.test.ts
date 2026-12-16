@@ -24,6 +24,20 @@ describe('light material system', () => {
       }
     }
   });
+  it('restores all Black palette variables inside retained dark surfaces', () => {
+    const css = fs.readFileSync('light-theme.css','utf8');
+    const original = fs.readFileSync('index.css','utf8');
+    const root = original.match(/:root\s*\{([^}]+)\}/)?.[1];
+    const black = css.match(/:root\[data-ms-theme="light"\] \.ms-black-material\s*\{([^}]+)\}/)?.[1];
+    expect(root).toBeTruthy();
+    expect(black).toBeTruthy();
+    for (const token of ['--ms-bg','--ms-bg-raised','--ms-surface-1','--ms-surface-2','--ms-surface-3','--ms-blue','--ms-action','--ms-focus','--ms-violet','--ms-cyan','--ms-positive','--ms-warning','--ms-danger']) {
+      const value = (source: string) => source.match(new RegExp(token + ':\\s*([^;]+);'))?.[1];
+      expect(value(black!)).toBe(value(root!));
+    }
+    expect(css).toContain('.ms-v3-header :is(.text-slate-400,.text-slate-500)');
+    expect(css).toContain('.ms-v3-header :is(.text-indigo-200,[class~="text-indigo-200/70"])');
+  });
   it('scopes the light stylesheet and preserves the original reader material', () => {
     const css = fs.readFileSync('light-theme.css','utf8');
     expect(css).toContain(':root[data-ms-theme="light"]');
