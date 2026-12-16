@@ -760,13 +760,13 @@ const AddUsersToRoleModal: React.FC<{
               ))
             )}
           </div>
-          <div className="flex justify-between items-center mt-4 border-t border-slate-200 dark:border-white/10 pt-4">
+          <div className="flex flex-wrap justify-between items-center gap-3 mt-4 border-t border-slate-200 dark:border-white/10 pt-4">
              <button type="button" onClick={() => setShowInvite(true)} className="min-h-11 rounded-lg px-2 text-sm font-semibold text-primary hover:text-primary-dark transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400">
                 + {t("users.role_picker.invite")}
              </button>
-             <div className="flex items-center gap-2">
-                <Button variant="secondary" onClick={onClose} size="sm">{t("common.cancel")}</Button>
-                <Button onClick={handleSave} disabled={isSaving || selectedUids.length === 0} size="sm">
+             <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                <Button variant="secondary" onClick={onClose} size="sm" className="min-h-11">{t("common.cancel")}</Button>
+                <Button onClick={handleSave} disabled={isSaving || selectedUids.length === 0} size="sm" className="min-h-11">
                    {isSaving ? <Spinner size="sm" /> : t("users.role_picker.add", { count: selectedUids.length })}
                 </Button>
              </div>
