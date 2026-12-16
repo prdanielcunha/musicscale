@@ -35,7 +35,7 @@ describe('mobile interaction P2 contract', () => {
     expect(presenter).toContain("pathname.startsWith('/stage-tools')");
   });
 
-  it('limits mobile blur to the bounded header and adaptive dock with opaque fallback', () => {
+  it('limits mobile blur to bounded header, drawer and adaptive dock with opaque fallback', () => {
     const privateApp = read('PrivateApp.tsx');
     const header = read('components/layout/Header.tsx');
     const bottomNav = read('components/layout/BottomNav.tsx');

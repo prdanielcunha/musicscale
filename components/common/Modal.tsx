@@ -103,18 +103,19 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
         }}
       >
         <div
+          data-ms-dialog-surface="true"
           className={`relative flex w-full ${maxWidth} ${fullHeight ? "h-[95dvh]" : "max-h-[96dvh] md:max-h-[90dvh]"} touch-auto flex-col overflow-hidden rounded-t-[26px] border border-white/[0.09] bg-[var(--ms-surface-2)] text-left shadow-[0_36px_100px_-28px_rgba(0,0,0,0.96),inset_0_1px_0_rgba(255,255,255,0.05)] animate-slide-up-sheet md:animate-scale-in motion-reduce:animate-none md:rounded-[24px]`}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex w-full justify-center pb-1 pt-3.5 md:hidden" onClick={onClose}>
-            <div className="h-1 w-10 rounded-full bg-white/[0.14]" />
+            <div data-ms-dialog-handle="true" className="h-1 w-10 rounded-full bg-white/[0.14]" />
           </div>
 
           {title && (
-            <div className="flex min-w-0 shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-white/[0.015] px-5 py-4.5 sm:px-6 sm:py-5">
+            <div data-ms-dialog-header="true" className="flex min-w-0 shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-white/[0.015] px-5 py-4.5 sm:px-6 sm:py-5">
               {typeof title === "string" ? (
-                <h3 className="min-w-0 flex-1 break-words text-[17px] font-semibold tracking-[-0.02em] text-white" id={titleId}>
+                <h3 className="min-w-0 flex-1 break-words text-[17px] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white" id={titleId}>
                   {title}
                 </h3>
               ) : (
@@ -123,6 +124,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
               <button
                 type="button"
                 onClick={onClose}
+                data-ms-dialog-close="true"
                 className="premium-interactive ml-auto inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border border-white/[0.065] bg-white/[0.035] text-white/45 hover:border-white/[0.11] hover:bg-white/[0.065] hover:text-white"
               >
                 <svg className="h-[18px] w-[18px]" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
@@ -141,7 +143,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
           </div>
 
           {footer && (
-            <div className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-white/[0.07] bg-white/[0.018] px-5 py-4.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">
+            <div data-ms-dialog-footer="true" className="relative z-10 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-white/[0.07] bg-white/[0.018] px-5 py-4.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">
               {footer}
             </div>
           )}

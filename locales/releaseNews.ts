@@ -6,6 +6,8 @@ export const releaseNewsTranslations = {
         items: [
           { date: '16/12', text: "A Biblioteca Viva e a lista de escalas usam rótulos e contagens nos três idiomas; uma música aparece no singular." },
           { date: '16/12', text: "O carregamento usa índices locais para evitar buscas repetidas de músicas, equipes e classificações." },
+          { date: '16/12', text: "Em Perfil, alterne Claro e Escuro independentemente da cor ambiente. O leitor de palco mantém a superfície escura; a revisão de escalas usa o idioma selecionado." },
+          { date: '16/12', text: "No Black, a cor ambiente fica mais contida e o menu lateral usa vidro escuro. O fundo do documento acompanha a cor ambiente para a barra de status do navegador." },
         ],
       },
     },
@@ -328,6 +330,8 @@ export const releaseNewsTranslations = {
         items: [
           { date: '16/12', text: "The Live Library and schedule list use localized labels and counts in all three languages, including singular song counts." },
           { date: '16/12', text: "Loading uses local indexes to avoid repeated lookups of songs, teams and classifications." },
+          { date: '16/12', text: "In Profile, switch between Light and Dark independently of the ambient tint. Stage reading retains its dark surface; schedule review follows the selected language." },
+          { date: '16/12', text: "Black uses a smaller ambient accent and dense sidebar glass. The document background follows the ambient tint for browser chrome." },
         ],
       },
     },
@@ -650,6 +654,8 @@ export const releaseNewsTranslations = {
         items: [
           { date: '16/12', text: "La Biblioteca Viva y la lista de escalas usan etiquetas y cantidades en los tres idiomas, incluido el singular." },
           { date: '16/12', text: "La carga usa índices locales para evitar búsquedas repetidas de canciones, equipos y clasificaciones." },
+          { date: '16/12', text: "En Perfil, cambia entre Claro y Oscuro independientemente del color ambiental. El lector de escenario conserva su superficie oscura; la revisión de escalas usa el idioma elegido." },
+          { date: '16/12', text: "Black usa un acento ambiental más pequeño y vidrio oscuro en el menú lateral. El fondo del documento sigue el color ambiental para la barra del navegador." },
         ],
       },
     },

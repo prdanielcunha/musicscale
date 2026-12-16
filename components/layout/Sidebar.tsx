@@ -501,7 +501,8 @@ const SidebarContent: React.FC<SidebarContentProps> = ({ isCollapsed, onLinkClic
 
   return (
     <div 
-      className="h-full flex flex-col bg-[#0a0a0c]/[0.985] md:bg-[#0a0a0c]/80 md:backdrop-blur-[32px] md:saturate-[180%] border border-white/[0.06] shadow-[0_8px_32px_rgba(0,0,0,0.4)] pt-2 md:pt-4 relative overflow-hidden rounded-[20px] transform-gpu"
+      data-testid="sidebar-glass"
+      className="dark ms-black-material ms-sidebar-glass h-full flex flex-col pt-2 md:pt-4 relative overflow-hidden rounded-[20px]"
     >
       <style>{`
         .sidebar-scrollbar::-webkit-scrollbar {
