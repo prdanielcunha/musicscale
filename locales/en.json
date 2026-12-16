@@ -371,6 +371,13 @@
     "members_title": "Members",
     "members_subtitle": "Open a member to view their details, role, specialties, and actions allowed by your access level.",
     "members_search": "Search member by name or email...",
+    "role_picker": {
+      "title": "Add to role: {{role}}",
+      "empty": "No other users found.",
+      "no_role": "No role",
+      "invite": "Invite a new person",
+      "add": "Add ({{count}})"
+    },
     "members_empty_search": "No members found for this search.",
     "music_role_short": "MusicScale: {{role}}",
     "view_edit_member": "View and edit",
