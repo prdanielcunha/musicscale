@@ -10,6 +10,7 @@ import './performance-v2.css';
 import './operational-v2.css';
 import './premium-v2-completion.css';
 import './ai-import-fidelity.css';
+import './light-theme.css';
 
 
 const urlParams = new URLSearchParams(window.location.search);

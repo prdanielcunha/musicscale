@@ -79,7 +79,7 @@ const MobileSidebarDrawer = forwardRef<MobileSidebarDrawerHandle>(
       <>
         <div
           aria-hidden="true"
-          className={`fixed inset-0 z-[90] bg-black/[0.78] transform-gpu transition-opacity duration-150 touch-manipulation md:hidden ${
+          className={`fixed inset-0 z-[90] bg-black/[0.48] transform-gpu transition-opacity duration-150 touch-manipulation md:hidden ${
             isOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
           }`}
           onPointerDown={beginMeasuredClose}
@@ -89,7 +89,7 @@ const MobileSidebarDrawer = forwardRef<MobileSidebarDrawerHandle>(
         <div
           aria-hidden={!isInteractive}
           inert={!isInteractive}
-          className={`fixed inset-y-0 left-0 z-[100] transform-gpu py-3 pl-3 transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform md:hidden ${
+          className={`ms-mobile-sidebar-drawer fixed inset-y-0 left-0 z-[100] transform-gpu pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform md:hidden ${
             isOpen ? "translate-x-0" : "pointer-events-none -translate-x-[calc(100%+4rem)]"
           }`}
         >
@@ -97,7 +97,7 @@ const MobileSidebarDrawer = forwardRef<MobileSidebarDrawerHandle>(
 
           <button
             type="button"
-            className="premium-interactive absolute -right-12 top-[max(1.5rem,env(safe-area-inset-top))] flex h-10 w-10 items-center justify-center rounded-[13px] border border-white/[0.09] bg-[#15151b]/[0.99] text-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_10px_28px_rgba(0,0,0,0.38)] hover:text-white"
+            className="ms-sidebar-close premium-interactive absolute -right-12 top-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))] flex h-11 w-11 items-center justify-center rounded-[13px] border border-white/[0.09] bg-[#15151b]/90 text-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_10px_28px_rgba(0,0,0,0.38)] hover:text-white"
             onPointerDown={beginMeasuredClose}
             onClick={close}
             aria-label={t("common.close", "Fechar")}

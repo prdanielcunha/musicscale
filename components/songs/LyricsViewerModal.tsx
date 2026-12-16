@@ -271,7 +271,7 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
       {isOpen && (
         <div 
           data-testid="lyrics-reader"
-          className="fixed inset-0 z-[120] flex h-dvh flex-col overflow-hidden bg-[#0A0A0C] isolate [--reader-header:calc(5rem+env(safe-area-inset-top))] md:[--reader-header:calc(6rem+env(safe-area-inset-top))]"
+          className="dark ms-black-material fixed inset-0 z-[120] flex h-dvh flex-col overflow-hidden bg-[#0A0A0C] isolate [--reader-header:calc(5rem+env(safe-area-inset-top))] md:[--reader-header:calc(6rem+env(safe-area-inset-top))]"
           onMouseMove={handleInteraction}
           onTouchStart={handleInteraction}
           onFocusCapture={() => {
