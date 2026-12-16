@@ -734,18 +734,19 @@ const AddUsersToRoleModal: React.FC<{
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`Adicionar à função: ${role.name}`}>
+    <Modal isOpen={isOpen} onClose={onClose} title={t("users.role_picker.title", { role: role.name })}>
        <div className="space-y-4">
           <input
             type="text"
-            placeholder="Buscar por nome ou e-mail..."
+            aria-label={t("users.members_search")}
+            placeholder={t("users.members_search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="input-base text-sm"
           />
           <div className="max-h-60 overflow-y-auto space-y-2 border border-slate-200 dark:border-white/10 rounded-xl p-2">
             {filteredUsers.length === 0 ? (
-              <p className="text-center text-slate-500 text-sm py-4">Nenhum outro usuário encontrado.</p>
+              <p className="text-center text-slate-500 text-sm py-4">{t("users.role_picker.empty")}</p>
             ) : (
               filteredUsers.map(u => (
                 <label key={u.uid} className={`flex min-h-11 items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary ${selectedUids.includes(u.uid) ? 'bg-primary/10' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`}>
@@ -754,19 +755,19 @@ const AddUsersToRoleModal: React.FC<{
                      <p className="text-sm font-bold truncate text-slate-900 dark:text-white">{u.displayName}</p>
                      <p className="text-xs text-slate-500 truncate">{u.email}</p>
                    </div>
-                   <div className="text-xs text-slate-500 dark:text-slate-300 capitalize">{u.role || 'Sem função'}</div>
+                   <div className="text-xs text-slate-500 dark:text-slate-300 capitalize">{u.role || t("users.role_picker.no_role")}</div>
                 </label>
               ))
             )}
           </div>
-          <div className="flex justify-between items-center mt-4 border-t border-slate-200 dark:border-white/10 pt-4">
+          <div className="flex flex-wrap justify-between items-center gap-3 mt-4 border-t border-slate-200 dark:border-white/10 pt-4">
              <button type="button" onClick={() => setShowInvite(true)} className="min-h-11 rounded-lg px-2 text-sm font-semibold text-primary hover:text-primary-dark transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400">
-                + Convidar nova pessoa
+                + {t("users.role_picker.invite")}
              </button>
-             <div className="flex items-center gap-2">
-                <Button variant="secondary" onClick={onClose} size="sm">Cancelar</Button>
-                <Button onClick={handleSave} disabled={isSaving || selectedUids.length === 0} size="sm">
-                   {isSaving ? <Spinner size="sm" /> : `Adicionar (${selectedUids.length})`}
+             <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                <Button variant="secondary" onClick={onClose} size="sm" className="min-h-11">{t("common.cancel")}</Button>
+                <Button onClick={handleSave} disabled={isSaving || selectedUids.length === 0} size="sm" className="min-h-11">
+                   {isSaving ? <Spinner size="sm" /> : t("users.role_picker.add", { count: selectedUids.length })}
                 </Button>
              </div>
           </div>

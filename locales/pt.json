@@ -371,6 +371,13 @@
     "members_title": "Integrantes",
     "members_subtitle": "Abra um integrante para ver os dados, função, especialidades e ações permitidas pelo seu nível de acesso.",
     "members_search": "Buscar integrante por nome ou e-mail...",
+    "role_picker": {
+      "title": "Adicionar à função: {{role}}",
+      "empty": "Nenhum outro usuário encontrado.",
+      "no_role": "Sem função",
+      "invite": "Convidar nova pessoa",
+      "add": "Adicionar ({{count}})"
+    },
     "members_empty_search": "Nenhum integrante encontrado para esta busca.",
     "music_role_short": "MusicScale: {{role}}",
     "view_edit_member": "Ver e editar",

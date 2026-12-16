@@ -1,3 +1,6 @@
+MusicScale 0.13.2-beta.0 — candidata 16/12/2026
+Publicar #679: consulta autenticada de próximas escalas pessoais, preservar a autorização e o isolamento por organização. Cloud Run pronto e IAM inalterado antes de acionar Hosting no mesmo SHA. Adaptador Connect ainda requer homologação separada. Sem mudança de regras, dados, flags ou cobrança.
+
 MusicScale 0.11.7-beta.0 — 15/12/2026
 Sincronizar versão do servidor e cliente; validar prontidão da API e IAM inalterado antes do Hosting. Publicar após QA integral. Functions têm workflow separado e verificação própria.
 
