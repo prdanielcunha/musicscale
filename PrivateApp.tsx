@@ -170,7 +170,9 @@ const AppLayout: React.FC = () => {
         >
             <PerformanceRecovery />
 
-            {/* One viewport-sized ambient canvas is painted by ms-app-shell. */}
+            {/* Native Safari samples real edge elements; PWA uses the canvas directly. */}
+            <div className="ms-browser-top-edge" aria-hidden="true" />
+            <div className="ms-browser-bottom-edge" aria-hidden="true" />
 
             {isMobileViewport ? (
                 <MobileSidebarDrawer ref={mobileSidebarRef} />
