@@ -8,10 +8,10 @@ describe('Black ambient edge and dense glass contract', () => {
     const html = fs.readFileSync('index.html', 'utf8');
     expect(css).toContain('radial-gradient(ellipse 105% 44% at 0% 0%');
     expect(css).toContain('html:has(.ms-app-shell) body');
-    expect(css).toMatch(/html:has\(\.ms-app-shell\) body\s*\{[^}]*background-color: var\(--ms-ambient-top, #0b262b\);[^}]*background-image: none;/s);
+    expect(css).toMatch(/html:has\(\.ms-app-shell\) body\s*\{[^}]*background-color: var\(--ms-ambient-base, #090a0d\);[^}]*background-image: none;/s);
     expect(html).toContain('viewport-fit=cover');
     expect(html).toContain('content="black-translucent"');
-    expect(html).toContain('name="theme-color" content="' + getAmbientPalette(undefined).top + '"');
+    expect(html).toContain('name="theme-color" content="' + getAmbientPalette(undefined).base + '"');
   });
   it('uses bounded glass with an opaque reduced-transparency fallback', () => {
     const css = fs.readFileSync('premium-v2-completion.css', 'utf8');
