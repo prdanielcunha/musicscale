@@ -32,6 +32,10 @@ test('switches appearance independently of tint and restores the original Black 
     await page.reload();
     await expect(light).toHaveAttribute('aria-pressed','true');
     await expect(tint).toHaveValue('#00ff00');
+    // The document and browser chrome must receive the same ambient color.
+    // This checks the HTML contract, not physical iOS status-bar rendering.
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#c7eccf');
+    await expect(page.locator('html')).toHaveCSS('--ms-ambient-top', '#c7eccf');
     await expect(page.getByTestId('app-ambient-canvas')).toHaveCSS('background-color','rgb(247, 248, 250)');
     for (const route of ['/','/library','/scales','/users','/notifications','/profile']) {
       await page.goto(route);
@@ -49,6 +53,8 @@ test('switches appearance independently of tint and restores the original Black 
     await expect(tint).toHaveValue('#00ff00');
     await page.getByRole('button', { name: 'Restaurar padrão MusicScale', exact: true }).click();
     await expect(tint).toHaveValue('#4f8cff');
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#12343e');
+    await expect(page.locator('html')).toHaveCSS('--ms-ambient-top', '#12343e');
   }
   await page.goto('/scales');
   await expect(page.getByTestId(cardId!)).toBeVisible();
