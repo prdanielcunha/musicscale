@@ -18,6 +18,7 @@ import { AudioLines, ChevronLeft, ChevronRight, FileMusic, ListMusic, Pencil, Pi
 import { useToast } from "../../contexts/ToastContext";
 import { requestChordRepair } from "../../services/chordRepairClient";
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
+import { repairChordImportFidelity } from "../../utils/chordImportFidelityRepair";
 import { areKeysEnharmonicallyEquivalent, isValidKey, resolveChordContentSourceKey, transposeChordDocument, validateChordContentKeyConsistency } from "../../utils/chordEngine";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -1025,9 +1026,15 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     [basePerformanceKey, transpose],
   );
   const canonicalPerformanceSong = useMemo(() => librarySongs.find(item => item.id === song?.id) || song, [librarySongs, song]);
-  const performanceChart = useMemo(() => canonicalPerformanceSong
-    ? applyScaleSongSettings(canonicalPerformanceSong, { key: effectivePerformanceKey })
-    : null, [canonicalPerformanceSong, effectivePerformanceKey]);
+  const performanceChart = useMemo(() => {
+    if (!canonicalPerformanceSong) return null;
+    // Repair only the derived reading projection, before transposition.
+    // The saved chart remains untouched and is still the save/review authority.
+    const source = canonicalPerformanceSong.chords;
+    const repaired = typeof source === 'string' ? repairChordImportFidelity(source) : source;
+    const readable = repaired === source ? canonicalPerformanceSong : { ...canonicalPerformanceSong, chords: repaired };
+    return applyScaleSongSettings(readable, { key: effectivePerformanceKey });
+  }, [canonicalPerformanceSong, effectivePerformanceKey]);
   const editorSourceKey = useMemo(() => {
     const original = librarySongs.find(item => item.id === song?.id) || song;
     return original ? resolveChordContentSourceKey(original.metadata)?.key || getEffectiveKey(original) : '';
