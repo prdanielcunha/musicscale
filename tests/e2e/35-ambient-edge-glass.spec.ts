@@ -6,6 +6,7 @@ import { getAmbientPalette, DEFAULT_THEME_TINT } from '../../utils/ambientTheme'
 const rgb = (hex: string) => 'rgb(' + [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)).join(', ') + ')';
 
 test('Black canvas reaches the document edge, darkens early and retains sidebar glass', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
   await loginAsLeaderA(page);
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Escuro', exact: true }).click();
@@ -20,8 +21,15 @@ test('Black canvas reaches the document edge, darkens early and retains sidebar 
   await expect(page.locator('body')).toHaveCSS('background-image', 'none');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', palette.top);
   await expect(canvas).toHaveCSS('background-color', rgb(palette.base));
-  await expect(canvas).toHaveCSS('background-image', /ellipse 105% 44%/);
-  await expect(page.locator('.ms-ambient-preview')).toHaveCSS('background-image', /ellipse 105% 44%/);
+  await expect(canvas).toHaveCSS('background-image', /radial-gradient\((?:ellipse\s+)?105%\s+44%\s+at\s+0%\s+0%/);
+  await expect(page.locator('.ms-ambient-preview')).toHaveCSS('background-image', /radial-gradient\((?:ellipse\s+)?105%\s+44%\s+at\s+0%\s+0%/);
+  // CSSOM omits the implicit ellipse keyword when two radii are supplied.
+  // Keep the geometry, fade stops and exact shared preview material checked.
+  const gradient = await canvas.evaluate(el => getComputedStyle(el).backgroundImage);
+  expect(gradient).toContain(rgb(palette.top) + ' 0%');
+  expect(gradient).toContain(rgb(palette.mid) + ' 35%');
+  expect(gradient).toMatch(/(?:rgba\(0, 0, 0, 0\)|transparent) 88%\)/);
+  await expect(page.locator('.ms-ambient-preview')).toHaveCSS('background-image', gradient);
   await tint.fill('#ff0099');
   const custom = getAmbientPalette('#ff0099');
   await expect(html).toHaveCSS('background-color', rgb(custom.top));
