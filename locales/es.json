@@ -1,4 +1,5 @@
 {
+  "ambientAppearance": {"title":"Apariencia del fondo","description":"Elige el color ambiente. MusicScale suaviza el tono para mantener el fondo oscuro y las tarjetas legibles. Se guarda en este dispositivo.","color":"Color ambiente","reset":"Restaurar predeterminado de MusicScale"},
   "supportReport": {
     "title": "Resumen para soporte",
     "hint": "Comparte solo este resumen. Los totales cubren hasta 50 eventos de esta sesión.",

@@ -183,11 +183,10 @@ p {
    extra compositor layers of large blurred decorative elements. */
 .ms-app-shell {
   isolation: isolate;
-  background-color: #0a0b0e;
+  background-color: var(--ms-ambient-base, #090a0d);
   background-image:
-    radial-gradient(ellipse 125% 90% at 0% 0%, rgba(0,108,115,.44) 0%, rgba(12,55,65,.34) 36%, transparent 82%),
-    radial-gradient(ellipse 105% 92% at 100% 0%, rgba(55,44,112,.34), transparent 76%),
-    linear-gradient(180deg, #0a1015 0%, #0a0b0e 68%, #0a0b0e 100%);
+    radial-gradient(ellipse 135% 100% at 0% 0%, var(--ms-ambient-top, #12343e) 0%, var(--ms-ambient-mid, #10232b) 37%, transparent 86%),
+    linear-gradient(180deg, var(--ms-ambient-mid, #10232b) 0%, var(--ms-ambient-base, #090a0d) 74%);
   background-repeat: no-repeat;
   background-size: 100% 100%;
   color: var(--ms-text);
@@ -535,4 +534,19 @@ textarea::placeholder { color: #666675; }
   .premium-interactive:active,
   .ms-card-interactive:hover,
   .glass-card-hover:hover { transform: none; }
+}
+
+/* Paint the device's top inset with the same ambient tone. The private
+   header already reserves safe-area-inset-top for its interactive content. */
+html:has(.ms-app-shell) {
+  background-color: var(--ms-ambient-top, #12343e);
+}
+@media (display-mode: standalone) {
+  #root:not(:has(.ms-app-shell)) {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .ms-app-shell .ms-route-scroll {
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  }
 }
