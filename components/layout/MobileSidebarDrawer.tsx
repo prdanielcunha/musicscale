@@ -89,7 +89,7 @@ const MobileSidebarDrawer = forwardRef<MobileSidebarDrawerHandle>(
         <div
           aria-hidden={!isInteractive}
           inert={!isInteractive}
-          className={`fixed inset-y-0 left-0 z-[100] transform-gpu pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform md:hidden ${
+          className={`ms-mobile-sidebar-drawer fixed inset-y-0 left-0 z-[100] transform-gpu pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform md:hidden ${
             isOpen ? "translate-x-0" : "pointer-events-none -translate-x-[calc(100%+4rem)]"
           }`}
         >
