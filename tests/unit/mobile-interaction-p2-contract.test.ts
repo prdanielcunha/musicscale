@@ -40,7 +40,15 @@ describe('mobile interaction P2 contract', () => {
     const header = read('components/layout/Header.tsx');
     const bottomNav = read('components/layout/BottomNav.tsx');
 
-    expect(privateApp).toContain('md:hidden bg-[radial-gradient');
+    const canvasCss = read('index.css');
+    expect(privateApp).toContain('data-testid="app-ambient-canvas"');
+    expect(privateApp).not.toContain('md:hidden bg-[radial-gradient');
+    expect(privateApp).not.toContain('blur-[140px]');
+    expect(privateApp).not.toContain('blur-[160px]');
+    expect(canvasCss).toMatch(/\.ms-app-shell\s*\{[^}]*background-image:\s*radial-gradient/s);
+    expect(canvasCss).toContain('background-size: 100% 100%');
+    expect(canvasCss).toContain('prefers-contrast: more');
+    expect(read('pages/LibraryPage.tsx')).toContain('overflow-x-hidden bg-slate-50 dark:bg-transparent pb-24');
     expect(privateApp).not.toContain('bg-blue-500/5 blur-[120px]');
     expect(privateApp).not.toContain('bg-violet-500/5 blur-[140px]');
     expect(privateApp).toContain('md:backdrop-blur-md');

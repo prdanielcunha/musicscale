@@ -46,3 +46,39 @@ test('renders a fixed formation and allows non-destructive edit and delete cance
     await fixture.cleanup();
   }
 });
+
+
+test('keeps a single viewport-wide ambient canvas across workspace routes', async ({ page }, testInfo) => {
+  await loginAsLeaderA(page);
+  const canvas = page.getByTestId('app-ambient-canvas');
+  const measure = () => canvas.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+      viewportWidth: innerWidth, viewportHeight: innerHeight,
+      image: style.backgroundImage, size: style.backgroundSize,
+      workspace: getComputedStyle(el.querySelector('.ms-route-workspace')!).backgroundColor,
+      scroll: getComputedStyle(el.querySelector('.ms-route-scroll')!).backgroundColor };
+  });
+  await expect(canvas).toBeVisible();
+  const initial = await measure();
+  expect(initial.x).toBeCloseTo(0, 0);
+  expect(initial.y).toBeCloseTo(0, 0);
+  expect(initial.width).toBeCloseTo(initial.viewportWidth, 0);
+  expect(initial.height).toBeCloseTo(initial.viewportHeight, 0);
+  expect(initial.image).toContain('radial-gradient');
+  expect(initial.size).toContain('100% 100%');
+  expect(initial.workspace).toBe('rgba(0, 0, 0, 0)');
+  expect(initial.scroll).toBe('rgba(0, 0, 0, 0)');
+  await captureFullPage(page, testInfo, 'ambient-dashboard');
+  await page.goto('/library');
+  await expect(page.getByTestId('library-ambient-workspace')).toBeVisible();
+  await expect(page.getByTestId('library-ambient-workspace')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const library = await measure();
+  expect(library.image).toBe(initial.image);
+  expect(library.width).toBeCloseTo(library.viewportWidth, 0);
+  expect(library.height).toBeCloseTo(library.viewportHeight, 0);
+  await page.locator('main').evaluate(el => { el.scrollTop = 200; });
+  expect((await measure()).image).toBe(initial.image);
+  await captureFullPage(page, testInfo, 'ambient-library');
+});
