@@ -1,3 +1,6 @@
+MusicScale 0.13.1-beta.0 — candidata 16/12/2026
+Correções de tradução e pluralização da Biblioteca Viva e lista de escalas, além da indexação de snapshots locais para reduzir buscas repetidas na hidratação (#676). Preserva cards, tema Black e a identidade da novidade 0.13.0. Sem novas consultas, alteração de dados, Rules, IAM, billing ou migração. Publicar somente após QA integral, certificação da beta.1, revisão, promoção e smoke/manifesto/API.
+
 MusicScale 0.13.0-beta.1 — candidata 16/12/2026
 Revisão visual: fundo ambiente contínuo personalizável no modo Black, preservação dos materiais dos cards, cabeçalho integrado e botão Clonar responsivo nas escalas (#674/#675). Tema claro global não habilitado. Publicar somente após QA integral combinado, certificação da versão anterior, review, promoção assistida e smoke/manifesto/API. Sem mudança em IAM, Rules, billing ou migração.
 

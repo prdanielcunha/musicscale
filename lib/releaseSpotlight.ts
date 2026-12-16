@@ -60,6 +60,7 @@ export const PINNED_PRODUCT_HIGHLIGHTS = [
  * published, localized release copy rather than speculative marketing text.
  */
 export const RELEASE_DETAIL_GROUPS = [
+  'operationalFixesBeta0131',
   'stageNavigationBeta013',
   'readerBeta012',
   'recoveryBeta0116',

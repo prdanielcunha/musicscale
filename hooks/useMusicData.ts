@@ -1,4 +1,5 @@
 import { standardRoleId } from '../utils/standardRoleId';
+import { firstByKey } from '../utils/firstByKey';
 import { resolveMemberMusicRoleId } from '../utils/memberMusicRole';
 import { markStartupMetric, markStartupFailure, recordStartupGauge } from '../lib/startupTelemetry';
 import { logger } from '../lib/logger';
@@ -300,18 +301,19 @@ export const useMusicData = () => {
       .then((result) => {
         if (generationRef.current !== currentGeneration) return;
         latestEventNamesData = result.data;
+        const eventNamesById = firstByKey<EventName, string | undefined>(result.data, item => item.id);
         setEventNames(result.data);
         setPopulatedScales(current => current.map(scale => ({
           ...scale,
-          eventName: result.data.find((eventName: EventName) => eventName.id === scale.eventNameId),
+          eventName: eventNamesById.get(scale.eventNameId),
           bandScale: scale.bandScale ? {
             ...scale.bandScale,
-            eventName: result.data.find((eventName: EventName) => eventName.id === scale.bandScale?.eventNameId),
+            eventName: eventNamesById.get(scale.bandScale?.eventNameId),
           } : undefined,
         })));
         setPopulatedBandScales(current => current.map(scale => ({
           ...scale,
-          eventName: result.data.find((eventName: EventName) => eventName.id === scale.eventNameId),
+          eventName: eventNamesById.get(scale.eventNameId),
         })));
       })
       .catch(() => {
@@ -324,10 +326,11 @@ export const useMusicData = () => {
       .then((result) => {
         if (generationRef.current !== currentGeneration) return;
         latestTagsData = result.data;
+        const tagsById = firstByKey<Tag, string>(result.data, tag => tag.id);
         const enrichSongTags = (song: PopulatedSong): PopulatedSong => ({
           ...song,
           tags: (song.tagIds || [])
-            .map((id: string) => result.data.find((tag: Tag) => tag.id === id))
+            .map((id: string) => tagsById.get(id))
             .filter((tag: Tag | undefined): tag is Tag => !!tag),
         });
         setTags(result.data);
@@ -425,11 +428,15 @@ export const useMusicData = () => {
       const fixedBandScalesData = getCriticalData('fixedBandScales');
       const eventTypesData = getCriticalData('eventTypes');
       const locationsData = getCriticalData('locations');
+      const eventTypesById = firstByKey<EventType, string>(eventTypesData, item => item.id);
+      const locationsById = firstByKey<Location, string>(locationsData, item => item.id);
+      const initialTagsById = firstByKey<Tag, string>(latestTagsData, item => item.id);
+      const initialEventNamesById = firstByKey<EventName, string | undefined>(latestEventNamesData, item => item.id);
 
       const populatedSongs = songsData.map((song: any): PopulatedSong => ({
         ...song,
         lastPlayed: song.lastPlayed || null,
-        tags: (song.tagIds || []).map((id: string) => latestTagsData.find((t: any) => t.id === id)).filter((t: any): t is Tag => !!t),
+        tags: (song.tagIds || []).map((id: string) => initialTagsById.get(id)).filter((t: any): t is Tag => !!t),
       }));
 
       let initialPopulatedBandScalesResult: PopulatedBandScale[] = [];
@@ -438,19 +445,20 @@ export const useMusicData = () => {
       if (!hasUsableCache) {
           // Build initial PopulatedBandScales without users/instruments
           initialPopulatedBandScalesResult = bandScalesData.map((bs: any): PopulatedBandScale | null => {
-            const eventType = eventTypesData.find((et: any) => et.id === bs.eventTypeId);
-            const location = locationsData.find((l: any) => l.id === bs.locationId);
+            const eventType = eventTypesById.get(bs.eventTypeId);
+            const location = locationsById.get(bs.locationId);
             if (!eventType || !location) return null;
             
             return {
               ...bs,
               eventType,
               location,
-              eventName: latestEventNamesData.find((en: any) => en.id === bs.eventNameId),
+              eventName: initialEventNamesById.get(bs.eventNameId),
               assignments: [], // Empty for now, will be filled in secondary wave
             };
           }).filter((ps: any): ps is PopulatedBandScale => !!ps);
 
+          const initialBandsById = firstByKey<PopulatedBandScale, string | undefined>(initialPopulatedBandScalesResult, band => band.id);
           const initialSongsById = new Map<string, PopulatedSong>(populatedSongs.map((song: PopulatedSong) => [song.id, song]));
           initialPopulatedScalesResult = scalesData
             .map((scale: any): PopulatedScale | null => {
@@ -459,17 +467,17 @@ export const useMusicData = () => {
                   if (!s) return null;
                   return applyScaleSongSettings(s, scale.songSettings?.[id]);
                 }).filter((s: any): s is PopulatedSong => !!s);
-                const eventType = eventTypesData.find((et: any) => et.id === scale.eventTypeId);
-                const location = locationsData.find((l: any) => l.id === scale.locationId);
+                const eventType = eventTypesById.get(scale.eventTypeId);
+                const location = locationsById.get(scale.locationId);
                 if (!eventType || !location) return null;
                 
                 return {
                     ...scale,
                     songs: scaleSongs,
                     eventType: eventType,
-                    eventName: latestEventNamesData.find((en: any) => en.id === scale.eventNameId),
+                    eventName: initialEventNamesById.get(scale.eventNameId),
                     location: location,
-                    bandScale: initialPopulatedBandScalesResult.find((bs: any) => bs.id === scale.bandScaleId) || undefined
+                    bandScale: initialBandsById.get(scale.bandScaleId)
                 };
             })
             .filter((ps: any): ps is PopulatedScale => !!ps)
@@ -632,21 +640,26 @@ export const useMusicData = () => {
         });
       }
 
+      // Rebuild indexes after the secondary wave: progressive taxonomy may have changed.
+      const finalTagsById = firstByKey<Tag, string>(latestTagsData, tag => tag.id);
+      const finalEventNamesById = firstByKey<EventName, string | undefined>(latestEventNamesData, item => item.id);
+      const usersById = firstByKey<UserProfile, string>(normalizedUsers, member => member.uid);
+      const instrumentsById = firstByKey<Instrument, string>(instrumentsData, instrument => instrument.id);
       // Rebuild arrays with full data
       const secondaryPopulatedSongs = songsData.map((song: any): PopulatedSong => ({
         ...song,
         lastPlayed: song.lastPlayed || null,
-        tags: (song.tagIds || []).map((id: string) => latestTagsData.find((tag: Tag) => tag.id === id)).filter((tag: Tag | undefined): tag is Tag => !!tag),
+        tags: (song.tagIds || []).map((id: string) => finalTagsById.get(id)).filter((tag: Tag | undefined): tag is Tag => !!tag),
       }));
 
       const finalPopulatedBandScalesResult = bandScalesData.map((bs: any): PopulatedBandScale | null => {
-        const eventType = eventTypesData.find((et: any) => et.id === bs.eventTypeId);
-        const location = locationsData.find((l: any) => l.id === bs.locationId);
+        const eventType = eventTypesById.get(bs.eventTypeId);
+        const location = locationsById.get(bs.locationId);
         if (!eventType || !location) return null;
         
         const assignments = (bs.assignments || []).map((a: any) => {
-            const user = normalizedUsers.find((u: any) => u.uid === a.userId);
-            const instrument = instrumentsData.find((i: any) => i.id === a.instrumentId);
+            const user = usersById.get(a.userId);
+            const instrument = instrumentsById.get(a.instrumentId);
             return (user && instrument) ? { user, instrument } : null;
         }).filter(Boolean) as { user: UserProfile, instrument: Instrument }[];
 
@@ -654,11 +667,12 @@ export const useMusicData = () => {
           ...bs,
           eventType,
           location,
-          eventName: latestEventNamesData.find((en: any) => en.id === bs.eventNameId),
+          eventName: finalEventNamesById.get(bs.eventNameId),
           assignments,
         };
       }).filter((ps: any): ps is PopulatedBandScale => !!ps);
 
+      const finalBandsById = firstByKey<PopulatedBandScale, string | undefined>(finalPopulatedBandScalesResult, band => band.id);
       const finalSongsById = new Map<string, PopulatedSong>(secondaryPopulatedSongs.map((song: PopulatedSong) => [song.id, song]));
       const finalPopulatedScalesResult = scalesData
         .map((scale: any): PopulatedScale | null => {
@@ -667,17 +681,17 @@ export const useMusicData = () => {
               if (!s) return null;
               return applyScaleSongSettings(s, scale.songSettings?.[id]);
             }).filter((s: any): s is PopulatedSong => !!s);
-            const eventType = eventTypesData.find((et: any) => et.id === scale.eventTypeId);
-            const location = locationsData.find((l: any) => l.id === scale.locationId);
+            const eventType = eventTypesById.get(scale.eventTypeId);
+            const location = locationsById.get(scale.locationId);
             if (!eventType || !location) return null;
             
             return {
                 ...scale,
                 songs: scaleSongs,
                 eventType: eventType,
-                eventName: latestEventNamesData.find((en: any) => en.id === scale.eventNameId),
+                eventName: finalEventNamesById.get(scale.eventNameId),
                 location: location,
-                bandScale: finalPopulatedBandScalesResult.find((bs: any) => bs.id === scale.bandScaleId) || undefined
+                bandScale: finalBandsById.get(scale.bandScaleId)
             };
         })
         .filter((ps: any): ps is PopulatedScale => !!ps)
@@ -693,24 +707,27 @@ export const useMusicData = () => {
       await Promise.allSettled([eventNamesPromise, tagsPromise]);
       if (generationRef.current !== currentGeneration) return;
 
+      const cachedTagsById = firstByKey<Tag, string>(latestTagsData, tag => tag.id);
+      const cachedEventNamesById = firstByKey<EventName, string | undefined>(latestEventNamesData, item => item.id);
       const cachedSongs = songsData.map((song: any): PopulatedSong => ({
         ...song,
         lastPlayed: song.lastPlayed || null,
-        tags: (song.tagIds || []).map((id: string) => latestTagsData.find((tag: Tag) => tag.id === id)).filter((tag: Tag | undefined): tag is Tag => !!tag),
+        tags: (song.tagIds || []).map((id: string) => cachedTagsById.get(id)).filter((tag: Tag | undefined): tag is Tag => !!tag),
       }));
       const cachedPopulatedBandScales = finalPopulatedBandScalesResult.map(scale => ({
         ...scale,
-        eventName: latestEventNamesData.find(eventName => eventName.id === scale.eventNameId),
+        eventName: cachedEventNamesById.get(scale.eventNameId),
       }));
+      const cachedBandsById = firstByKey<PopulatedBandScale, string | undefined>(cachedPopulatedBandScales, band => band.id);
       const cachedPopulatedScales = finalPopulatedScalesResult.map(scale => ({
         ...scale,
-        eventName: latestEventNamesData.find(eventName => eventName.id === scale.eventNameId),
+        eventName: cachedEventNamesById.get(scale.eventNameId),
         songs: scale.songs.map(song => ({
           ...song,
-          tags: (song.tagIds || []).map(id => latestTagsData.find(tag => tag.id === id)).filter((tag): tag is Tag => !!tag),
+          tags: (song.tagIds || []).map(id => cachedTagsById.get(id)).filter((tag): tag is Tag => !!tag),
         })),
         bandScale: scale.bandScale
-          ? cachedPopulatedBandScales.find(bandScale => bandScale.id === scale.bandScale?.id)
+          ? cachedBandsById.get(scale.bandScale?.id)
           : undefined,
       }));
       // A no-card trial must not create reusable client-side music snapshots.
