@@ -1405,6 +1405,7 @@
     "bandOptionLabel_one": "Schedule {{name}}, {{date}}, {{count}} member",
     "bandOptionLabel_other": "Schedule {{name}}, {{date}}, {{count}} members",
     "cloneTitle": "Clone schedule",
+    "cloneAction": "Clone",
     "cloneUsingTemplate": "Using “{{name}}” as a template. Adjust the details below before creating the copy.",
     "cloneWillCopy": "Will be copied",
     "cloneSongs_one": "{{count}} song",
