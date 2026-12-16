@@ -11,7 +11,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useEcosystem } from "../contexts/EcosystemContext";
 import { useToast } from "../contexts/ToastContext";
 import { useTheme } from "../contexts/ThemeContext";
-import { DEFAULT_THEME_TINT, getAmbientPalette } from "../utils/ambientTheme";
+import { DEFAULT_THEME_TINT } from "../utils/ambientTheme";
 import { useMusic } from "../contexts/MusicDataContext";
 import {
   updateUserProfile,
@@ -158,7 +158,6 @@ const resizeImage = (file: File): Promise<string> => {
 const ProfilePage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { theme, setTheme, tintColor, setTintColor } = useTheme();
-  const ambient = getAmbientPalette(tintColor, theme === 'light' ? 'light' : 'dark');
   const { showToast } = useToast();
   const [diagnosticsResult, setDiagnosticsResult] = useState<any>(null);
   const [missingRuntimeKeys, setMissingRuntimeKeys] = useState<string[]>([]);
@@ -1134,7 +1133,7 @@ const ProfilePage: React.FC = () => {
                   </button>
                 ))}
               </div>
-              <div aria-hidden="true" className="h-20 rounded-xl border border-white/10" style={{ background: `radial-gradient(ellipse 125% 120% at 0% 0%, ${ambient.top}, ${ambient.mid} 45%, ${ambient.base} 85%)` }} />
+              <div aria-hidden="true" className="ms-ambient-preview h-20 rounded-xl border border-white/10" />
               <div className="flex items-center justify-between gap-3">
                 <label htmlFor="ambient-theme-tint" className="text-sm text-slate-700 dark:text-slate-200">{t("ambientAppearance.color")}</label>
                 <input id="ambient-theme-tint" type="color" value={tintColor} onChange={event => setTintColor(event.target.value)}
