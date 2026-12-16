@@ -29,6 +29,7 @@
 :root[data-ms-theme="light"] .ms-black-material {
   color-scheme: dark;
   --ms-bg: #050507;
+  --ms-bg-raised: #09090c;
   --ms-surface-1: #0d0d11;
   --ms-surface-2: #121218;
   --ms-surface-3: #181820;
@@ -39,7 +40,10 @@
   --ms-text-secondary: #a6a6b2;
   --ms-text-tertiary: #70707d;
   --ms-blue: #4f8cff;
+  --ms-action: #2a59cc;
   --ms-focus: #9cbaff;
+  --ms-violet: #7868ff;
+  --ms-cyan: #3ed5dd;
   --ms-positive: #38d996;
   --ms-warning: #f2b84b;
   --ms-danger: #ff6868;
@@ -47,6 +51,10 @@
   --app-surface: #0d0d11;
   --color-background: #050507;
   --color-surface: #0d0d11;
+  --color-primary: #4f8cff;
+  --color-primary-light: #7aa8ff;
+  --color-primary-dark: #376fd6;
+  --color-accent: #7868ff;
   --app-primary: #4f8cff;
   --app-primary-light: #7aa8ff;
   --app-primary-dark: #376fd6;
@@ -104,6 +112,20 @@
 }
 :root[data-ms-theme="light"] .ms-v3-header :is(.ms-v3-menu-trigger,[data-ms-header-action]):hover {
   color: var(--ms-text); background: rgba(255,255,255,.88);
+}
+/* The organization name and release notice use literal dark-mode utility
+   colors; override only these header labels in Light, including hover. */
+:root[data-ms-theme="light"] .ms-v3-header :is(.text-slate-400,.text-slate-500) {
+  color: var(--ms-text-secondary);
+}
+:root[data-ms-theme="light"] .ms-v3-header button:hover :is(.text-slate-400,.text-slate-500) {
+  color: var(--ms-text);
+}
+:root[data-ms-theme="light"] .ms-v3-header :is(.text-indigo-200,[class~="text-indigo-200/70"]) {
+  color: #2754b7;
+}
+:root[data-ms-theme="light"] .ms-v3-header [class~="text-indigo-200/70"]:hover {
+  background: rgba(39,84,183,.10);
 }
 :root[data-ms-theme="light"] [data-testid="library-ambient-workspace"] { background-color: transparent; }
 :root[data-ms-theme="light"] [data-testid^="scale-card-"],
