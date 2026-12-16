@@ -31,7 +31,8 @@ test('Black canvas reaches the document edge, darkens early and retains sidebar 
   await page.goto('/scales?tab=past');
   await expect(page.getByRole('heading', { name: 'Escalas Musicais' })).toBeVisible();
   await captureFullPage(page, testInfo, 'black-compact-ambient-scales');
-  if (page.viewportSize()!.width < 768) {
+  const mobile = page.viewportSize()!.width < 768;
+  if (mobile) {
     await page.getByRole('button', { name: 'Menu Principal', exact: true }).click();
   }
   const sidebar = page.getByTestId('sidebar-glass');
@@ -46,7 +47,18 @@ test('Black canvas reaches the document edge, darkens early and retains sidebar 
   await page.emulateMedia({ contrast: 'more' });
   await expect(sidebar).toHaveCSS('backdrop-filter', 'none');
   await page.emulateMedia({ contrast: 'no-preference' });
-  if (page.viewportSize()!.width < 768) {
-    await page.locator('.ms-sidebar-close').click();
+  if (mobile) {
+    const close = page.locator('.ms-sidebar-close');
+    await expect(close).toBeVisible();
+    const original = page.viewportSize()!;
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: original.height });
+      const box = await close.boundingBox();
+      expect(box).toBeTruthy();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
+    }
+    await page.setViewportSize(original);
+    await close.click();
   }
 });
