@@ -21,14 +21,14 @@ const runBump = (version: string, kind: string) => {
 };
 
 describe('release metadata', () => {
-  it('uses the 0.12 reader feature release metadata', () => {
+  it('uses the 0.13 stage navigation feature release metadata', () => {
     const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
     expect(APP_VERSION).toBe(JSON.parse(fs.readFileSync('package.json', 'utf8')).version);
     expect(lock.version).toBe(APP_VERSION);
     expect(lock.packages[''].version).toBe(APP_VERSION);
-    expect(FEATURE_RELEASE.version).toBe('0.12.0-beta.0');
-    expect(FEATURE_RELEASE.id).toBe('reader-beta-0.12');
-    expect(FEATURE_RELEASE.translationKey).toBe('releaseNews.readerBeta012');
+    expect(FEATURE_RELEASE.version).toBe('0.13.0-beta.0');
+    expect(FEATURE_RELEASE.id).toBe('stage-navigation-beta-0.13');
+    expect(FEATURE_RELEASE.translationKey).toBe('releaseNews.stageNavigationBeta013');
     expect(FEATURE_RELEASE.kind).toBe('feature');
     expect(Date.parse(FEATURE_RELEASE.publishedAt)).not.toBeNaN();
   });
@@ -80,8 +80,7 @@ describe('release metadata', () => {
   });
 
   it('keeps the reader highlight and localized integrity fixes in the release', () => {
-    expect(PINNED_PRODUCT_HIGHLIGHTS[0].id).toBe('reader');
-    expect(PINNED_PRODUCT_HIGHLIGHTS[0].action.to).toBe('/songs');
+    expect(PINNED_PRODUCT_HIGHLIGHTS.find(item => item.id === 'reader')?.action.to).toBe('/songs');
     expect(RELEASE_DETAIL_GROUPS).toContain('readerBeta012');
     for (const language of ['pt', 'en', 'es'] as const) {
       const copy = releaseNewsTranslations[language].readerBeta012;
@@ -89,6 +88,19 @@ describe('release metadata', () => {
       expect(copy.description.trim()).not.toBe('');
       expect(copy.appearance.how.trim()).not.toBe('');
       expect(copy.refinements.items).toHaveLength(3);
+    }
+  });
+
+  it('preserves the stage navigation feature and localized notes', () => {
+    expect(PINNED_PRODUCT_HIGHLIGHTS[0].id).toBe('stageNavigation');
+    expect(PINNED_PRODUCT_HIGHLIGHTS[0].action.to).toBe('/songs');
+    expect(RELEASE_DETAIL_GROUPS).toContain('stageNavigationBeta013');
+    for (const language of ['pt', 'en', 'es'] as const) {
+      const copy = releaseNewsTranslations[language].stageNavigationBeta013;
+      expect(copy.title.trim()).not.toBe('');
+      expect(copy.description.trim()).not.toBe('');
+      expect(copy.stage.how.trim()).not.toBe('');
+      expect(copy.refinements.items).toHaveLength(2);
     }
   });
 

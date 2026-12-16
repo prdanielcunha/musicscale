@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { PINNED_PRODUCT_HIGHLIGHTS } from '../lib/releaseSpotlight';
 
 const icons = {
+  stageNavigation: SlidersHorizontal,
   reader: SlidersHorizontal,
   tuner: SlidersHorizontal,
   pad: AudioLines,
@@ -38,7 +39,7 @@ export function PinnedReleaseHighlights({
         {t('releaseNews.pinned.description')}
       </p>
 
-      <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
+      <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
         {PINNED_PRODUCT_HIGHLIGHTS.map((feature, index) => {
           const Icon = icons[feature.id];
           return (
