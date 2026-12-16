@@ -7,9 +7,11 @@ import { MusicNoteIcon } from "../icons/MusicNoteIcon";
 import { CalendarIcon } from "../icons/CalendarIcon";
 import { BookOpenIcon } from "../icons/BookOpenIcon";
 import { GlobalCreateAction } from "./GlobalCreateAction";
+import "./adaptive-dock.css";
 
 const COMPACT_AFTER_PX = 92;
 const SCROLL_DIRECTION_THRESHOLD_PX = 10;
+const DOCK_REST_DELAY_MS = 1800;
 
 export const BottomNav: React.FC = () => {
   const location = useLocation();
@@ -51,23 +53,42 @@ export const BottomNav: React.FC = () => {
     const scrollContainer = document.querySelector("main");
     if (!(scrollContainer instanceof HTMLElement)) return;
 
+    let restTimer: ReturnType<typeof setTimeout> | undefined;
+    let directionAnchor = scrollContainer.scrollTop;
+    previousScrollTopRef.current = directionAnchor;
     const handleScroll = () => {
-      const current = scrollContainer.scrollTop;
+      const current = Math.max(0, scrollContainer.scrollTop);
       const delta = current - previousScrollTopRef.current;
+      if (delta === 0) return;
+      if (restTimer !== undefined) clearTimeout(restTimer);
 
       if (current <= 28) {
         setIsCompact(isContextRoute);
-      } else if (current >= COMPACT_AFTER_PX && delta > SCROLL_DIRECTION_THRESHOLD_PX) {
+        directionAnchor = current;
+      } else if (current >= COMPACT_AFTER_PX && current - directionAnchor > SCROLL_DIRECTION_THRESHOLD_PX) {
         setIsCompact(true);
-      } else if (delta < -SCROLL_DIRECTION_THRESHOLD_PX) {
+        directionAnchor = current;
+      } else if (current - directionAnchor < -SCROLL_DIRECTION_THRESHOLD_PX) {
         setIsCompact(isContextRoute);
+        directionAnchor = current;
       }
 
+      // Accumulate slow scrolling, not only large per-frame deltas. On global
+      // pages restore labels once motion stops; focused scales stay compact.
       previousScrollTopRef.current = current;
+      if (!isContextRoute) {
+        restTimer = setTimeout(() => {
+          directionAnchor = Math.max(0, scrollContainer.scrollTop);
+          setIsCompact(false);
+        }, DOCK_REST_DELAY_MS);
+      }
     };
 
     scrollContainer.addEventListener("scroll", handleScroll, { passive: true });
-    return () => scrollContainer.removeEventListener("scroll", handleScroll);
+    return () => {
+      scrollContainer.removeEventListener("scroll", handleScroll);
+      if (restTimer !== undefined) clearTimeout(restTimer);
+    };
   }, [location.pathname, isContextRoute]);
 
   // Performance is content-first, so the global dock recedes while the dedicated
@@ -114,7 +135,8 @@ export const BottomNav: React.FC = () => {
         transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
       >
         <motion.div
-          className="pointer-events-auto relative flex w-full items-center justify-between border border-white/[0.09] bg-[linear-gradient(180deg,rgba(24,24,29,0.98),rgba(9,9,12,0.995))] p-[4px] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_18px_44px_rgba(0,0,0,0.46)]"
+          data-testid="adaptive-dock-material"
+          className="ms-adaptive-dock pointer-events-auto relative flex w-full items-center justify-between border p-[4px]"
           animate={{ borderRadius: isCompact ? 22 : 28 }}
           transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2 }}
         >
@@ -164,7 +186,7 @@ export const BottomNav: React.FC = () => {
                   <div className="relative z-10 flex h-[22px] items-center justify-center">
                     {React.cloneElement(link.icon as React.ReactElement, {
                       className: `h-[20px] w-[20px] transition-colors duration-150 sm:h-[21px] sm:w-[21px] ${
-                        isActive ? "text-white" : "text-white/[0.48] group-hover:text-white/[0.8]"
+                        isActive ? "text-white" : "text-white/[0.74] group-hover:text-white/[0.9]"
                       }`,
                     })}
                   </div>
@@ -172,7 +194,7 @@ export const BottomNav: React.FC = () => {
                   <span
                     aria-hidden={isCompact ? "true" : undefined}
                     className={`relative z-10 w-full truncate px-1 text-center text-[10px] leading-[12px] transition-[opacity,max-height,margin] duration-180 sm:text-[10.5px] ${
-                      isActive ? "font-semibold text-white" : "font-medium text-white/[0.46] group-hover:text-white/[0.78]"
+                      isActive ? "font-semibold text-white" : "font-medium text-white/[0.74] group-hover:text-white/[0.9]"
                     } ${isCompact ? "mt-0 max-h-0 opacity-0" : "mt-[2px] max-h-4 opacity-100"}`}
                   >
                     {link.label}

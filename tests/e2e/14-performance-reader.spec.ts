@@ -87,6 +87,10 @@ test('keeps solo accompaniment visible with tablature closed and exposes reader 
     await expect(tools).toBeVisible();
     await expect(tools.getByRole('button', { name: 'Abrir Pad de palco' })).toBeVisible();
     await expect(tools.getByRole('button', { name: 'Abrir metrônomo de palco' })).toBeVisible();
+    const pin = tools.getByRole('button', { name: 'Fixar controles de palco' });
+    await expect(pin).toHaveAttribute('aria-pressed', 'false');
+    await pin.click();
+    await expect(pin).toHaveAttribute('aria-pressed', 'true');
     await captureFullPage(page, testInfo, 'performance-tools');
     await tools.getByText('Aparência', { exact: true }).click();
     const preview = tools.getByTestId('reader-appearance-preview');
@@ -114,6 +118,19 @@ test('keeps solo accompaniment visible with tablature closed and exposes reader 
     await tools.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(tools).toBeHidden();
 
+    // Pinning blocks both tap-to-hide and the 3.2-second idle timer.
+    await scroll.getByText('Cantamos juntos no ensaio', { exact: true }).first().click();
+    await expect(reader.getByRole('button', { name: 'Ferramentas', exact: true })).toBeVisible();
+    await page.waitForTimeout(3500);
+    await expect(reader.getByRole('button', { name: 'Ferramentas', exact: true })).toBeVisible();
+    await reader.getByRole('button', { name: 'Ferramentas', exact: true }).click();
+    await expect(pin).toHaveAttribute('aria-pressed', 'true');
+    await pin.click();
+    await expect(pin).toHaveAttribute('aria-pressed', 'false');
+    await tools.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(tools).toBeHidden();
+    await scroll.getByText('Cantamos juntos no ensaio', { exact: true }).first().click();
+    await expect(reader.getByRole('button', { name: 'Ferramentas', exact: true })).toBeHidden();
     await revealControls(reader, scroll);
     await reader.getByTestId('chord-reader-top-controls').getByRole('button', { name: 'Letra', exact: true }).click();
     const lyrics = page.getByTestId('lyrics-reader-scroll');

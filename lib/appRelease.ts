@@ -11,10 +11,10 @@ export type ReleaseAction =
 // Keep this ID stable across hotfixes and visual revisions. Only a meaningful
 // feature release receives a new announcement ID and may auto-present.
 export const FEATURE_RELEASE = {
-  id: 'reader-beta-0.12',
-  version: '0.12.0-beta.0',
-  publishedAt: '2026-12-15T00:00:00Z',
-  translationKey: 'releaseNews.readerBeta012',
+  id: 'stage-navigation-beta-0.13',
+  version: '0.13.0-beta.0',
+  publishedAt: '2026-12-16T00:00:00Z',
+  translationKey: 'releaseNews.stageNavigationBeta013',
   kind: 'feature' as ReleaseKind,
   actions: {
     appearance: { kind: 'internal', to: '/songs' },

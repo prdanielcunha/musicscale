@@ -11,7 +11,7 @@ if (!releaseMatch?.[1]) throw new Error('Missing FEATURE_RELEASE.id');
 const releaseId = releaseMatch[1];
 
 const copy = releaseNewsTranslations.pt;
-const currentRelease = copy.readerBeta012;
+const currentRelease = copy.stageNavigationBeta013;
 
 test('Permanent tuner, pad and medley highlights survive acknowledgment and hotfix history remains collapsed', async ({ page }, testInfo) => {
   await loginAsLeaderA(page, { preserveReleaseNews: true });
@@ -19,13 +19,14 @@ test('Permanent tuner, pad and medley highlights survive acknowledgment and hotf
   const dialog = page.getByRole('dialog', { name: copy.pinned.title });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('heading', { name: currentRelease.title })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: copy.readerBeta012.title })).toBeVisible();
   await expect(dialog.getByRole('heading', { name: copy.pinned.tuner })).toBeVisible();
   await expect(dialog.getByRole('heading', { name: copy.pinned.pad })).toBeVisible();
   await expect(dialog.getByRole('heading', { name: copy.pinned.medley })).toBeVisible();
-  await expect(dialog.getByText('Como funciona', { exact: true })).toHaveCount(4);
+  await expect(dialog.getByText('Como funciona', { exact: true })).toHaveCount(5);
   await expect(dialog.getByText(copy.pinned.otherUpdates, { exact: true })).toBeVisible();
   await expect(dialog.getByText(currentRelease.refinements.items[0].text, { exact: true })).toBeHidden();
-  await expect(dialog.getByRole('link', { name: copy.viewFeature })).toHaveCount(4);
+  await expect(dialog.getByRole('link', { name: copy.viewFeature })).toHaveCount(5);
   await captureFullPage(page, testInfo, 'release-news-pinned-features');
 
   await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
@@ -53,6 +54,7 @@ test('Permanent tuner, pad and medley highlights survive acknowledgment and hotf
 
   // Dismissing a release may suppress auto-open, never the permanent content.
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('pinned-release-stageNavigation')).toBeVisible();
   await expect(dialog.getByTestId('pinned-release-reader')).toBeVisible();
   await expect(dialog.getByTestId('pinned-release-tuner')).toBeVisible();
   await expect(dialog.getByTestId('pinned-release-pad')).toBeVisible();
