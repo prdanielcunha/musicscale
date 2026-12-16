@@ -125,8 +125,7 @@ test('phone header overlays scrolled content with neutral translucent material a
   });
   try {
     await expect(header).toHaveClass(/is-scrolled/);
-    const material = await header.evaluate(el => getComputedStyle(el).backgroundColor);
-    expect(material).toMatch(/^rgba\(5, 6, 9, 0\.(?:66|76)\)$/);
+    await expect(header).toHaveCSS('background-color', /^rgba\(5, 6, 9, 0\.(?:66|76)\)$/);
     await expect(canvas).toHaveCSS('background-image', ambient);
     if (page.viewportSize()!.width < 768) {
       const geometry = await main.evaluate(el => {
