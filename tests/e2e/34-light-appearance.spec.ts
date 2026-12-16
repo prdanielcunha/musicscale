@@ -38,7 +38,11 @@ test('switches appearance independently of tint and restores the original Black 
   try {
     await reopened.goto(new URL('/login', page.url()).href);
     await loginAsLeaderA(reopened);
-    await reopened.goto(new URL('/profile', page.url()).href);
+    // The reopened page is not wrapped by the SPA navigation fixture.
+    await reopened.evaluate(() => {
+      window.history.pushState({ ...window.history.state, key: 'appearance-reopen' }, '', '/profile');
+      window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
+    });
     await expect(reopened.getByRole('button', { name: 'Claro', exact: true })).toHaveAttribute('aria-pressed','true');
     await expect(reopened.locator('#ambient-theme-tint')).toHaveValue('#00ff00');
     await expect(reopened.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#c7eccf');
