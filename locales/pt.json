@@ -1,5 +1,5 @@
 {
-  "ambientAppearance": {"title":"Aparência do fundo","description":"Escolha a cor ambiente. O MusicScale suaviza o tom para manter o fundo escuro e os cartões legíveis. Preferência salva neste dispositivo.","color":"Cor do ambiente","reset":"Restaurar padrão MusicScale"},
+  "ambientAppearance": {"title":"Aparência do fundo","description":"Escolha o tema e a cor ambiente. O MusicScale suaviza o tom para manter a leitura confortável. Preferências salvas neste dispositivo.","color":"Cor do ambiente","reset":"Restaurar padrão MusicScale","mode":"Tema","dark":"Escuro","light":"Claro"},
   "supportReport": {
     "title": "Resumo para suporte",
     "hint": "Compartilhe apenas este resumo. Os totais cobrem até 50 eventos desta sessão.",

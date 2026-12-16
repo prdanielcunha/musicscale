@@ -136,7 +136,7 @@ export const BottomNav: React.FC = () => {
       >
         <motion.div
           data-testid="adaptive-dock-material"
-          className="ms-adaptive-dock pointer-events-auto relative flex w-full items-center justify-between border p-[4px]"
+          className="dark ms-black-material ms-adaptive-dock pointer-events-auto relative flex w-full items-center justify-between border p-[4px]"
           animate={{ borderRadius: isCompact ? 22 : 28 }}
           transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2 }}
         >
