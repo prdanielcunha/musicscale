@@ -45,12 +45,12 @@ test('switches appearance independently of tint and restores the original Black 
     });
     await expect(reopened.getByRole('button', { name: 'Claro', exact: true })).toHaveAttribute('aria-pressed','true');
     await expect(reopened.locator('#ambient-theme-tint')).toHaveValue('#00ff00');
-    await expect(reopened.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#c7eccf');
+    await expect(reopened.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f7f8fa');
     await expect(reopened.locator('html')).toHaveCSS('--ms-ambient-top', '#c7eccf');
   } finally {
     await reopened.close();
   }
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#c7eccf');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f7f8fa');
   await expect(page.locator('html')).toHaveCSS('--ms-ambient-top', '#c7eccf');
   await expect(page.getByTestId('app-ambient-canvas')).toHaveCSS('background-color','rgb(247, 248, 250)');
   for (const route of ['/','/library','/scales','/users','/notifications','/profile']) {
@@ -69,7 +69,7 @@ test('switches appearance independently of tint and restores the original Black 
   await expect(tint).toHaveValue('#00ff00');
   await page.getByRole('button', { name: 'Restaurar padrão MusicScale', exact: true }).click();
   await expect(tint).toHaveValue('#4f8cff');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0b262b');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#090a0d');
   await expect(page.locator('html')).toHaveCSS('--ms-ambient-top', '#0b262b');
   await page.goto('/scales');
   await expect(page.getByTestId(cardId!)).toBeVisible();
