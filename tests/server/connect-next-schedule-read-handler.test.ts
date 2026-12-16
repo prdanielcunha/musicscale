@@ -305,3 +305,74 @@ describe('Connect calendar scope', () => {
     expect(deps.loadTenantSnapshot).not.toHaveBeenCalled();
   });
 });
+
+describe('Connect personal upcoming schedule list', () => {
+  it('returns only upcoming assigned events, in order, with a bounded result and no other tenant data', async () => {
+    const handler = createConnectNextScheduleReadHandler(dependencies({
+      loadTenantSnapshot: async () => ({ bandScales: [], scales: [
+        ...Array.from({ length: 12 }, (_, index) => assignedScale({
+          id: 'upcoming-' + String(index).padStart(2, '0'),
+          date: '2026-09-' + String(11 + index),
+        })).reverse(),
+        assignedScale({ id: 'past', date: '2026-09-09' }),
+        assignedScale({ id: 'finished-today', date: '2026-09-10', time: '08:00' }),
+        assignedScale({ id: 'completed', status: 'completed' }),
+        assignedScale({ id: 'draft', status: 'draft' }),
+        assignedScale({ id: 'cancelled', status: 'cancelled' }),
+        assignedScale({ id: 'foreign', organizationId: 'other-org' }),
+        assignedScale({ id: 'unassigned', eventAssignments: [{ userId: 'other-user' }] }),
+        assignedScale({ id: 'inactive', eventAssignments: [{ userId: 'user-1', active: false }] }),
+      ] }),
+    }));
+    const { captured, res } = responseRecorder();
+    await handler(request({ ...authorizedHeaders, 'x-connect-schedule-scope': 'upcoming' }), res);
+    expect(captured.statusCode).toBe(200);
+    expect(captured.payload.scope).toBe('upcoming');
+    expect(captured.payload.schedules.map((row: { id: string }) => row.id)).toEqual(
+      Array.from({ length: 10 }, (_, index) => 'upcoming-' + String(index).padStart(2, '0')),
+    );
+    expect(captured.payload.moreSchedules).toBe(true);
+    expect(captured.payload.schedules[0].deepLink).toBe('/scales/upcoming-00');
+    expect(captured.payload.humanSummary).toContain('próximas escalas');
+    expect(JSON.stringify(captured.payload)).not.toContain('other-org');
+  });
+
+  it('preserves linked band assignment authority in the personal list', async () => {
+    const handler = createConnectNextScheduleReadHandler(dependencies({
+      loadTenantSnapshot: async () => ({ scales: [
+        assignedScale({ id: 'linked', bandScaleId: 'band-1', eventAssignments: [] }),
+        assignedScale({ id: 'not-linked-to-actor', bandScaleId: 'band-2' }),
+      ], bandScales: [
+        { id: 'band-1', organizationId: 'org-1', assignments: [{ userId: 'user-1', instrumentId: 'keys' }] },
+        { id: 'band-2', organizationId: 'org-1', assignments: [{ userId: 'other-user', instrumentId: 'keys' }] },
+      ] }),
+    }));
+    const { captured, res } = responseRecorder();
+    await handler(request({ ...authorizedHeaders, 'x-connect-schedule-scope': 'upcoming' }), res);
+    expect(captured.payload.schedules.map((row: { id: string }) => row.id)).toEqual(['linked']);
+    expect(captured.payload.schedules[0].functionNames).toEqual(['keys']);
+    expect(captured.payload.moreSchedules).toBe(false);
+  });
+
+  it('reports an empty result in the requested locale without inventing an event', async () => {
+    const handler = createConnectNextScheduleReadHandler(dependencies({
+      loadTenantSnapshot: async () => ({ scales: [], bandScales: [] }),
+    }));
+    const { captured, res } = responseRecorder();
+    await handler(request({ ...authorizedHeaders, 'accept-language': 'en', 'x-connect-schedule-scope': 'upcoming' }), res);
+    expect(captured.statusCode).toBe(200);
+    expect(captured.payload.schedules).toEqual([]);
+    expect(captured.payload.moreSchedules).toBe(false);
+    expect(captured.payload.humanSummary).toContain('no upcoming schedules');
+  });
+
+  it('does not read schedules after membership denial', async () => {
+    const deps = dependencies({ resolveAuthorization: vi.fn(async () => activeMemberAuthorization({ isActive: false })) });
+    const { captured, res } = responseRecorder();
+    await createConnectNextScheduleReadHandler(deps)(
+      request({ ...authorizedHeaders, 'x-connect-schedule-scope': 'upcoming' }), res,
+    );
+    expect(captured.statusCode).toBe(403);
+    expect(deps.loadTenantSnapshot).not.toHaveBeenCalled();
+  });
+});
