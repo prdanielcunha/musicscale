@@ -280,7 +280,7 @@ export default function LibraryPage() {
   const handleBulkStatus = async (status: 'default' | 'new' | 'old') => {
     if (selectedSongIds.size === 0) return;
     if (!isEcosystemAdmin) {
-      showToast(t("library.no_permission", "Sem permissão para esta ação."), "error");
+      showToast(t("premiumV2.library.noPermission"), "error");
       return;
     }
     setIsBulkUpdating(true);
@@ -291,7 +291,7 @@ export default function LibraryPage() {
         userProfile?.systemRole || '',
         isEcosystemAdmin
       );
-      showToast(t("library.bulk_status_success", "Status atualizado em lote na Biblioteca Viva!"));
+      showToast(t("premiumV2.library.bulkStatusSuccess"));
       setSelectedSongIds(new Set());
       setIsSelectionMode(false);
       setIsStatusPopoverOpen(false);
@@ -307,7 +307,7 @@ export default function LibraryPage() {
   const handleBulkLanguage = async (language: 'pt' | 'en' | 'es' | 'other' | 'unknown') => {
     if (selectedSongIds.size === 0) return;
     if (!isEcosystemAdmin) {
-      showToast(t("library.no_permission", "Sem permissão para esta ação."), "error");
+      showToast(t("premiumV2.library.noPermission"), "error");
       return;
     }
     setIsBulkUpdating(true);
@@ -318,7 +318,7 @@ export default function LibraryPage() {
         userProfile?.systemRole || '',
         isEcosystemAdmin
       );
-      showToast(t("library.bulk_language_success", "Idioma atualizado em lote na Biblioteca Viva!"));
+      showToast(t("premiumV2.library.bulkLanguageSuccess"));
       setSelectedSongIds(new Set());
       setIsSelectionMode(false);
       setIsLanguagePopoverOpen(false);
@@ -497,7 +497,7 @@ export default function LibraryPage() {
       const result = await importGlobalLibrarySongsWithUsageCheck(
         organization.id,
         user.uid,
-        user.displayName || t("user", "Usuário"),
+        user.displayName || t("library.user"),
         [globalSong],
         entitlements.plan,
         entitlements.limits,
@@ -609,7 +609,7 @@ export default function LibraryPage() {
       const result = await importGlobalLibrarySongsWithUsageCheck(
         organization!.id,
         user!.uid,
-        user!.displayName || t("user", "Usuário"),
+        user!.displayName || t("library.user"),
         validSongs,
         entitlements!.plan,
         entitlements!.limits,
@@ -1115,19 +1115,19 @@ export default function LibraryPage() {
                              onClick={() => handleBulkStatus("default")}
                              className="w-full text-left px-4 py-3 text-sm hover:bg-slate-100 dark:hover:bg-white/5 font-medium flex items-center gap-2 text-slate-700 dark:text-slate-200"
                            >
-                             <span>⚪</span> {t("songs.no_status", "Sem status")}
+                             <span>⚪</span> {t("premiumV2.library.noStatus")}
                            </button>
                            <button
                              onClick={() => handleBulkStatus("new")}
                              className="w-full text-left px-4 py-3 text-sm hover:bg-slate-100 dark:hover:bg-white/5 font-medium flex items-center gap-2 text-slate-700 dark:text-slate-200"
                            >
-                             <span className="text-emerald-500 font-bold">●</span> {t("songs.new_badge", "Nova")}
+                             <span className="text-emerald-500 font-bold">●</span> {t("premiumV2.library.newBadge")}
                            </button>
                            <button
                              onClick={() => handleBulkStatus("old")}
                              className="w-full text-left px-4 py-3 text-sm hover:bg-slate-100 dark:hover:bg-white/5 font-medium flex items-center gap-2 text-slate-700 dark:text-slate-200"
                            >
-                             <span className="text-amber-500 font-bold">●</span> {t("songs.old_badge", "Antiga")}
+                             <span className="text-amber-500 font-bold">●</span> {t("premiumV2.library.oldBadge")}
                            </button>
                          </Popover>
                        </div>
