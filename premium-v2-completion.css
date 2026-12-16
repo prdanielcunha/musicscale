@@ -213,13 +213,13 @@
 /* One bounded, dense glass sidebar; no full-screen blur. Keep readable
    opaque material when transparency or backdrop-filter is unavailable. */
 .ms-sidebar-glass {
-  background: linear-gradient(155deg, #152027, #101318 35%, #0a0b0e 75%);
+  background: linear-gradient(155deg, #17191c, #111215 35%, #090a0d 75%);
   border: 1px solid rgba(255,255,255,.11);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 16px 44px rgba(0,0,0,.48);
 }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .ms-sidebar-glass {
-    background: linear-gradient(155deg, rgba(18,24,29,.70), rgba(12,15,19,.79) 38%, rgba(8,9,12,.86) 85%);
+    background: linear-gradient(155deg, rgba(19,21,24,.65), rgba(12,13,16,.77) 38%, rgba(8,9,11,.84) 85%);
     -webkit-backdrop-filter: blur(24px) saturate(135%);
     backdrop-filter: blur(24px) saturate(135%);
   }
@@ -240,7 +240,7 @@
 @supports (-webkit-touch-callout: none) {
   .ms-app-shell .ms-v3-header.is-scrolled,
   :root[data-ms-theme="light"] .ms-app-shell .ms-v3-header.is-scrolled {
-    background: var(--ms-ambient-top, #0b262b);
+    background: var(--ms-ambient-edge, #0a171b);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
