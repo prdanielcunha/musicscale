@@ -1,0 +1,52 @@
+import { test, expect } from './helpers/base';
+import { loginAsLeaderA } from './helpers/auth';
+import { captureFullPage } from './helpers/visualHelper';
+import { getAmbientPalette, DEFAULT_THEME_TINT } from '../../utils/ambientTheme';
+
+const rgb = (hex: string) => 'rgb(' + [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)).join(', ') + ')';
+
+test('Black canvas reaches the document edge, darkens early and retains sidebar glass', async ({ page }, testInfo) => {
+  await loginAsLeaderA(page);
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Escuro', exact: true }).click();
+  const tint = page.locator('#ambient-theme-tint');
+  const reset = page.getByRole('button', { name: 'Restaurar padrão MusicScale', exact: true });
+  await reset.click();
+  const palette = getAmbientPalette(DEFAULT_THEME_TINT);
+  const canvas = page.getByTestId('app-ambient-canvas');
+  const html = page.locator('html');
+  await expect(html).toHaveCSS('background-color', rgb(palette.top));
+  await expect(page.locator('body')).toHaveCSS('background-color', rgb(palette.top));
+  await expect(page.locator('body')).toHaveCSS('background-image', 'none');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', palette.top);
+  await expect(canvas).toHaveCSS('background-color', rgb(palette.base));
+  await expect(canvas).toHaveCSS('background-image', /ellipse 105% 44%/);
+  await expect(page.locator('.ms-ambient-preview')).toHaveCSS('background-image', /ellipse 105% 44%/);
+  await tint.fill('#ff0099');
+  const custom = getAmbientPalette('#ff0099');
+  await expect(html).toHaveCSS('background-color', rgb(custom.top));
+  await expect(page.locator('body')).toHaveCSS('background-color', rgb(custom.top));
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', custom.top);
+  await reset.click();
+  await page.goto('/scales?tab=past');
+  await expect(page.getByRole('heading', { name: 'Escalas Musicais' })).toBeVisible();
+  await captureFullPage(page, testInfo, 'black-compact-ambient-scales');
+  if (page.viewportSize()!.width < 768) {
+    await page.getByRole('button', { name: 'Menu Principal', exact: true }).click();
+  }
+  const sidebar = page.getByTestId('sidebar-glass');
+  await expect(sidebar).toBeVisible();
+  const material = await sidebar.evaluate(el => ({
+    filter: getComputedStyle(el).backdropFilter || getComputedStyle(el).getPropertyValue('-webkit-backdrop-filter'),
+    background: getComputedStyle(el).backgroundImage
+  }));
+  expect(material.filter).toContain('blur(24px)');
+  expect(material.background).toContain('rgba(');
+  await captureFullPage(page, testInfo, 'black-sidebar-dense-glass');
+  await page.emulateMedia({ contrast: 'more' });
+  await expect(sidebar).toHaveCSS('backdrop-filter', 'none');
+  await page.emulateMedia({ contrast: 'no-preference' });
+  if (page.viewportSize()!.width < 768) {
+    await page.locator('.ms-sidebar-close').click();
+  }
+});
