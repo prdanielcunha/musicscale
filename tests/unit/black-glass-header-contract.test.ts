@@ -15,10 +15,10 @@ describe('Subtle black glass header', () => {
     expect(chrome).toContain('background: rgba(6, 7, 10, 0.58)');
   });
 
-  it('preserves the continuous canvas on Dashboard without color or glow rim', () => {
-    expect(dashboard).toContain('.ms-app-shell:has(.ms-premium-dashboard) .ms-v3-header');
-    expect(dashboard).toContain('background-color: rgba(6, 7, 10, 0.58)');
-    expect(dashboard).toContain('background-color: rgba(5, 6, 9, 0.66)');
+  it('preserves the continuous global canvas without route-specific header tint or glow rim', () => {
+    expect(dashboard).not.toContain('.ms-app-shell:has(.ms-premium-dashboard) .ms-v3-header');
+    expect(chrome).toMatch(/\.ms-app-shell \.ms-v3-header:not\(\.is-scrolled\)\s*\{[^}]*background:\s*transparent;[^}]*-webkit-backdrop-filter:\s*none;[^}]*backdrop-filter:\s*none;[^}]*box-shadow:\s*none;/s);
+    expect(chrome).toMatch(/\.ms-v3-header\.is-scrolled\s*\{[^}]*background:\s*rgba\(5, 6, 9, 0\.66\)/s);
     expect(header).not.toContain('bg-gradient-to-r from-transparent via-white');
     expect(header).not.toContain('border-b border-white');
     expect(header).not.toContain('md:backdrop-blur-[32px]');
