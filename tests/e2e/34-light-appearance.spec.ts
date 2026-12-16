@@ -69,8 +69,8 @@ test('switches appearance independently of tint and restores the original Black 
   await expect(tint).toHaveValue('#00ff00');
   await page.getByRole('button', { name: 'Restaurar padrão MusicScale', exact: true }).click();
   await expect(tint).toHaveValue('#4f8cff');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#12343e');
-  await expect(page.locator('html')).toHaveCSS('--ms-ambient-top', '#12343e');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0b262b');
+  await expect(page.locator('html')).toHaveCSS('--ms-ambient-top', '#0b262b');
   await page.goto('/scales');
   await expect(page.getByTestId(cardId!)).toBeVisible();
   expect(await material()).toEqual(black);
