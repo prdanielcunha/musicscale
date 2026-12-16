@@ -14,7 +14,7 @@ import { motion, AnimatePresence } from "motion/react";
 import type { PopulatedSong, ScaleSongNavigationContext, ScoreDescriptor } from "../../types";
 import Button from "../common/Button";
 import Modal from "../common/Modal";
-import { AudioLines, ChevronLeft, ChevronRight, FileMusic, ListMusic, Pencil, Plus, Timer, Save, SlidersHorizontal, Search, X } from "lucide-react";
+import { AudioLines, ChevronLeft, ChevronRight, FileMusic, ListMusic, Pencil, Pin, Plus, Timer, Save, SlidersHorizontal, Search, X } from "lucide-react";
 import { useToast } from "../../contexts/ToastContext";
 import { requestChordRepair } from "../../services/chordRepairClient";
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
@@ -308,6 +308,9 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   const [editedChords, setEditedChords] = useState("");
 
   const [isUIVisible, setIsUIVisible] = useState(true);
+  // Session-only stage preference; no persisted song or organization change.
+  const [controlsPinned, setControlsPinned] = useState(false);
+  useEffect(() => { if (!isOpen) setControlsPinned(false); }, [isOpen]);
   const [activeTab, setActiveTab] = useState<"none" | "font">("none");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isStageMetronomeOpen, setIsStageMetronomeOpen] = useState(false);
@@ -367,6 +370,8 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     if (
       !isOpen ||
       !isUIVisible ||
+      controlsPinned ||
+      songOrderOpen ||
       isEditing ||
       isKeySaveOpen ||
       materialsOpen ||
@@ -381,7 +386,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     }
 
     const idleTimer = window.setTimeout(() => {
-      if (document.activeElement?.matches('[data-performance-mode] :is(header, footer) :focus-visible')) return;
+      if (document.activeElement?.matches('[data-performance-mode] :is(header, footer, [data-testid="chord-reader-top-controls"], [data-testid="chord-section-rail"]) :focus-visible')) return;
       setIsUIVisible(false);
     }, PERFORMANCE_CONTROLS_IDLE_MS);
 
@@ -389,6 +394,8 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   }, [
     isOpen,
     isUIVisible,
+    controlsPinned,
+    songOrderOpen,
     isEditing,
     isWorshipFlow,
     isAutoScrolling,
@@ -1001,6 +1008,10 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       return;
     }
 
+    if (controlsPinned) {
+      markControlsActivity();
+      return;
+    }
     if (isUIVisible) {
       setIsUIVisible(false);
       setActiveTab("none");
@@ -1364,7 +1375,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       </header>
 
       {!isEditing && isUIVisible && sectionNavigatorItems.length > 1 && (
-        <div className="relative z-[38] shrink-0 border-b border-white/[0.06] bg-[#12121a]">
+        <div data-testid="chord-section-rail" onPointerDown={markControlsActivity} onFocus={markControlsActivity} className="relative z-[38] shrink-0 border-b border-white/[0.06] bg-[#12121a]">
           <div className="mx-auto max-w-4xl px-3 md:px-6">
             <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar py-1">
               {hasPerformanceFocus && (
@@ -1441,7 +1452,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       )}
 
       {!isEditing && isUIVisible && (
-        <div data-testid="chord-reader-top-controls"
+        <div data-testid="chord-reader-top-controls" onPointerDown={markControlsActivity} onFocus={markControlsActivity}
           className={`relative z-[37] shrink-0 bg-[#0A0A0C] border-b border-white/[0.06]`}>
           <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 md:px-6">
             {onShowLyrics && <ReaderFormatSwitch format="chords" onSwitch={onShowLyrics} />}
@@ -1758,7 +1769,15 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             </div>
           )}
           <div className="px-1 pt-1">
-            <div className="flex min-h-12 items-center justify-between gap-2">
+            <button type="button" aria-pressed={controlsPinned} aria-label={t("readerDesign.pinControls")}
+              onClick={() => { setControlsPinned(value => !value); markControlsActivity(); }}
+              className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg px-1 text-left text-sm font-medium hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-sky-300">
+              <span className="flex min-w-0 items-center gap-2"><Pin size={17} aria-hidden="true" className={controlsPinned ? "shrink-0 text-sky-200" : "shrink-0 text-slate-400"} />{t("readerDesign.pinControls")}</span>
+              <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full transition-colors motion-reduce:transition-none ${controlsPinned ? "bg-sky-300" : "bg-white/15"}`}>
+                <span className={`absolute top-1 size-4 rounded-full transition-transform motion-reduce:transition-none ${controlsPinned ? "left-1 translate-x-4 bg-slate-950" : "left-1 bg-white/75"}`} />
+              </span>
+            </button>
+            <div className="flex min-h-12 items-center justify-between gap-2 border-t border-white/10">
               <span className="text-sm font-medium">{t("stageDock.key")}</span>
               <div className="flex items-center">
                 <button type="button" className={stepButton} aria-label={t("readerDesign.lowerKey")} onClick={() => setTranspose(value => value - 1)}>−</button>
