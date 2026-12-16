@@ -159,3 +159,34 @@
 @media (forced-colors: active) {
   :root[data-ms-theme="light"] .ms-app-shell { background: Canvas; color: CanvasText; }
 }
+
+/* Common portaled dialogs must follow the selected theme, not the old
+   white-on-black chrome. Explicit attributes avoid touching stage readers. */
+:root[data-ms-theme="light"] [data-ms-dialog-surface]:not(:where(.ms-black-material,.ms-black-material *)) {
+  background: #f7f8fa;
+  border-color: var(--ms-stroke);
+  box-shadow: 0 28px 80px -28px rgba(27,43,66,.42);
+}
+:root[data-ms-theme="light"] :is([data-ms-dialog-header],[data-ms-dialog-footer]):not(:where(.ms-black-material,.ms-black-material *)) {
+  background: rgba(255,255,255,.66);
+  border-color: var(--ms-stroke);
+}
+:root[data-ms-theme="light"] [data-ms-dialog-handle]:not(:where(.ms-black-material,.ms-black-material *)) {
+  background: #a4b1c1;
+}
+:root[data-ms-theme="light"] [data-ms-dialog-close]:not(:where(.ms-black-material,.ms-black-material *)) {
+  color: var(--ms-text-secondary);
+  background: #edf2f8;
+  border-color: var(--ms-stroke);
+}
+:root[data-ms-theme="light"] [data-ms-dialog-close]:hover:not(:where(.ms-black-material,.ms-black-material *)) {
+  color: var(--ms-text);
+  background: #e1e8f1;
+  border-color: var(--ms-stroke-strong);
+}
+/* Loading placeholders must remain visible on pale cards. Limit to
+   content-shaped skeletons, not arbitrary white translucent controls. */
+:root[data-ms-theme="light"] [data-ms-workspace-skeleton] :is([class^="bg-white/"],[class*=" bg-white/"]) {
+  background-color: #e2e8f0;
+  border-color: var(--ms-stroke);
+}
