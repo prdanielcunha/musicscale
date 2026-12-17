@@ -1,5 +1,6 @@
+import { isLibrarySongAvailable, selectRelatedVersions, verifiedWorkId } from '../utils/libraryWorkGrouping';
 import { libraryCursor } from '../utils/libraryCursor';
-import { collection, doc, query, getDocs, getDoc, setDoc, addDoc, updateDoc, where, limit, startAfter, orderBy, DocumentData, QueryDocumentSnapshot, serverTimestamp, increment, getCountFromServer } from 'firebase/firestore';
+import { collection, doc, query, getDocs, getDocsFromServer, getDoc, setDoc, addDoc, updateDoc, where, limit, startAfter, orderBy, DocumentData, QueryDocumentSnapshot, serverTimestamp, increment, getCountFromServer } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import type { GlobalSong, SongSubmission, Song, FreshnessMetadata } from '../types';
 import { 
@@ -72,7 +73,7 @@ export function mergeGlobalSearchCandidates(candidatesList: GlobalSong[], search
   }
 
   // manual status filter to ensure only active songs are returned
-  const activeCandidates = uniqueCandidates.filter(s => s.status === 'active');
+  const activeCandidates = uniqueCandidates.filter(s => isLibrarySongAvailable(s));
 
   const searchDocs = buildSearchIndex(activeCandidates);
   const rankedMatches = searchSongs(searchDocs, searchTerm);
@@ -219,12 +220,30 @@ export const getGlobalSongs = async (
   // pageSize active songs we cursor from the last returned active song (so no
   // active rows are skipped). Otherwise we cursor from the last fetched document
   // so archived rows cannot trap pagination on the same window.
-  const activeDocs = snapshot.docs.filter(docSnap => (docSnap.data() as any).status === 'active');
+  const activeDocs = snapshot.docs.filter(docSnap => isLibrarySongAvailable({ ...docSnap.data(), id: docSnap.id } as GlobalSong));
   const selectedDocs = activeDocs.slice(0, pageSize);
   const songs = selectedDocs.map(docSnap => ({ id: docSnap.id, ...(docSnap.data() as any) }) as GlobalSong);
 
   return { songs, ...libraryCursor(snapshot.docs, activeDocs, pageSize, fetchLimit) };
 };
+
+/** On-demand, bounded related-version lookup. No per-search fanout or inference.
+ * Scan by workId only, so no composite index or catalog-wide scan is needed.
+ * Cursor advances through all fetched records, even when a page is restricted.
+ */
+export async function getRelatedLibrarySongs(song:GlobalSong,after?:QueryDocumentSnapshot<DocumentData>){
+  const workId=verifiedWorkId(song);
+  if(!workId||!isLibrarySongAvailable(song))return {songs:[],lastVisible:undefined,hasMore:false};
+  const pageSize=20;
+  const collRef=collection(db,GLOBAL_SONGS_COLLECTION);
+  const constraints=[where('musicIdentity.workId','==',workId),orderBy('__name__'),limit(pageSize+1)];
+  const q=after?query(collRef,...constraints,startAfter(after)):query(collRef,...constraints);
+  // A fresh online query is intentional; don't present a cached removed version.
+  const snapshot=await getDocsFromServer(q);
+  const docs=snapshot.docs.slice(0,pageSize);
+  return {songs:selectRelatedVersions(docs.map(doc=>({...doc.data(),id:doc.id} as GlobalSong)),workId,song.id),
+    lastVisible:docs[docs.length-1],hasMore:snapshot.docs.length>pageSize};
+}
 
 export const getGlobalLibraryMetrics = async () => {
   const collRef = collection(db, GLOBAL_SONGS_COLLECTION);

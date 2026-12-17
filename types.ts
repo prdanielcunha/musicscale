@@ -222,6 +222,8 @@ export interface GlobalSong {
   freshness?: FreshnessMetadata;
   revision?: number;
   musicIdentity?: import('./utils/songDiscovery/musicIdentity').MusicIdentity;
+  rightsStatus?: 'authorized' | 'restricted' | 'removed';
+  rightsValidUntil?: number | null;
   searchVersion?: number;
   searchTokens?: string[];
   searchTitlePrefixes?: string[];

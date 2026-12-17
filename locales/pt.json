@@ -1645,6 +1645,17 @@
     }
   },
   "library": {
+    "related_versions": "Outras versões desta composição",
+    "related_versions_hint": "Letras, traduções e arranjos relacionados pela curadoria. Cada versão pode ser escolhida separadamente.",
+    "related_versions_open": "Ver versões relacionadas",
+    "related_versions_empty": "Nenhuma outra versão disponível.",
+    "related_versions_error": "Não foi possível consultar as versões agora. Verifique sua conexão.",
+    "work_group_loaded": "{{count}} versões da mesma composição entre os resultados",
+    "related_language_pt": "Português",
+    "related_language_en": "Inglês",
+    "related_language_es": "Espanhol",
+    "related_language_other": "Outro idioma",
+    "related_language_unknown": "Idioma não identificado",
     "screen_title": "Biblioteca Viva",
     "title": "Biblioteca Viva MusicScale",
     "description": "Um acervo premium e atualizado para sua equipe importar, ensaiar e ministrar com excelência. Menos tempo procurando. Mais tempo adorando.",

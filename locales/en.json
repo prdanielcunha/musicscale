@@ -1645,6 +1645,17 @@
     }
   },
   "library": {
+    "related_versions": "Other versions of this composition",
+    "related_versions_hint": "Lyrics, translations and arrangements linked by curators. Each version can be selected separately.",
+    "related_versions_open": "View related versions",
+    "related_versions_empty": "No other version available.",
+    "related_versions_error": "Could not load versions. Check your connection.",
+    "work_group_loaded": "{{count}} versions of the same composition in these results",
+    "related_language_pt": "Portuguese",
+    "related_language_en": "English",
+    "related_language_es": "Spanish",
+    "related_language_other": "Other language",
+    "related_language_unknown": "Language not identified",
     "screen_title": "Living Library",
     "title": "MusicScale Living Library",
     "description": "A premium, continuously updated collection for your team to import, rehearse, and lead with excellence. Less time searching. More time worshiping.",

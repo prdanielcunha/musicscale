@@ -1,3 +1,4 @@
+import { LibraryRelatedVersions } from './LibraryRelatedVersions';
 import { useTranslation } from 'react-i18next';
 import React, { useEffect, useState, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -13,6 +14,7 @@ interface LibraryPreviewDrawerProps {
   isImporting: boolean;
   isImported: boolean;
   onImport: (song: GlobalSong) => void;
+  onSelectRelated?: (song: GlobalSong) => void;
 }
 
 const getStatusBadge = (song: GlobalSong, t: any) => {
@@ -50,6 +52,7 @@ export const LibraryPreviewDrawer: React.FC<LibraryPreviewDrawerProps> = ({
   isImporting,
   isImported,
   onImport,
+  onSelectRelated,
 }) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
@@ -181,6 +184,7 @@ export const LibraryPreviewDrawer: React.FC<LibraryPreviewDrawerProps> = ({
               </div>
 
               <div className="mt-7 space-y-7">
+                {onSelectRelated && <LibraryRelatedVersions key={song.id} song={song} onSelect={onSelectRelated} />}
                 {song.lyrics && (
                   <section>
                     <div className="mb-3 flex items-center gap-2 text-white/72">
