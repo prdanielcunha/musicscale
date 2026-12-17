@@ -119,6 +119,20 @@ async function main() {
   assert.equal(liveCandidate?.[1].snapshot.lyrics, otherWords);
   const liveOccurrence = entries(db, liveCandidate![0] + '/occurrences')[0][1];
   assert.match(liveOccurrence.discovery.sourceSnapshotDigest, /^[a-f0-9]{64}$/);
+  // A refreshed candidate may keep its old document ID after its title changes.
+  // A new song with the original fingerprint must not be grouped into it.
+  const isolatedDb=new FakeDb();
+  const original={organizationId:'orgH',title:'Canto original',artist:'Autor H',lyrics:words};
+  isolatedDb.docs.set('songs/old',original);
+  assert.equal(await ingestNewLocalSong('old','orgH',original,isolatedDb),'pending');
+  const [oldPath,oldCandidate]=entries(isolatedDb,'globalLibraryCandidates')[0];
+  isolatedDb.docs.set(oldPath,{...oldCandidate,isolatedRefreshedCandidate:true,normalizedTitle:'canto alterado',
+    canonicalIdentity:{...oldCandidate.canonicalIdentity,normalizedTitle:'canto alterado',lyricsFingerprint:'different'}});
+  const another={...original,organizationId:'orgI'};
+  isolatedDb.docs.set('songs/new',another);
+  assert.equal(await ingestNewLocalSong('new','orgI',another,isolatedDb),'pending');
+  assert.equal(entries(isolatedDb,'globalLibraryCandidates').length,2);
+  assert.equal(entries(isolatedDb,oldPath+'/occurrences').length,1);
   console.log('Universal global song ingestion tests passed');
 }
 main().catch(error => { console.error(error); process.exit(1); });

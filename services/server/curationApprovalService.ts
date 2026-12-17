@@ -125,6 +125,7 @@ export class CurationApprovalService {
             let refreshProposalRef: any = null;
             let refreshRights: any = null;
             if (candidateData.isolatedRefreshedCandidate) {
+                if (candidateData.classification !== 'likely_unique') throw new CurationError('CANDIDATE_STATE_INVALID','A candidata atualizada exige análise de semelhança antes de publicação.',409);
                 const reviewedDigest = occData.discovery?.sourceSnapshotDigest;
                 if (process.env.MUSICSCALE_LIBRARY_REVISION_PUBLICATION_ENABLED !== 'true' ||
                     !['ceo','admin','global_admin','ecosystem_owner','founder'].includes(decodedToken.systemRole) ||
@@ -139,7 +140,8 @@ export class CurationApprovalService {
                     p.organizationId !== occData.source?.organizationId || p.songId !== occData.source?.songId ||
                     refreshRights?.status !== 'authorized' || refreshRights.scope !== 'global_publication' ||
                     refreshRights.sourceDigest !== reviewedDigest ||
-                    (refreshRights.validUntil !== null && (!Number.isFinite(refreshRights.validUntil) || refreshRights.validUntil <= Date.now())))
+                    // Time-limited publication remains blocked until expiration and takedown enforcement is certified.
+                    refreshRights.validUntil !== null)
                     throw new CurationError('SOURCE_REVISION_CHANGED','Autorização da revisão não está mais válida.',409);
             }
 

@@ -69,7 +69,10 @@ export async function ingestNewLocalSong(
         c.canonicalIdentity?.lyricsFingerprint === identity.lyricsFingerprint)));
 
   const fingerprint = identity.contentFingerprint;
-  const resolvedOriginal = candidates.get(fingerprint);
+  // Candidate IDs are stable after refresh; their current fingerprint may differ
+  // from the original document ID and may not appear in the indexed queries.
+  const exactCandidate=await db.collection('globalLibraryCandidates').doc(fingerprint).get();
+  const resolvedOriginal=exactCandidate.exists?exactCandidate.data():candidates.get(fingerprint);
   const candidateId = resolvedOriginal && (resolvedOriginal.status !== 'pending_review' || resolvedOriginal.isolatedRefreshedCandidate)
     ? hash('duplicate:' + organizationId + ':' + songId) : fingerprint;
   const candidateRef = db.collection('globalLibraryCandidates').doc(candidateId);

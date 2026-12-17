@@ -269,6 +269,7 @@ export async function runSongDiscoveryProcessor(
     // 8. Safe Transaction Storage
     if (targetCandidateId !== null) {
       const result = await repo.addOccurrenceIdempotently(targetCandidateId, occurrenceInput);
+      if (result.outcome==='conflict'||result.outcome==='idempotency_conflict') throw new Error('CANDIDATE_RECONCILIATION_REQUIRED');
       const safeOccurrenceId = 'occurrenceId' in result ? result.occurrenceId : null;
       
       if (result.outcome === 'already_exists') {
@@ -292,11 +293,13 @@ export async function runSongDiscoveryProcessor(
     } else {
       // An already resolved fingerprint must not swallow a new duplicate.
       const fingerprintId = identity.contentFingerprint || dbInstance.collection('globalLibraryCandidates').doc().id;
-      const oldFingerprint = candidateDocs.get(fingerprintId);
+      const exactCandidate=await dbInstance.collection('globalLibraryCandidates').doc(fingerprintId).get();
+      const oldFingerprint=exactCandidate.exists?exactCandidate:candidateDocs.get(fingerprintId);
       const newCandidateId = oldFingerprint && (oldFingerprint.data().status !== 'pending_review' || oldFingerprint.data().isolatedRefreshedCandidate)
         ? crypto.createHash('sha256').update(idempotencyKey + '_duplicate').digest('hex')
         : fingerprintId;
       const result = await repo.addOccurrenceIdempotently(newCandidateId, occurrenceInput);
+      if (result.outcome==='conflict'||result.outcome==='idempotency_conflict') throw new Error('CANDIDATE_RECONCILIATION_REQUIRED');
       const safeOccurrenceId = 'occurrenceId' in result ? result.occurrenceId : null;
 
       if (result.outcome === 'already_exists') {
