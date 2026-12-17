@@ -15,7 +15,6 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import { getUserProfileData } from "./firestoreService";
 import { auth } from "./firebase";
 import { createOrgQuery } from "../lib/firestore-utils";
 
@@ -301,18 +300,8 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
   if (!currentUser) throw new Error("Usuário não autenticado.");
 
   const currentOrgId = activeOrganization(options.scope);
-  const profile = options.saveToGlobalLibrary ? await getUserProfileData(currentUser.uid) : null;
-  if (options.saveToGlobalLibrary && !profile) throw new Error("INVALID_DESTINATION");
-  const isEcosystemAdmin =
-    profile?.systemRole === "admin" ||
-    profile?.systemRole === "ceo" ||
-    profile?.systemRole === "global_admin" ||
-    currentUser.email === "pastordanielpcunha@gmail.com" ||
-    currentUser.email === "danielcunhapastor@gmail.com";
   const local = options.importToLocalOrganization !== false;
-  if ((!local && !options.saveToGlobalLibrary) || (options.saveToGlobalLibrary && !isEcosystemAdmin)) {
-    throw new Error("INVALID_DESTINATION");
-  }
+  if (!local) throw new Error('INVALID_DESTINATION');
   const scope = JSON.stringify([currentUser.uid, currentOrgId, backupData.metadata.exportDate,
     collectionsToRestore, local, bindToCurrentOrganization, options.saveToGlobalLibrary, options.globalSongStatus]);
   const checkpoint = await prepareCheckpoint(scope, backupData);

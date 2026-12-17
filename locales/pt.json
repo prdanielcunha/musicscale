@@ -1646,6 +1646,7 @@
     }
   },
   "library": {
+    "global_publication_requires_curation": "A publicação direta no catálogo está temporariamente indisponível. Cadastre a música no repertório e encaminhe pela curadoria da Biblioteca Viva.",
     "sync_apply_hint": "Selecione somente os textos que deseja atualizar. Cifras, conflitos e músicas já usadas em escalas exigem revisão separada.",
     "sync_before": "Seu repertório",
     "sync_after": "Catálogo atual",

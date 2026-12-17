@@ -1646,6 +1646,7 @@
     }
   },
   "library": {
+    "global_publication_requires_curation": "La publicación directa en el catálogo está temporalmente no disponible. Añade la canción al repertorio y utiliza la curaduría de la Biblioteca Viva.",
     "sync_apply_hint": "Selecciona solo los textos que deseas actualizar. Los acordes, conflictos y canciones ya programadas requieren revisión separada.",
     "sync_before": "Tu repertorio",
     "sync_after": "Catálogo actual",

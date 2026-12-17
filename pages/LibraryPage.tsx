@@ -867,7 +867,7 @@ export default function LibraryPage() {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 animate-fade-in-up w-full">
               <div className="w-full sm:w-auto flex flex-col sm:flex-row bg-black/5 dark:bg-white/[0.03] p-1.5 rounded-[22px] sm:rounded-[20px] items-stretch sm:items-center gap-1 border border-black/10 dark:border-white/[0.08] backdrop-blur-xl">
                 <Button
-                  onClick={() => setIsImportModalOpen(true)}
+                  onClick={() => showToast(t('library.global_publication_requires_curation'), 'info')}
                   variant="ghost"
                   className="w-full sm:w-auto flex-1 justify-center text-[12px] h-12 font-bold uppercase tracking-wider px-4 sm:px-5 hover:bg-white dark:hover:bg-white/10 rounded-[16px] transition-all text-slate-700 dark:text-slate-300 min-w-0"
                 >
@@ -876,7 +876,7 @@ export default function LibraryPage() {
                 </Button>
                 <div className="h-[1px] w-full sm:h-6 sm:w-[1px] bg-black/10 dark:bg-white/10 my-1 sm:my-0 sm:mx-1 flex-shrink-0"></div>
                 <Button
-                  onClick={() => setIsAiModalOpen(true)}
+                  onClick={() => showToast(t('library.global_publication_requires_curation'), 'info')}
                   variant="ghost"
                   className="group relative w-full sm:w-auto flex-1 justify-center text-[12px] h-12 font-bold uppercase tracking-wider px-4 sm:px-5 hover:bg-white/50 dark:hover:bg-white/5 rounded-[16px] transition-all min-w-0 overflow-hidden"
                 >
@@ -895,7 +895,7 @@ export default function LibraryPage() {
               </div>
 
               <Button
-                onClick={() => setIsFormModalOpen(true)}
+                onClick={() => showToast(t('library.global_publication_requires_curation'), 'info')}
                 variant="primary"
                 className="relative overflow-hidden bg-indigo-600 hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white shadow-[0_8px_30px_rgba(79,70,229,0.3)] text-[12px] h-[60px] px-8 rounded-[20px] font-black uppercase tracking-widest border border-indigo-700/50 dark:border-indigo-400/30 transition-all active:scale-[0.98] group"
               >

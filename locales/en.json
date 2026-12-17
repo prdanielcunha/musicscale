@@ -1646,6 +1646,7 @@
     }
   },
   "library": {
+    "global_publication_requires_curation": "Direct catalog publication is temporarily unavailable. Add the song to your repertoire and use Living Library curation.",
     "sync_apply_hint": "Select only the text changes you want to apply. Charts, conflicts and previously scheduled songs require separate review.",
     "sync_before": "Your repertoire",
     "sync_after": "Current catalog",
