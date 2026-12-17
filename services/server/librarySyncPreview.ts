@@ -109,7 +109,7 @@ export async function applyLibrarySync(db:any,tx:any,organizationId:string,songI
   return {success:true,baselineAdvanced,appliedFields:selected.map(f=>f.field)};
 }
 
-export function registerLibrarySyncPreview(app:any,db:any,auth:any,authorize=resolveOrganizationAuthorization,stamp=()=>new Date().toISOString()){
+export function registerLibrarySyncPreview(app:any,db:any,auth:any,authorize=resolveOrganizationAuthorization,stamp:()=>unknown=()=>new Date().toISOString()){
   app.get('/api/orgs/:organizationId/songs/:songId/library-sync-preview',async(req:any,res:any)=>{
     res.setHeader('Cache-Control','private, no-store');
     const {organizationId,songId}=req.params;
