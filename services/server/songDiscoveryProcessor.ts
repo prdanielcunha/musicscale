@@ -1,3 +1,4 @@
+import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { buildSanitizedSnapshot } from '../../utils/songDiscovery/snapshotSanitizer.js';
 import { extractSongIdentity } from '../../utils/songDiscovery/identityGenerator.js';
 import { compareSongs } from '../../utils/songDiscovery/matcher.js';
@@ -248,7 +249,8 @@ export async function runSongDiscoveryProcessor(
       normalizedIdentity: identity,
       discovery: {
         discoveredAt: Date.now(),
-        sourceContentFingerprint: identity.contentFingerprint
+        sourceContentFingerprint: identity.contentFingerprint,
+        sourceSnapshotDigest: sourceSnapshotDigest(songData)
       },
       processing: {
         algorithmVersion: DISCOVERY_ALGORITHM_VERSION,

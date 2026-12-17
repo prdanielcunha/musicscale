@@ -1,3 +1,4 @@
+import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
 import * as crypto from 'crypto';
 import { compareSongs } from '../../utils/songDiscovery/matcher.js';
@@ -42,6 +43,7 @@ export type CurationErrorCode =
 | "SOURCE_SONG_NOT_FOUND"
 | "SOURCE_ORGANIZATION_MISMATCH"
 | "SOURCE_OCCURRENCE_CONFLICT"
+| "SOURCE_REVISION_CHANGED"
 | "TRANSACTION_FAILED"
 
 | "INTERNAL_CURATION_ROUTE_ERROR";
@@ -187,21 +189,26 @@ export class CurationApprovalService {
             const logSnap = await t.get(logRef);
 
             // Read all local songs
-            const sourceSongMap = new Map<string, { songRef: any, songSnap: any, sourceOrg: string }>();
+            const sourceSongMap = new Map<string, { songRef: any, songSnap: any, sourceOrg: string, digests: Set<string> }>();
             for (const occDoc of occurrencesSnap.docs) {
                 const oData = occDoc.data() as any;
                 const sourceOrg = normalizedOptionalString(oData.source?.organizationId, 'source.organizationId', 'OCCURRENCE_SNAPSHOT_INVALID');
                 const sourceSongId = normalizedOptionalString(oData.source?.songId, 'source.songId', 'OCCURRENCE_SNAPSHOT_INVALID');
+                const digest = oData.discovery?.sourceSnapshotDigest;
+                if (digest !== undefined && (typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest) || !sourceOrg || !sourceSongId)) {
+                    throw new CurationError('OCCURRENCE_SNAPSHOT_INVALID', 'Evidência de revisão da origem inválida.', 400);
+                }
                 if (sourceOrg && sourceSongId) {
                     if (sourceSongMap.has(sourceSongId)) {
                         if (sourceSongMap.get(sourceSongId)!.sourceOrg !== sourceOrg) {
                             throw new CurationError('SOURCE_OCCURRENCE_CONFLICT', 'Mesmo songId com múltiplas organizações.', 409);
                         }
+                        if (digest) sourceSongMap.get(sourceSongId)!.digests.add(digest);
                         continue; // Already processed
                     }
                     const songRef = db.collection('songs').doc(sourceSongId);
                     const songSnap = await t.get(songRef);
-                    sourceSongMap.set(sourceSongId, { songRef, songSnap, sourceOrg });
+                    sourceSongMap.set(sourceSongId, { songRef, songSnap, sourceOrg, digests: new Set(digest ? [digest] : []) });
                 }
             }
 
@@ -247,10 +254,24 @@ export class CurationApprovalService {
                 if (songData.organizationId !== item.sourceOrg) {
                     throw new CurationError('SOURCE_ORGANIZATION_MISMATCH', `Música de origem não pertence à organização informada.`, 403);
                 }
+                if (item.digests.size && (item.digests.size !== 1 || !item.digests.has(sourceSnapshotDigest(songData)))) {
+                    throw new CurationError('SOURCE_REVISION_CHANGED', 'A música de origem mudou após a análise. Atualize a proposta antes de aprovar.', 409);
+                }
                 if (songData.originGlobalSongId) {
                     throw new CurationError('DUPLICATE_GLOBAL_SONG',
                         'Música de origem já está vinculada à Biblioteca Viva.', 409,
                         songData.originGlobalSongId);
+                }
+            }
+
+            // The selected occurrence itself must be covered by the source
+            // recheck, even if a malformed legacy candidate omits it from the list.
+            const selectedDigest = occData.discovery?.sourceSnapshotDigest;
+            if (selectedDigest !== undefined) {
+                const selectedSource = sourceSongMap.get(occData.source?.songId);
+                if (!selectedSource || selectedSource.sourceOrg !== occData.source?.organizationId ||
+                    selectedDigest !== sourceSnapshotDigest(selectedSource.songSnap.data())) {
+                    throw new CurationError('SOURCE_REVISION_CHANGED', 'A versão selecionada mudou após a análise.', 409);
                 }
             }
 

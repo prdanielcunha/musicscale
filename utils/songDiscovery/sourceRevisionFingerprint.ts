@@ -15,3 +15,11 @@ export function sourceRevisionFingerprint(song: Record<string, unknown>): string
   const canonical = JSON.stringify([1, ...fields.map(field => text(song[field])), sections, chartEvidence]);
   return createHash('sha256').update(canonical).digest('hex');
 }
+
+/** Exact source content at discovery time; separate from the relative comparison digest. */
+export function sourceSnapshotDigest(song: Record<string, unknown>): string {
+  const fields = ['title', 'artist', 'lyrics', 'chords', 'language', 'version', 'rhythm', 'key', 'originalKey', 'videoUrl', 'chordsUrl'];
+  const sections = Array.isArray(song.sections) ? song.sections.filter(v => typeof v === 'string') : [];
+  const bpm = typeof song.bpm === 'number' && Number.isFinite(song.bpm) ? song.bpm : null;
+  return createHash('sha256').update(JSON.stringify([1, ...fields.map(field => text(song[field])), sections, bpm])).digest('hex');
+}

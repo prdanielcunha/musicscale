@@ -1,3 +1,4 @@
+import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { createHash } from 'node:crypto';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { extractSongIdentity } from '../../utils/songDiscovery/identityGenerator.js';
@@ -11,6 +12,16 @@ export async function ingestNewLocalSong(
   if (!songData || !songData.title || songData.deleted || songData.archived ||
       songData.isDraft || songData.originGlobalSongId || songData.sourceType === 'medley') return 'ignored';
 
+  // Events may be delayed. Analyze the current authoritative source, never a
+  // superseded creation payload, and recheck it inside the persistence transaction.
+  const db = injectedDb;
+  const localRef = db.collection('songs').doc(songId);
+  const liveSnap = await localRef.get();
+  const live = liveSnap.exists ? liveSnap.data() : null;
+  if (!live || live.organizationId !== organizationId || !live.title || live.deleted || live.archived ||
+      live.isDraft || live.originGlobalSongId || live.sourceType === 'medley') return 'ignored';
+  songData = live;
+  const exactSourceDigest = sourceSnapshotDigest(songData);
   const snapshot = {
     title: String(songData.title), artist: String(songData.artist || ''),
     lyrics: String(songData.lyrics || ''), chords: String(songData.chords || ''),
@@ -21,7 +32,6 @@ export async function ingestNewLocalSong(
   const identity = extractSongIdentity(snapshot);
   if (!identity.normalizedTitle) return 'ignored';
 
-  const db = injectedDb;
   const globalByTitle = await db.collection('globalSongs')
     .where('normalizedTitle', '==', identity.normalizedTitle).limit(MAX_SCAN + 1).get();
   const globalByLyrics = identity.lyricsFingerprint ? await db.collection('globalSongs')
@@ -67,7 +77,6 @@ export async function ingestNewLocalSong(
     ? hash('duplicate:' + organizationId + ':' + songId) : fingerprint;
   const alternateOccurrenceRef = db.collection('globalLibraryCandidates')
     .doc(alternateCandidateId).collection('occurrences').doc(occurrenceId);
-  const localRef = db.collection('songs').doc(songId);
   const orgRef = candidateRef.collection('organizations').doc(organizationId);
   const classification = scanLimited ? 'insufficient_data' :
     (globalMatch || candidateMatch) ? 'possible_duplicate' : 'likely_unique';
@@ -82,6 +91,9 @@ export async function ingestNewLocalSong(
     if (!localSnap.exists || localSnap.data()?.organizationId !== organizationId) return 'ignored';
     if (localSnap.data()?.originGlobalSongId) return 'already_processed';
     if (occurrenceSnap.exists || alternateOccurrenceSnap.exists) return 'already_processed';
+    if (sourceSnapshotDigest(localSnap.data()) !== exactSourceDigest) {
+      throw new Error('SOURCE_REVISION_CHANGED_RETRY');
+    }
 
     const newCandidate = {
       id: candidateId, title: snapshot.title, artist: snapshot.artist,
@@ -116,7 +128,7 @@ export async function ingestNewLocalSong(
     tx.set(occurrenceRef, {
       id: occurrenceRef.id, candidateId, source: { organizationId, songId },
       snapshot, normalizedIdentity: identity,
-      discovery: { discoveredAt: now, sourceContentFingerprint: fingerprint },
+      discovery: { discoveredAt: now, sourceContentFingerprint: fingerprint, sourceSnapshotDigest: exactSourceDigest },
       processing: { algorithmVersion: '2.0', classification, overallScore: 0,
         reasonCodes: [], warningCodes: scanLimited ? ['SEARCH_LIMITED_NO_GLOBAL_MATCH'] : [] },
       idempotencyKey: organizationId + '_' + songId, schemaVersion: 1,

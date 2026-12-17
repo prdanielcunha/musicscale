@@ -111,6 +111,14 @@ async function main() {
     'already_processed', 'a resolved candidate must not create a second occurrence');
   assert.equal(db.docs.size, beforeRetry);
 
+  // A delayed creation event must analyze the current song, not old lyrics.
+  const delayed = { organizationId: 'orgG', title: 'Canto atrasado', artist: 'Autor G', lyrics: words };
+  db.docs.set('songs/s7', { ...delayed, lyrics: otherWords });
+  assert.equal(await ingestNewLocalSong('s7', 'orgG', delayed, db), 'pending');
+  const liveCandidate = entries(db, 'globalLibraryCandidates').find(([, data]) => data.title === delayed.title);
+  assert.equal(liveCandidate?.[1].snapshot.lyrics, otherWords);
+  const liveOccurrence = entries(db, liveCandidate![0] + '/occurrences')[0][1];
+  assert.match(liveOccurrence.discovery.sourceSnapshotDigest, /^[a-f0-9]{64}$/);
   console.log('Universal global song ingestion tests passed');
 }
 main().catch(error => { console.error(error); process.exit(1); });

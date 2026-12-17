@@ -1,3 +1,4 @@
+import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CurationApprovalService, CurationError } from '../../services/server/curationApprovalService.js';
 import { createCurationApprovalHttpHandler } from '../../services/server/curationApprovalHttpHandler.js';
@@ -544,6 +545,19 @@ describe('CurationApprovalService', () => {
         vi.spyOn(matcher, 'compareSongs').mockReturnValue({ classification: 'no_match' } as any);
         await service.approve(defaultParams); // Should not crash
         expect(myT.sets.length).toBeGreaterThan(0);
+    });
+    it('rejects approval of a changed source snapshot before writing anything', async () => {
+        const oldSong = { organizationId: 'org1', title: 'T', lyrics: 'Original' };
+        const occurrence = { snapshot: { title: 'T', lyrics: 'Original' },
+            source: { organizationId: 'org1', songId: 'song1' },
+            discovery: { sourceSnapshotDigest: sourceSnapshotDigest(oldSong) } };
+        myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });
+        myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1', { exists: true, data: () => occurrence });
+        myT.registerQuery('globalLibraryCandidates/c1/occurrences', [{ id: 'o1', data: () => occurrence }]);
+        myT.registerDocument('songs/song1', { exists: true, data: () => ({ ...oldSong, lyrics: 'Changed' }) });
+        await expect(service.approve(defaultParams)).rejects.toMatchObject({ code: 'SOURCE_REVISION_CHANGED', httpStatus: 409 });
+        expect(myT.sets.length).toBe(0);
+        expect(myT.updates.length).toBe(0);
     });
     it('30. source song válido e atualização correta (Req 12.12)', async () => {
         myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });
