@@ -757,6 +757,11 @@ service cloud.firestore {
       }
     }
 
+    // Metadata-only revision queue; access exclusively through trusted backend.
+    match /globalLibraryRevisionProposals/{proposalId} {
+      allow read, write: if false;
+    }
+
     match /songDiscoveryInbox/{id} {
       allow read: if isSystemAdmin() || hasCanonicalSupportRole();
       allow write: if false;
