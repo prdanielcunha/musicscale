@@ -282,7 +282,8 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   const [persistedScaleKey, setPersistedScaleKey] = useState<string | null>(null);
   const operationScope = JSON.stringify([user?.uid, effectiveOrganizationId, scaleContext?.scaleId || '', song?.id]);
   const [confirmedKeys, setConfirmedKeys] = useState<Record<string, ConfirmedReaderKey>>({});
-  useEffect(() => { setConfirmedKeys({}); }, [user?.uid, effectiveOrganizationId, scaleContext?.scaleId]);
+  const readerHasSong = !!song;
+  useEffect(() => { setConfirmedKeys({}); }, [user?.uid, effectiveOrganizationId, scaleContext?.scaleId, readerHasSong]);
   const confirmed = confirmedKeys[operationScope];
   const canonicalSong = librarySongs.find(item => item.id === song?.id && item.organizationId === effectiveOrganizationId);
   const activeScale = scales.find(item => item.id === scaleContext?.scaleId && item.organizationId === effectiveOrganizationId);

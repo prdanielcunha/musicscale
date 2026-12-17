@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 const EVENT = 'musicscale:song-favorites';
 const fallback = new Map<string, string>();
 const EMPTY = '[]';
-export function favoriteStorageKey(uid?: string, organizationId?: string, supportMode?: boolean): string | null {
+export function favoriteStorageKey(uid?: string | null, organizationId?: string | null, supportMode?: boolean): string | null {
   return uid && organizationId && !supportMode ? 'musicScale.songFavorites.v1:' + JSON.stringify([uid, organizationId]) : null;
 }
 export function parseFavoriteIds(raw: string): Set<string> {

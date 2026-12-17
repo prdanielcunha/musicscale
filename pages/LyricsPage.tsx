@@ -237,10 +237,10 @@ const LyricsPage: React.FC = () => {
             <FileText className="h-7 w-7" />
           </span>
           <h3 className="relative mt-4 text-lg font-semibold tracking-[-0.02em] text-white">
-            {t('premiumV2.musicWorkspace.noLyricsTitle')}
+            {t(showFavorites ? 'songFavorites.empty' : 'premiumV2.musicWorkspace.noLyricsTitle')}
           </h3>
           <p className="relative mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-white/42">
-            {t('premiumV2.musicWorkspace.noLyricsDescription')}
+            {t(showFavorites ? 'songFavorites.emptyHint' : 'premiumV2.musicWorkspace.noLyricsDescription')}
           </p>
         </div>
       )}

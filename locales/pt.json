@@ -4,7 +4,9 @@
     "add": "Adicionar aos favoritos",
     "remove": "Remover dos favoritos",
     "all": "Todas",
-    "device": "Favoritos pessoais neste dispositivo"
+    "device": "Favoritos pessoais neste dispositivo",
+    "empty": "Nenhum favorito encontrado",
+    "emptyHint": "Marque músicas com o coração ou ajuste os filtros."
   },
   "ambientAppearance": {"title":"Aparência do fundo","description":"Escolha o tema e a cor ambiente. O MusicScale suaviza o tom para manter a leitura confortável. Preferências salvas neste dispositivo.","color":"Cor do ambiente","reset":"Restaurar padrão MusicScale","mode":"Tema","dark":"Escuro","light":"Claro"},
   "supportReport": {
