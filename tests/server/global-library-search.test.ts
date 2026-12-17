@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
-import { initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { assertFails, initializeTestEnvironment, RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, setDoc } from 'firebase/firestore';
 import { buildGlobalSongSearchFields } from '../../utils/searchEngine';
 import * as fs from 'fs';
@@ -37,7 +37,7 @@ describeEmulator('Global Library Search (Emulator)', () => {
 
   beforeEach(async () => {
     await testEnv.clearFirestore();
-    // Global library writes are authorized by canonical systemRole, never by email.
+    // Seed the canonical administrator; catalog writes now belong only to the server.
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await setDoc(doc(context.firestore(), 'users/admin_user'), {
         systemRole: 'global_admin',
@@ -62,11 +62,22 @@ describeEmulator('Global Library Search (Emulator)', () => {
     // Auto-generate search fields
     const searchFields = buildGlobalSongSearchFields(base);
     
-    await setDoc(doc(emulatorDb, 'globalSongs', id), {
-      ...base,
-      ...searchFields
+    // Privileged fixture setup emulates server-owned publication only. All
+    // subsequent searches still run as an authenticated Firestore client.
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'globalSongs', id), {
+        ...base,
+        ...searchFields
+      });
     });
   };
+
+  it('rejects a client write while allowing search of server-published fixtures', async () => {
+    await assertFails(setDoc(doc(emulatorDb, 'globalSongs', 'forged'), {title:'Forged',status:'active'}));
+    await createSong('published',{title:'Published fixture'});
+    await assertFails(setDoc(doc(emulatorDb, 'globalSongs', 'published'), {title:'Overwrite',status:'active'}));
+    expect((await getGlobalSongs('Published fixture')).songs.map(song=>song.id)).toEqual(['published']);
+  });
 
   it.each([29, 30, 31, 35, 39, 40, 41, 61, 69, 70])('returns every active song once in a window of %i', async size => {
     const expected = Array.from({ length: size }, (_, i) => 'track-' + String(i).padStart(3, '0'));
@@ -147,10 +158,12 @@ describeEmulator('Global Library Search (Emulator)', () => {
 
   it('8. should fallback to normalizedTitle for old songs without searchVersion', async () => {
     // Manually create without search fields
-    await setDoc(doc(emulatorDb, 'globalSongs', 'old1'), {
-      title: 'Antiga',
-      normalizedTitle: 'antiga',
-      status: 'active'
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'globalSongs', 'old1'), {
+        title: 'Antiga',
+        normalizedTitle: 'antiga',
+        status: 'active'
+      });
     });
 
     const result = await getGlobalSongs('anti');
