@@ -299,6 +299,31 @@ describeEmulator('Global Library Search (Emulator)', () => {
     expect(prioritized.songs[0].id).toBe('title-first');
   });
 
+  it('discovers verified versions across a filtered page without changing the searched song', async () => {
+    const { getRelatedLibrarySongs } = await import('../../services/globalLibraryService');
+    const identity = (id:string,workId='work_shared',resolution='verified') => ({
+      schemaVersion:1,workId,versionId:'version_'+id,lyricsId:'lyrics_'+id,arrangementId:null,resolution
+    });
+    await createSong('root',{title:'Original',musicIdentity:identity('root')});
+    // A full first window of unavailable records must still advance its cursor.
+    await Promise.all(Array.from({length:20},(_,i)=> {
+      const id='a_'+String(i).padStart(2,'0');
+      return createSong(id,{title:id,musicIdentity:identity(id),status:'archived'});
+    }));
+    await createSong('z_translation',{title:'Tradução',language:'pt',musicIdentity:identity('translation')});
+    await createSong('z_other',{title:'Original',musicIdentity:identity('other','different')});
+    await createSong('z_provisional',{title:'Não confirmado',musicIdentity:identity('provisional','work_shared','provisional')});
+    await createSong('z_restricted',{title:'Restrita',rightsStatus:'restricted',musicIdentity:identity('restricted')});
+    const [root]=(await getGlobalSongs('Original')).songs.filter(song=>song.id==='root');
+    expect(root).toBeDefined();
+    const first=await getRelatedLibrarySongs(root);
+    expect(first.songs).toEqual([]);
+    expect(first.hasMore).toBe(true);
+    const next=await getRelatedLibrarySongs(root,first.lastVisible);
+    expect(next.songs.map(song=>song.id)).toEqual(['z_translation']);
+    expect(next.hasMore).toBe(false);
+  });
+
   it('18. should test direct call to mergeGlobalSearchCandidates', async () => {
     const { mergeGlobalSearchCandidates } = await import('../../services/globalLibraryService');
     const candidates = [

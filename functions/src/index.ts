@@ -1,3 +1,4 @@
+import { queueLocalSongRevision } from './localSongRevisionQueue.js';
 import { initializeApp, getApps } from 'firebase-admin/app';
 
 if (getApps().length === 0) {
@@ -31,12 +32,8 @@ export const onLocalSongWritten = onDocumentWritten(
     const songId = event.params.songId;
     const songData = change.after.exists ? change.after.data() : null;
     
-    // If deleted, we don't need to process discovering it.
-    if (!songData) {
-        return;
-    }
-
-    const organizationId = songData?.organizationId;
+    const previous = change.before.exists ? change.before.data() : null;
+    const organizationId = songData?.organizationId || previous?.organizationId;
 
     if (!organizationId) {
       logger.info('Ignored: Song has no organizationId context', { songId });
@@ -44,6 +41,11 @@ export const onLocalSongWritten = onDocumentWritten(
     }
     
     try {
+      if (previous) {
+        const revisionOutcome = await queueLocalSongRevision(songId, organizationId, previous, songData ?? null);
+        logger.info('Local revision evaluated', { songId, organizationId, revisionOutcome });
+      }
+      if (!songData) return;
       await processLocalSongWritten(change.after, songId, organizationId);
       // Server-side processing is mandatory for songs created in ANY organization.
       // Never rely on the browser remaining online after the local save.

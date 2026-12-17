@@ -1,3 +1,4 @@
+import SongContentRightsNotice from './SongContentRightsNotice';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PopulatedSong } from '../../types';
@@ -84,6 +85,7 @@ export default function GenerateLyricsDialog({ song, onClose, onSaved }: Props) 
       <textarea id="generated-lyrics-preview" value={preview} onChange={event => setPreview(event.target.value)}
         rows={13} disabled={!available || saving}
         className="min-h-44 w-full resize-y rounded-xl border border-white/10 bg-black/30 p-3 font-mono text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      <SongContentRightsNotice />
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
     </div>
   </Modal>;

@@ -1,3 +1,4 @@
+import { groupLibraryResults, isLibrarySongAvailable } from '../utils/libraryWorkGrouping';
 import { logger } from "../lib/logger";
 import React, { useState, useEffect, useMemo, useCallback, useRef, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
@@ -536,6 +537,10 @@ export default function LibraryPage() {
           });
         } else if (result.errorCode === 'SUBSCRIPTION_INACTIVE') {
           showToast(result.errorMessage || t("premiumV2.library.subscriptionInactive", "Sua assinatura do MusicScale não está ativa."), "error");
+        } else if (result.errorCode === 'LIBRARY_SONG_UNAVAILABLE') {
+          setPreviewSong(null); loadSongs(true); showToast(t('library.catalog_unavailable'), 'error');
+        } else if (result.errorCode === 'INVALID_LIBRARY_SELECTION') {
+          showToast(t('library.invalid_catalog_selection'), 'error');
         } else {
           showToast(t("premiumV2.library.singleImportError", "Não foi possível importar a música. Tente novamente."), "error");
         }
@@ -641,6 +646,12 @@ export default function LibraryPage() {
           showToast(result.errorMessage || t("library.limit_exceeded", "Limite excedido."), "error");
         } else if (result.errorCode === 'SUBSCRIPTION_INACTIVE') {
           showToast(result.errorMessage || t("premiumV2.library.subscriptionInactive", "Sua assinatura do MusicScale não está ativa."), "error");
+        } else if (result.errorCode === 'LIBRARY_SONG_UNAVAILABLE') {
+          loadSongs(true); showToast(t('library.catalog_unavailable'), 'error');
+        } else if (result.errorCode === 'INVALID_LIBRARY_SELECTION') {
+          showToast(t('library.invalid_catalog_selection'), 'error');
+        } else {
+          showToast(t('library.import_error'), 'error');
         }
         return;
       }
@@ -724,6 +735,7 @@ export default function LibraryPage() {
           songData as any,
           userProfile.systemRole,
           true,
+          songToEdit.revision ?? 1,
         );
       } else {
         if (options.saveToGlobalLibrary) {
@@ -739,6 +751,7 @@ export default function LibraryPage() {
       reloadData();
     } catch (e) {
       logger.error("Error saving global song", e);
+      showToast(t('library.catalog_edit_failed'), 'error');
     }
   };
 
@@ -750,7 +763,7 @@ export default function LibraryPage() {
     if (!userProfile) return;
     if (
       !window.confirm(
-        t("library.confirm_delete_global", "Tem certeza que deseja excluir '{{title}}' da Biblioteca Viva? Esta ação não pode ser desfeita.", { title: song.title })
+        t("library.confirm_delete_global", "Arquivar '{{title}}' da Biblioteca Viva? Os repertórios locais serão preservados.", { title: song.title })
       )
     )
       return;
@@ -760,7 +773,8 @@ export default function LibraryPage() {
       setSongs((prev) => prev.filter((s) => s.id !== song.id));
       getGlobalLibraryMetrics().then(setMetrics).catch(console.error);
     } catch (err: any) {
-      logger.error("Error deleting global song", err);
+      logger.error("Error archiving global song", err);
+      showToast(t('library.archive_error'), 'error');
     }
   };
 
@@ -775,6 +789,7 @@ export default function LibraryPage() {
   const processedSongsWithMatch = useMemo(() => {
     let list = songs;
 
+    list = list.filter(song => isLibrarySongAvailable(song));
     // Filters
     if (activeFilter === "completa") {
       list = list.filter((s) => !!s.lyrics?.trim() && !!s.chords?.trim());
@@ -813,6 +828,7 @@ export default function LibraryPage() {
     return results;
   }, [songs, searchTerm, activeFilter, sortBy, importedIds, searchIndex]);
 
+  const groupedSongsWithMatch = useMemo(() => groupLibraryResults(processedSongsWithMatch), [processedSongsWithMatch]);
   const processedSongs = useMemo(() => processedSongsWithMatch.map(r => r.song), [processedSongsWithMatch]);
 
 
@@ -1331,9 +1347,10 @@ export default function LibraryPage() {
 
               {viewMode === "grid" ? (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4 sm:gap-6">
-                  {processedSongsWithMatch.map(({ song, searchMatch }) => (
+                  {groupedSongsWithMatch.map(({ song, searchMatch, groupStart, groupSize }) => (
+                    <React.Fragment key={song.id}>
+                    {groupStart && <div className="col-span-full flex items-center gap-2 px-1 pt-3 text-sm font-semibold text-slate-600 dark:text-slate-300" data-testid="library-work-group">{t('library.work_group_loaded', { count: groupSize })}</div>}
                     <LibrarySongCard
-                      key={song.id}
                       song={song}
                       isImporting={importingId === song.id}
                       isImported={importedIds.has(song.id)}
@@ -1355,13 +1372,15 @@ export default function LibraryPage() {
                       searchMatch={searchMatch}
                       searchTerm={searchTerm}
                     />
+                    </React.Fragment>
                   ))}
                 </div>
               ) : (
                 <div className="flex flex-col rounded-[24px] border border-black/[0.04] dark:border-white/[0.05] shadow-[0_8px_32px_-8px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.04)] bg-white/40 dark:bg-[#121214]/60 backdrop-blur-[32px] saturate-[180%]">
-                  {processedSongsWithMatch.map(({ song, searchMatch }) => (
+                  {groupedSongsWithMatch.map(({ song, searchMatch, groupStart, groupSize }) => (
+                    <React.Fragment key={song.id}>
+                    {groupStart && <div className="px-4 py-3 border-b border-slate-200 dark:border-white/10 text-sm font-semibold text-slate-600 dark:text-slate-300" data-testid="library-work-group">{t('library.work_group_loaded', { count: groupSize })}</div>}
                     <LibrarySongListRow
-                      key={song.id}
                       song={song}
                       isImporting={importingId === song.id}
                       isImported={importedIds.has(song.id)}
@@ -1383,6 +1402,7 @@ export default function LibraryPage() {
                       searchMatch={searchMatch}
                       searchTerm={searchTerm}
                     />
+                    </React.Fragment>
                   ))}
                 </div>
               )}
@@ -1427,6 +1447,7 @@ export default function LibraryPage() {
         isImporting={previewSong ? importingId === previewSong.id : false}
         isImported={previewSong ? importedIds.has(previewSong.id) : false}
         onImport={handleImport}
+        onSelectRelated={setPreviewSong}
       />
 
       {/* Global Admin Modals */}

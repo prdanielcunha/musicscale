@@ -768,6 +768,7 @@
     }
   },
   "songs": {
+    "contentRightsNotice": "Al guardar, te responsabilizas del contenido introducido, importado o generado mediante inteligencia artificial y declaras disponer de los derechos o autorizaciones necesarios para utilizarlo y compartirlo. El contenido podrá incorporarse a la Biblioteca Viva tras su revisión y retirarse ante una solicitud legítima de los titulares de derechos.",
     "repertoire_summary": "Resumen del repertorio",
     "catalog_search_placeholder": "Buscar por título, artista o fragmento…",
     "neverPlayed": "Nunca se tocó",
@@ -1644,6 +1645,17 @@
     }
   },
   "library": {
+    "related_versions": "Otras versiones de esta composición",
+    "related_versions_hint": "Letras, traducciones y arreglos vinculados por curadores. Cada versión puede elegirse por separado.",
+    "related_versions_open": "Ver versiones relacionadas",
+    "related_versions_empty": "No hay otra versión disponible.",
+    "related_versions_error": "No se pudieron consultar las versiones. Comprueba tu conexión.",
+    "work_group_loaded": "{{count}} versiones de la misma composición entre los resultados",
+    "related_language_pt": "Portugués",
+    "related_language_en": "Inglés",
+    "related_language_es": "Español",
+    "related_language_other": "Otro idioma",
+    "related_language_unknown": "Idioma sin identificar",
     "screen_title": "Biblioteca Viva",
     "title": "Biblioteca Viva MusicScale",
     "description": "Un acervo premium y actualizado para que tu equipo pueda importar, ensayar y ministrar con excelencia. Menos tiempo buscando. Más tiempo adorando.",
@@ -1701,7 +1713,11 @@
     "error_loading": "Ocurrió un error al buscar canciones. Inténtalo de nuevo.",
     "confirm_delete_title": "¿Eliminar Canción?",
     "confirm_delete_desc": "¿Estás seguro de que deseas eliminar '{{title}}' de la Biblioteca Viva? Esta acción no se puede deshacer.",
-    "confirm_delete_global": "¿Estás seguro de que deseas eliminar '{{title}}' de la Biblioteca Viva? Esta acción no se puede deshacer.",
+    "confirm_delete_global": "¿Archivar '{{title}}' de la Biblioteca Viva? Se conservarán los repertorios locales.",
+    "catalog_edit_failed": "No se pudo guardar el cambio. Actualiza el catálogo antes de intentarlo de nuevo.",
+    "archive_error": "No se pudo archivar la canción.",
+    "catalog_unavailable": "Una canción seleccionada ya no está disponible. Se actualizó el catálogo.",
+    "invalid_catalog_selection": "Selecciona hasta 200 canciones distintas por operación.",
     "go_to_repertoire": "Ve a tu Repertorio para editar la canción existente.",
     "b_viva": "B. Viva",
     "premium_badge": "Acervo Premium de MusicScale",

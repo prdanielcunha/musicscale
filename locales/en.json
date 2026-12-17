@@ -768,6 +768,7 @@
     }
   },
   "songs": {
+    "contentRightsNotice": "By saving, you take responsibility for content you enter, import or generate using artificial intelligence and declare that you have the rights or permissions required to use and share it. Content may become part of the Living Library after review and may be removed following a legitimate request from the rights holders.",
     "repertoire_summary": "Repertoire summary",
     "catalog_search_placeholder": "Search by title, artist, or lyrics…",
     "neverPlayed": "Never played",
@@ -1644,6 +1645,17 @@
     }
   },
   "library": {
+    "related_versions": "Other versions of this composition",
+    "related_versions_hint": "Lyrics, translations and arrangements linked by curators. Each version can be selected separately.",
+    "related_versions_open": "View related versions",
+    "related_versions_empty": "No other version available.",
+    "related_versions_error": "Could not load versions. Check your connection.",
+    "work_group_loaded": "{{count}} versions of the same composition in these results",
+    "related_language_pt": "Portuguese",
+    "related_language_en": "English",
+    "related_language_es": "Spanish",
+    "related_language_other": "Other language",
+    "related_language_unknown": "Language not identified",
     "screen_title": "Living Library",
     "title": "MusicScale Living Library",
     "description": "A premium, continuously updated collection for your team to import, rehearse, and lead with excellence. Less time searching. More time worshiping.",
@@ -1701,7 +1713,11 @@
     "error_loading": "An error occurred while fetching songs. Please try again.",
     "confirm_delete_title": "Delete Song?",
     "confirm_delete_desc": "Are you sure you want to delete '{{title}}' from the Living Library? This action cannot be undone.",
-    "confirm_delete_global": "Are you sure you want to delete '{{title}}' from the Living Library? This action cannot be undone.",
+    "confirm_delete_global": "Archive '{{title}}' from the Living Library? Local repertoires will be preserved.",
+    "catalog_edit_failed": "Could not save the change. Refresh the catalog before trying again.",
+    "archive_error": "Could not archive the song.",
+    "catalog_unavailable": "A selected song is no longer available. The catalog has been refreshed.",
+    "invalid_catalog_selection": "Select up to 200 distinct songs per operation.",
     "go_to_repertoire": "Go to your Repertoire to edit the existing song.",
     "b_viva": "L. Library",
     "premium_badge": "MusicScale Premium Collection",
