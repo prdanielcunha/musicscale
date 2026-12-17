@@ -221,12 +221,10 @@ const AppLayout: React.FC = () => {
                     </div>
                 )}
 
-                {isNestTunerRoute ? <SyncConfidenceLayer /> : (
-                    <div ref={scrollChromeRef} className="ms-scroll-chrome relative z-[70] shrink-0">
-                        <Header onMenuClick={openMobileSidebar} />
-                        <SyncConfidenceLayer />
-                    </div>
-                )}
+                <div ref={scrollChromeRef} className="ms-scroll-chrome relative z-[70] shrink-0">
+                    {!isNestTunerRoute && <Header onMenuClick={openMobileSidebar} />}
+                    <SyncConfidenceLayer />
+                </div>
 
                 <main
                     className={`ms-route-scroll flex-1 overflow-y-auto overflow-x-hidden relative isolate scroll-smooth touch-manipulation ${
