@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 
 type SongRow = {
-  id: string; title: string; artist: string; key: string; bpm: number | null;
+  id: string; title: string; artist: string; key: string; bpm: number | null; revision: number;
   lyrics: string; chords: string; organizationId: string; organizationName: string;
+  language: string; workId: string | null; identityResolution: string; relationToken: string;
   addedBy: string; addedByUid: string; publicationMethod: string; addedAt: string | null;
 };
 type SongPage = { songs: SongRow[]; nextCursor: string | null; hasMore: boolean };
@@ -22,6 +23,8 @@ export function GlobalSongCatalog() {
   const [selected, setSelected] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<SongRow | null>(null);
+  const [relating, setRelating] = useState<{source:SongRow;target:SongRow} | null>(null);
+  const [relationKind,setRelationKind]=useState('same_work');
   const locale = (i18n.resolvedLanguage || i18n.language || 'pt').startsWith('en') ? 'en-US'
     : (i18n.resolvedLanguage || i18n.language || 'pt').startsWith('es') ? 'es-ES' : 'pt-BR';
 
@@ -134,6 +137,24 @@ export function GlobalSongCatalog() {
       await loadPage(false);
     } finally { setBusy(false); }
   }
+  const openRelation = () => {
+    const target=songs.find(song=>song.id===selected[0]),source=songs.find(song=>song.id===selected[1]);
+    if (!source || !target) return;
+    setRelationKind('same_work');setRelating({source,target});setError('');
+  };
+  async function saveRelation() {
+    if (!relating || busy) return;
+    setBusy(true);setError('');
+    try {
+      await request('/api/curation/work-relations',{method:'POST',body:JSON.stringify({
+        sourceId:relating.source.id,targetId:relating.target.id,kind:relationKind,
+        sourceToken:relating.source.relationToken,targetToken:relating.target.relationToken
+      })});
+      setRelating(null);setSelected([]);setMessage(t('curation.relations.success'));
+      await loadPage(false);
+    } catch(e:any) { setError(e?.message || 'REQUEST_FAILED'); }
+    finally { setBusy(false); }
+  }
   async function saveEdit() {
     if (!editing || busy) return;
     setBusy(true);
@@ -142,7 +163,7 @@ export function GlobalSongCatalog() {
       await request('/api/curation/global-songs/' + encodeURIComponent(editing.id), {
         method: 'PATCH',
         body: JSON.stringify({
-          title: editing.title, artist: editing.artist, key: editing.key,
+          expectedRevision: editing.revision, title: editing.title, artist: editing.artist, key: editing.key,
           bpm: editing.bpm, lyrics: editing.lyrics, chords: editing.chords
         })
       });
@@ -179,6 +200,8 @@ export function GlobalSongCatalog() {
           className="rounded-lg px-3 py-2 text-xs border border-slate-300 dark:border-white/20">
           {t('curation.added.clear')}
         </button>
+        <button type="button" onClick={openRelation} disabled={busy || selected.length !== 2}
+          className="rounded-lg px-3 py-2 text-xs font-semibold border border-indigo-500 text-indigo-600 dark:text-indigo-300 disabled:opacity-40">{t('curation.relations.link')}</button>
         <button type="button" onClick={() => void archiveSelected()} disabled={busy || !selected.length}
           className="rounded-lg px-3 py-2 text-xs font-semibold bg-red-600 text-white disabled:opacity-40">
           {t('curation.added.archiveSelected', { count: selected.length })}
@@ -200,7 +223,8 @@ export function GlobalSongCatalog() {
               className="mt-1 h-4 w-4" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">{song.title}</p>
-              <p className="text-xs text-slate-500">{song.artist} · {song.key}</p>
+              <p className="text-xs text-slate-500">{song.artist} · {song.key} · {song.language}</p>
+              {song.workId && <p className="text-xs text-slate-500 break-all">{t('curation.relations.work')}: {song.workId} · {t('curation.relations.'+song.identityResolution)}</p>}
               <p className="mt-1 text-xs text-slate-500 break-words">
                 {song.organizationName || song.organizationId || t('curation.added.unknown')}
                 {' · '}{song.addedBy || song.addedByUid || t('curation.added.unknown')}
@@ -223,6 +247,32 @@ export function GlobalSongCatalog() {
         onClick={() => void loadPage(true)} className="w-full rounded-lg px-4 py-3 border border-slate-300 dark:border-white/20 text-sm">
         {t('curation.loadMore')}
       </button>}
+      {relating && <div role="dialog" aria-modal="true" aria-label={t('curation.relations.link')}
+        className="fixed inset-0 z-[1000] bg-black/70 flex items-center justify-center p-4">
+        <div className="bg-white dark:bg-[#1D2029] rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
+          <h3 className="font-bold text-lg">{t('curation.relations.link')}</h3>
+          <p className="text-sm text-slate-500">{t('curation.relations.explain')}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {(['target','source'] as const).map(side=><div key={side} className="min-w-0 rounded-xl border border-slate-200 dark:border-white/10 p-3">
+              <p className="text-xs text-slate-500">{t('curation.relations.'+side)}</p>
+              <p className="font-semibold break-words">{relating[side].title}</p>
+              <p className="text-sm">{relating[side].artist} · {relating[side].language}</p>
+              <p className="text-xs break-all">{relating[side].workId || '—'}</p>
+            </div>)}
+          </div>
+          <button type="button" disabled={busy} className="rounded-lg px-3 py-2 border text-sm" onClick={()=>setRelating({source:relating.target,target:relating.source})}>{t('curation.relations.swap')}</button>
+          <label className="block text-sm">{t('curation.relations.kind')}
+            <select className="block w-full rounded-lg border p-2 bg-transparent mt-1" value={relationKind} onChange={e=>setRelationKind(e.target.value)}>
+              {['same_work','translation','interpretation','arrangement'].map(kind=><option key={kind} value={kind}>{t('curation.relations.'+kind)}</option>)}
+            </select>
+          </label>
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={busy} onClick={()=>setRelating(null)} className="rounded-lg border px-4 py-2">{t('curation.added.cancel')}</button>
+            <button type="button" disabled={busy} onClick={()=>void saveRelation()} className="rounded-lg bg-indigo-600 text-white font-semibold px-4 py-2">{t('curation.relations.confirm')}</button>
+          </div>
+        </div>
+      </div>}
       {editing && (
         <div role="dialog" aria-modal="true" aria-label={t('curation.added.edit')}
           className="fixed inset-0 z-[1000] bg-black/70 flex items-center justify-center p-4">
