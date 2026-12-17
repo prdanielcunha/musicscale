@@ -32,7 +32,7 @@ export function LibraryRevisionQueue() {
   const [confirmed, setConfirmed] = useState(false);
   const sequence = useRef(0);
   const locale = i18n.resolvedLanguage || i18n.language || 'pt-BR';
-  const tr = (key: string, options?: any) => t('curation.revisions.' + key, options);
+  const tr = (key: string, options?: Record<string, string | number>): string => String(t('curation.revisions.' + key, options));
   const request = useCallback(async (path: string, init: RequestInit = {}) => {
     const token = await user?.getIdToken();
     if (!token) throw new Error('FORBIDDEN');
