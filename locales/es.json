@@ -768,6 +768,7 @@
     }
   },
   "songs": {
+    "contentRightsNotice": "Al guardar, te responsabilizas del contenido introducido, importado o generado mediante inteligencia artificial y declaras disponer de los derechos o autorizaciones necesarios para utilizarlo y compartirlo. El contenido podrá incorporarse a la Biblioteca Viva tras su revisión y retirarse ante una solicitud legítima de los titulares de derechos.",
     "repertoire_summary": "Resumen del repertorio",
     "catalog_search_placeholder": "Buscar por título, artista o fragmento…",
     "neverPlayed": "Nunca se tocó",
@@ -1701,7 +1702,11 @@
     "error_loading": "Ocurrió un error al buscar canciones. Inténtalo de nuevo.",
     "confirm_delete_title": "¿Eliminar Canción?",
     "confirm_delete_desc": "¿Estás seguro de que deseas eliminar '{{title}}' de la Biblioteca Viva? Esta acción no se puede deshacer.",
-    "confirm_delete_global": "¿Estás seguro de que deseas eliminar '{{title}}' de la Biblioteca Viva? Esta acción no se puede deshacer.",
+    "confirm_delete_global": "¿Archivar '{{title}}' de la Biblioteca Viva? Se conservarán los repertorios locales.",
+    "catalog_edit_failed": "No se pudo guardar el cambio. Actualiza el catálogo antes de intentarlo de nuevo.",
+    "archive_error": "No se pudo archivar la canción.",
+    "catalog_unavailable": "Una canción seleccionada ya no está disponible. Se actualizó el catálogo.",
+    "invalid_catalog_selection": "Selecciona hasta 200 canciones distintas por operación.",
     "go_to_repertoire": "Ve a tu Repertorio para editar la canción existente.",
     "b_viva": "B. Viva",
     "premium_badge": "Acervo Premium de MusicScale",
