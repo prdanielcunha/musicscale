@@ -22,6 +22,7 @@ export function revisionProposalId(organizationId: string, songId: string): stri
  * tenant-owned song. No lyrics/charts/snapshots are copied into this queue.
  * A separate, authorized curation action must resolve content rights and fetch
  * the exact current revision before it can be considered for publication.
+ * The contribution digest is transposition-invariant, not an approval token.
  */
 export async function queueLocalSongRevision(
   songId: string,
@@ -61,11 +62,10 @@ export async function queueLocalSongRevision(
     const targetSnap = targetId ? await tx.get(db.collection('globalSongs').doc(targetId)) : null;
     const target: SongData | null = targetSnap?.exists ? targetSnap.data() : null;
     const baseRevision = target ? normalizePublishedRevision(target.revision) : null;
+    const baseDiff = target?.status === 'active' ? changedContributionFields(target, current) : null;
     const status = targetId && (!target || target.status !== 'active')
       ? 'target_unavailable'
-      : target && !changedContributionFields(target, current).length
-        ? 'no_changes'
-        : 'awaiting_authorization';
+      : baseDiff && !baseDiff.length ? 'no_changes' : 'awaiting_authorization';
     if (!prior && status === 'no_changes') return 'unchanged';
 
     if (prior && prior.sourceFingerprint === fingerprint && prior.targetGlobalSongId === targetId &&
@@ -75,7 +75,9 @@ export async function queueLocalSongRevision(
     const priorFields = Array.isArray(prior?.changedFields) && prior.status !== 'withdrawn' &&
       prior.status !== 'no_changes' && prior.targetGlobalSongId === targetId ? prior.changedFields : [];
     const allowed = ['title', 'artist', 'lyrics', 'chords', 'language', 'version', 'rhythm', 'sections'];
-    const changedFields = status === 'no_changes' ? [] : [...new Set([...priorFields, ...changed])]
+    // For linked songs, compute the complete difference against the current
+    // published revision. Event-only fields could miss earlier out-of-order edits.
+    const changedFields = (baseDiff ?? [...new Set([...priorFields, ...changed])])
       .filter(field => allowed.includes(field)).sort();
     const revision = (Number.isSafeInteger(prior?.proposalRevision) ? prior.proposalRevision : 0) + 1;
     const now = Date.now();

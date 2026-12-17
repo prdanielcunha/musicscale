@@ -42,7 +42,7 @@ export const onLocalSongWritten = onDocumentWritten(
     
     try {
       if (previous) {
-        const revisionOutcome = await queueLocalSongRevision(songId, organizationId, previous, songData);
+        const revisionOutcome = await queueLocalSongRevision(songId, organizationId, previous, songData ?? null);
         logger.info('Local revision evaluated', { songId, organizationId, revisionOutcome });
       }
       if (!songData) return;

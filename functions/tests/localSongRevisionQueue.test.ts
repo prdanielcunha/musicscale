@@ -45,6 +45,21 @@ async function main() {
   assert.deepEqual(db.docs.get(path), first);
 
   const newer = { ...changed, chords: '[C]Uma [F]canção' };
+  // A newer edit can arrive before its earlier event. Compare to the full
+  // published baseline rather than trusting event-only changed fields.
+  const outOfOrderDb = new FakeDb();
+  outOfOrderDb.docs.set('songs/s1', newer);
+  outOfOrderDb.docs.set('globalSongs/g1', { ...base, status: 'active', revision: 4 });
+  assert.equal(await queueLocalSongRevision('s1', 'orgA', changed, newer, outOfOrderDb), 'queued');
+  assert.deepEqual(outOfOrderDb.docs.get(path).changedFields, ['chords', 'lyrics']);
+  assert.equal(await queueLocalSongRevision('s1', 'orgA', base, changed, outOfOrderDb), 'stale_event');
+
+  const transposedEditDb = new FakeDb();
+  transposedEditDb.docs.set('songs/s1', { ...changed, chords: transposed.chords, key: 'D' });
+  transposedEditDb.docs.set('globalSongs/g1', { ...base, status: 'active', revision: 4 });
+  assert.equal(await queueLocalSongRevision('s1', 'orgA', base, changed, transposedEditDb), 'queued');
+  assert.deepEqual(transposedEditDb.docs.get(path).changedFields, ['lyrics']);
+
   db.docs.set('songs/s1', newer);
   assert.equal(await capture(changed, newer), 'queued');
   assert.equal(db.docs.get(path).proposalRevision, 2);
