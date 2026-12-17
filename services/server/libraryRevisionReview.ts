@@ -165,6 +165,40 @@ export function registerLibraryRevisionReview(app: any, db: any, admin: any, req
     });
   }));
 
+  // Rebase an outstanding linked proposal, without moving content into the
+  // queue or silently reusing an authorization for a different revision.
+  app.post('/api/curation/revision-proposals/:id/reconcile', requireRole, route(async (req, res) => {
+    const actorUid = requireActor(req, true);
+    const id = req.params.id, proposalRevision = req.body?.proposalRevision;
+    if (!proposalId(id) || !positiveRevision(proposalRevision)) fail(400, 'INVALID_REVISION');
+    const ref = db.collection(QUEUE).doc(id);
+    const result = await db.runTransaction(async (tx: any) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) fail(404, 'PROPOSAL_NOT_FOUND');
+      const p = snap.data();
+      if (p.proposalRevision !== proposalRevision) fail(409, 'REVISION_CHANGED');
+      if (!['awaiting_authorization','authorized','target_unavailable'].includes(p.status)) fail(409, 'INVALID_STATUS');
+      if (p.kind !== 'published_song_update' || !validId(p.organizationId) || !validId(p.songId) ||
+          !validId(p.targetGlobalSongId)) fail(409, 'RELATED_VERSION_REQUIRED');
+      const sourceSnap = await tx.get(db.collection('songs').doc(p.songId));
+      const targetSnap = await tx.get(db.collection('globalSongs').doc(p.targetGlobalSongId));
+      const source = sourceSnap.exists ? sourceSnap.data() : null;
+      const target = targetSnap.exists ? targetSnap.data() : null;
+      if (!eligibleSource(source, p.organizationId, p.targetGlobalSongId)) fail(409, 'REVISION_CHANGED');
+      const active = target?.status === 'active';
+      const changedFields = active ? changedContributionFields(target, source).sort() : [];
+      const nextStatus = !active ? 'target_unavailable' : changedFields.length ? 'awaiting_authorization' : 'no_changes';
+      const nextRevision = proposalRevision + 1;
+      tx.update(ref, { status: nextStatus, sourceFingerprint: sourceRevisionFingerprint(source),
+        baseGlobalRevision: active ? normalizePublishedRevision(target.revision) : null,
+        changedFields, proposalRevision: nextRevision, rights: null, updatedAt: Date.now() });
+      tx.set(db.collection('globalCurationAudit').doc(), { action: 'reconcile_revision_proposal', proposalId: id,
+        actorUid, proposalRevision: nextRevision, timestamp: admin.firestore.FieldValue.serverTimestamp() });
+      return { success: true, proposalRevision: nextRevision };
+    });
+    return res.json(result);
+  }));
+
   app.post('/api/curation/revision-proposals/:id/reject', requireRole, route(async (req, res) => {
     const actorUid = requireActor(req, true);
     const id = req.params.id, revision = req.body?.proposalRevision;

@@ -87,7 +87,7 @@ export function LibraryRevisionQueue() {
         if (action === 'reject' && !window.confirm(tr('confirmReject'))) return;
         await request(endpoint(row, action), { method:'POST', body:JSON.stringify(body) });
         setSelected(null); setPreview(null); setEvidenceRef(''); setConfirmed(false);
-        setNotice(tr(action === 'authorize' ? 'authorizedNotice' : action === 'approve' ? 'approvedNotice' : 'rejectedNotice'));
+        setNotice(tr(action === 'authorize' ? 'authorizedNotice' : action === 'approve' ? 'approvedNotice' : action === 'reconcile' ? 'reconciledNotice' : 'rejectedNotice'));
         await load();
       }
     } catch (e: any) { setError(e.message); }
@@ -157,6 +157,7 @@ export function LibraryRevisionQueue() {
           {preview.changedFields.includes('chords') && <p className="text-sm">{tr('fields.key')}: {String(preview.before.key || '—')} → {String(preview.after.key || '—')}</p>}
           <button type="button" className={button + ' bg-primary text-white'} disabled={busy} onClick={() => void execute(selected, 'approve')}>{tr('approve')}</button>
         </div>}
+        {selected.kind === 'published_song_update' && <button type="button" className={button} disabled={busy} onClick={() => void execute(selected, 'reconcile')}>{tr('reconcile')}</button>}
         <button type="button" className={button + ' text-red-600 dark:text-red-400'} disabled={busy} onClick={() => void execute(selected, 'reject')}>{tr('reject')}</button>
       </div>}
     </section>

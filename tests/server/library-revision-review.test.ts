@@ -74,6 +74,17 @@ describe('Library revision review', () => {
     expect(docs.get('songs/s1')).toEqual(source);
     expect((await call('approve', approve)).statusCode).toBe(409);
   });
+  it('reconciles a newer published revision without reusing rights or publishing content', async () => {
+    vi.stubEnv('MUSICSCALE_LIBRARY_REVISION_PUBLICATION_ENABLED', 'true');
+    const { call, docs } = setup();
+    expect((await call('authorize', { proposalRevision: 1, basis: 'license', evidenceRef: 'license-123', validUntil: null })).statusCode).toBe(200);
+    docs.set('globalSongs/g1', { ...target, lyrics: 'New baseline', revision: 3 });
+    expect((await call('preview', {}, 'ceo', 'GET', { revision: 1 })).statusCode).toBe(409);
+    expect((await call('reconcile', { proposalRevision: 1 })).statusCode).toBe(200);
+    expect(docs.get('globalLibraryRevisionProposals/'+id)).toMatchObject({ proposalRevision: 2, baseGlobalRevision: 3, status: 'awaiting_authorization', rights: null });
+    expect((await call('preview', {}, 'ceo', 'GET', { revision: 2 })).statusCode).toBe(409);
+    expect(docs.get('globalSongs/g1').lyrics).toBe('New baseline');
+  });
   it('rejects a proposal without deleting local or global content', async () => {
     const { call, docs } = setup();
     expect((await call('reject', { proposalRevision: 1 })).statusCode).toBe(200);
