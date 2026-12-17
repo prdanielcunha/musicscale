@@ -1,3 +1,5 @@
+import { ensureMusicIdentity, normalizePublishedRevision } from '../../utils/songDiscovery/musicIdentity.js';
+import { changedPublishedFields } from '../../utils/songDiscovery/revisionComparison.js';
 import { createHash } from 'node:crypto';
 import { buildGlobalSongSearchFields } from '../../utils/searchEngine.js';
 import { extractSongIdentity } from '../../utils/songDiscovery/identityGenerator.js';
@@ -97,8 +99,13 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
         const oldUniqueKey = db.collection('globalSongUniqueKeys').doc(hash(
           String(prior.normalizedTitle || '') + '|' + previousArtistNames.join('|')));
         const oldUniqueSnap = oldUniqueKey.id !== uniqueKey.id ? await tx.get(oldUniqueKey) : null;
+        const changedFields = changedPublishedFields(prior, updated);
+        const previousRevision = normalizePublishedRevision(prior.revision);
+        const revision = previousRevision + (changedFields.length ? 1 : 0);
         const patch = {
           ...body,
+          musicIdentity: ensureMusicIdentity(ref.id, updated),
+          revision,
           ...buildGlobalSongSearchFields(updated),
           normalizedTitle: identity.normalizedTitle,
           normalizedArtist: identity.normalizedArtists[0] || '',
@@ -117,7 +124,8 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
           tx.delete(oldUniqueKey);
         }
         tx.set(logRef, { action: 'edit_global_song', songId: ref.id, actorUid,
-          fields: Object.keys(body), timestamp: admin.firestore.FieldValue.serverTimestamp() });
+          fields: Object.keys(body), changedFields, previousRevision, revision,
+          timestamp: admin.firestore.FieldValue.serverTimestamp() });
       });
       return res.json({ success: true });
     } catch (err: any) {

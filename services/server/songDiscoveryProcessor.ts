@@ -1,12 +1,10 @@
+import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { buildSanitizedSnapshot } from '../../utils/songDiscovery/snapshotSanitizer.js';
 import { extractSongIdentity } from '../../utils/songDiscovery/identityGenerator.js';
 import { compareSongs } from '../../utils/songDiscovery/matcher.js';
 import { GlobalLibraryCandidateRepository } from './globalLibraryCandidateRepository.js';
 import { GlobalLibraryCandidateOccurrence, GlobalLibraryCandidateMatch } from '../../utils/songDiscovery/curationTypes.js';
 import * as crypto from 'crypto';
-import { admin } from '../firebaseAdmin.js';
-import { CurationApprovalService } from './curationApprovalService.js';
-import { GENERIC_TITLES, MIN_LYRICS_WORDS_FOR_STRONG_MATCH } from '../../utils/songDiscovery/constants.js';
 
 const DISCOVERY_ALGORITHM_VERSION = '1.0';
 
@@ -241,16 +239,6 @@ export async function runSongDiscoveryProcessor(
     }
     if (fallbackWarning) finalClassification = 'insufficient_data';
 
-    // Only strong, unambiguous evidence allows publication without a curator.
-    const lyricsWords = (identity.normalizedLyrics || '').split(/\s+/).filter(Boolean).length;
-    const mayAutoPublish = !fallbackWarning && !targetCandidateId &&
-      !hasMatchingGlobalArtist && !lyricsAlreadyPresent && !pendingCandidateConflict &&
-      !GENERIC_TITLES.has(identity.normalizedTitle) &&
-      identity.normalizedArtists.length > 0 &&
-      lyricsWords >= MIN_LYRICS_WORDS_FOR_STRONG_MATCH &&
-      finalClassification === 'likely_unique' &&
-      globalMatches.every(match => match.classification === 'likely_unique');
-
     // 7. Structure the Occurrence input safely
     const occurrenceInput: Omit<GlobalLibraryCandidateOccurrence, 'id' | 'candidateId' | 'createdAt' | 'updatedAt'> = {
       source: {
@@ -261,7 +249,8 @@ export async function runSongDiscoveryProcessor(
       normalizedIdentity: identity,
       discovery: {
         discoveredAt: Date.now(),
-        sourceContentFingerprint: identity.contentFingerprint
+        sourceContentFingerprint: identity.contentFingerprint,
+        sourceSnapshotDigest: sourceSnapshotDigest(songData)
       },
       processing: {
         algorithmVersion: DISCOVERY_ALGORITHM_VERSION,
@@ -319,25 +308,6 @@ export async function runSongDiscoveryProcessor(
 
       if (globalMatches.length > 0) {
         await repo.saveCandidateMatches(newCandidateId, globalMatches);
-      }
-
-      if (mayAutoPublish && result.outcome === 'candidate_created' && safeOccurrenceId) {
-        try {
-          const approval = new CurationApprovalService({ db: dbInstance, admin, logger: console });
-          await approval.approve({
-            candidateId: newCandidateId,
-            occurrenceId: safeOccurrenceId,
-            idempotencyKey: `automatic_${idempotencyKey}`,
-            decodedToken: { uid: 'millionsnest-auto-curation', hasCurationAccess: true },
-            automated: true
-          });
-          console.info('[Discovery] Verified unique song published', { songId, candidateId: newCandidateId });
-        } catch (err: any) {
-          // Candidate remains pending; the source song and scales are untouched.
-          console.warn('[Discovery] Automatic publication deferred for human review', {
-            songId, candidateId: newCandidateId, errorCode: err?.code || 'AUTO_APPROVAL_FAILED'
-          });
-        }
       }
 
       console.log('[Discovery] Document processed successfully: candidate created', {

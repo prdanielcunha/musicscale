@@ -1,3 +1,4 @@
+import { LibraryRevisionQueue } from '../components/curation/LibraryRevisionQueue';
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -118,6 +119,7 @@ export default function CurationPage() {
     setSelectedCandidateIds([]);
     setLastDoc(null);
     setCandidates([]);
+    if (filter === 'updated') { setLoading(false); return; }
     fetchCandidates(false);
     if (isCurationAdmin) {
        fetchInboxCount();
@@ -319,7 +321,7 @@ export default function CurationPage() {
 
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
          <div className="flex bg-white dark:bg-[#1A1A1A] p-1 rounded-xl shadow-sm border border-slate-200 dark:border-white/10 overflow-x-auto w-full sm:w-auto">
-             {["all", "pending_review", "likely_unique", "possible_duplicate", "matched_existing", "insufficient_data", "processing_failed"].map(f => (
+             {["all", "likely_unique", "possible_duplicate", "updated", "pending_review", "matched_existing", "insufficient_data", "processing_failed"].map(f => (
                  <button
                      key={f}
                      onClick={() => setFilter(f)}
@@ -331,6 +333,7 @@ export default function CurationPage() {
          </div>
       </div>
 
+      {filter === 'updated' ? <LibraryRevisionQueue /> : <>
       {filter === 'pending_review' && !loading && (
         <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200 dark:border-white/10 p-4 space-y-3">
           <h2 className="font-semibold text-slate-900 dark:text-white">{t('curation.bulkReview.title')}</h2>
@@ -555,6 +558,8 @@ export default function CurationPage() {
               <Spinner size="md" />
           </div>
       )}
+
+      </>}
 
       {/* Details Modal */}
       {selectedCandidateId && (
