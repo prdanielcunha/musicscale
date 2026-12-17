@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, useLayoutEffe
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth, useFeatures } from "../contexts/AuthContext";
+import { useCapability } from "../hooks/useCapability";
 import { useMusicScaleUsage, useMusicScaleEntitlements } from "../hooks/useMusicScaleEntitlements";
 import { entitlementsService } from "../services/entitlementsService";
 import {
@@ -167,7 +168,8 @@ const Popover: React.FC<{
 };
 
 export default function LibraryPage() {
-  const { user, userProfile, organization, permissions } = useAuth();
+  const { user, userProfile, organization, effectiveOrganizationId, isSupportMode } = useAuth();
+  const { hasCapability } = useCapability();
   const { t } = useTranslation();
   const { canAccessGlobalLibrary } = useFeatures();
   const { isEcosystemAdmin } = useEcosystemAdmin();
@@ -180,7 +182,7 @@ export default function LibraryPage() {
   const { allowance, loading: allowanceLoading, error: allowanceError, refreshAllowance } = useStarterPackAllowance();
   const [isStarterModalOpen, setIsStarterModalOpen] = useState(false);
   const hasAccess = canAccessGlobalLibrary();
-  const canContributeLocally = Boolean(organization?.id && permissions?.canManageSongs && api);
+  const canContributeLocally = Boolean(organization?.id && organization.id === effectiveOrganizationId && !isSupportMode && hasCapability('musicscale.songs.edit') && api);
   const isProTrial =
     !isEcosystemAdmin &&
     entitlements?.plan === "pro" &&
@@ -1483,8 +1485,8 @@ export default function LibraryPage() {
           loadSongs(true);
         }}
         defaultOptions={{
-          saveToOrganization: false,
-          saveToGlobalLibrary: true,
+          saveToOrganization: true,
+          saveToGlobalLibrary: false,
         }}
       />
 
