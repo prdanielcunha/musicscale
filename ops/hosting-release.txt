@@ -1,4 +1,4 @@
-MusicScale 0.13.1-beta.2 — hotfix urgente 16/12/2026
+MusicScale 0.13.2-beta.0 — próximas escalas pessoais autorizadas no Connect
 Corrige faixa petróleo na barra inferior Safari e corte superior: fallback do documento e meta neutros, amostras superior/inferior independentes e gradiente com borda superior uniforme e transição curta. Dock neutro e vidro lateral refinado. Preserva tintas, temas, cards e recursos. Testes de pixels do material e QA integral, prévia visual e homologação física separada. Sem alterações de dados, IAM, billing ou Rules. Publicar apenas após gates e verificar Hosting/API/manifesto/sync.
 
 MusicScale 0.13.1-beta.1 — candidata 16/12/2026
@@ -274,3 +274,4 @@ Connect: entrada de suporte manual com origem assinada, transporte autenticado e
 2026-10-23: official public WhatsApp support with product/source/subject, after verified Connect publication.
 
 2026-10-26: alinhar contrato NestTuner com módulo oficial 0.6.7-beta.2, verificado HTTP 200; preservar suporte, permissões e demais funcionalidades.
+Consulta pessoal de próximas escalas limitada e ordenada; nenhuma mudança de cobrança, IAM ou regras compartilhadas.
