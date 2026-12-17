@@ -1645,6 +1645,11 @@
     }
   },
   "library": {
+    "sync_apply_hint": "Select only the text changes you want to apply. Charts, conflicts and previously scheduled songs require separate review.",
+    "sync_before": "Your repertoire",
+    "sync_after": "Current catalog",
+    "sync_apply_selected": "Apply selected changes",
+    "sync_applied": "Selected changes applied to your repertoire. Other customizations were preserved.",
     "sync_title": "Living Library updates",
     "sync_hint": "Compare the imported version, your repertoire and the current catalog version.",
     "sync_check": "Check for updates",

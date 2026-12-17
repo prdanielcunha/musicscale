@@ -1645,6 +1645,11 @@
     }
   },
   "library": {
+    "sync_apply_hint": "Selecciona solo los textos que deseas actualizar. Los acordes, conflictos y canciones ya programadas requieren revisión separada.",
+    "sync_before": "Tu repertorio",
+    "sync_after": "Catálogo actual",
+    "sync_apply_selected": "Aplicar cambios seleccionados",
+    "sync_applied": "Cambios seleccionados aplicados al repertorio. Se conservaron las demás personalizaciones.",
     "sync_title": "Actualizaciones de la Biblioteca Viva",
     "sync_hint": "Compara la versión importada, tu repertorio y la versión actual del catálogo.",
     "sync_check": "Buscar actualizaciones",

@@ -4757,7 +4757,7 @@ app.post(
   registerLibraryWorkRelations(app, db, admin, requireEcosystemRole);
   registerPendingCandidateRefresh(app, db, admin, requireEcosystemRole);
   registerLibraryRightsRestriction(app, db, admin, requireEcosystemRole);
-  registerLibrarySyncPreview(app, db, auth);
+  registerLibrarySyncPreview(app, db, auth, resolveOrganizationAuthorization, () => admin.firestore.FieldValue.serverTimestamp());
 
   app.post("/api/curation/approve", requireEcosystemRole, async (req: any, res: any) => {
     try {

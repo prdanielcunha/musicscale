@@ -1,6 +1,6 @@
-import {describe,expect,it,vi} from 'vitest';
+import {afterEach,describe,expect,it,vi} from 'vitest';
 import {compareLibraryRevisions} from '../../utils/songDiscovery/librarySyncComparison';
-import {readLibrarySyncPreview,registerLibrarySyncPreview} from '../../services/server/librarySyncPreview';
+import {applyLibrarySync,readLibrarySyncPreview,registerLibrarySyncPreview} from '../../services/server/librarySyncPreview';
 import {sourceSnapshotDigest} from '../../utils/songDiscovery/sourceRevisionFingerprint';
 import {globalRevisionSnapshot} from '../../services/server/libraryRevisionHistory';
 const base={title:'Canto',artist:'Autor',lyrics:'Original',chords:'C G',key:'C',status:'active',revision:1};
@@ -40,7 +40,7 @@ describe('Read-only three-way library sync preview',()=>{
  it('rejects active global support without tenant role, inactive membership and foreign songs',async()=>{
   const {db}=setup();
   let route:any;
-  const app={get:(_p:any,fn:any)=>{route=fn;}};
+  const app={get:(_p:any,fn:any)=>{route=fn;},post:()=>{}};
   const authorize=vi.fn(async()=>({context:{isActive:true,isOwner:false,organizationRole:null}} as any));
   registerLibrarySyncPreview(app,db,{},authorize);
   const res:any={code:200,setHeader:vi.fn(),status(n:number){this.code=n;return this;},json(v:any){this.payload=v;return this;}};
@@ -50,5 +50,60 @@ describe('Read-only three-way library sync preview',()=>{
   await route(req,res);expect(res.code).toBe(403);
   authorize.mockResolvedValueOnce({context:{isActive:true,isOwner:true,organizationRole:'owner'}});
   res.code=200;await route(req,res);expect(res.payload.status).toBe('update_available');
+ });
+});
+
+afterEach(()=>vi.unstubAllEnvs());
+describe('Selective sync application',()=>{
+ function writable(){
+   const {db,tx,docs}=setup();
+   docs.set('songs/s1',{...local,lyrics:base.lyrics,selectedKey:'F',bpm:90});
+   docs.set('globalSongs/g1',{...current,chords:base.chords,rightsStatus:'authorized',rightsValidUntil:null});
+   let used=false;
+   const original=db.collection;
+   (db as any).collection=(name:string)=>{
+     if(name==='scales')return {where:()=>({limit:()=>({path:'scales-query'})})};
+     if(name==='organizations')return {doc:()=>({collection:()=>({doc:()=>({path:'audit'})})})};
+     return original(name);
+   };
+   const get=tx.get;
+   tx.get=vi.fn(async(r:any)=>r.path==='scales-query'?{empty:!used}:get(r)) as any;
+   const writes:Record<string,any>={};
+   Object.assign(tx,{update:(r:any,data:any)=>{writes[r.path]=data;},set:(r:any,data:any)=>{writes[r.path]=data;}});
+   return {db,tx,docs,writes,markUsed:()=>{used=true;}};
+ }
+ it('default rollout is disabled, then permits explicit text change without touching private fields or keys',async()=>{
+  const {db,tx,writes}=writable();
+  vi.stubEnv('MUSICSCALE_LIBRARY_SYNC_APPLY_ENABLED','false');
+  await expect(applyLibrarySync(db,tx,'org1','s1','owner','x',['lyrics'],'stamp')).rejects.toThrow('SYNC_APPLY_DISABLED');
+  vi.stubEnv('MUSICSCALE_LIBRARY_SYNC_APPLY_ENABLED','true');
+  const preview:any=await readLibrarySyncPreview(db,tx,'org1','s1');
+  expect(preview.applyPlan.changes).toEqual([{field:'lyrics',before:'Original',after:'Corrigida'}]);
+  expect(await applyLibrarySync(db,tx,'org1','s1','owner',preview.applyPlan.token,['lyrics'],'stamp')).toMatchObject({success:true,baselineAdvanced:true});
+  expect(writes['songs/s1']).toMatchObject({lyrics:'Corrigida',originGlobalRevision:2,updatedAt:'stamp'});
+  for(const key of ['key','selectedKey','bpm','bandNotes','chords','organizationId'])expect(writes['songs/s1']).not.toHaveProperty(key);
+  expect(writes.audit).toMatchObject({actorUid:'owner',fields:['lyrics'],songId:'s1'});
+ });
+ it('refuses stale preview, chart changes, cross-tenant source and any scale reference',async()=>{
+  vi.stubEnv('MUSICSCALE_LIBRARY_SYNC_APPLY_ENABLED','true');
+  const {db,tx,docs,writes,markUsed}=writable();
+  const preview:any=await readLibrarySyncPreview(db,tx,'org1','s1');
+  await expect(applyLibrarySync(db,tx,'org1','s1','owner',preview.applyPlan.token,['chords'],'stamp')).rejects.toThrow('INVALID_SYNC_SELECTION');
+  await expect(applyLibrarySync(db,tx,'org2','s1','owner',preview.applyPlan.token,['lyrics'],'stamp')).rejects.toThrow('SONG_NOT_FOUND');
+  docs.set('songs/s1',{...docs.get('songs/s1'),lyrics:'Local edit'});
+  await expect(applyLibrarySync(db,tx,'org1','s1','owner',preview.applyPlan.token,['lyrics'],'stamp')).rejects.toThrow('SYNC_PLAN_CHANGED');
+  docs.set('songs/s1',{...local,lyrics:base.lyrics,selectedKey:'F',bpm:90});
+  markUsed();
+  expect((await readLibrarySyncPreview(db,tx,'org1','s1') as any).applyPlan).toBeUndefined();
+  await expect(applyLibrarySync(db,tx,'org1','s1','owner',preview.applyPlan.token,['lyrics'],'stamp')).rejects.toThrow('SYNC_PLAN_CHANGED');
+  expect(writes).toEqual({});
+ });
+ it('keeps the old baseline when chart or other global changes remain unresolved',async()=>{
+  vi.stubEnv('MUSICSCALE_LIBRARY_SYNC_APPLY_ENABLED','true');
+  const {db,tx,docs,writes}=writable();
+  docs.set('globalSongs/g1',{...current,rightsStatus:'authorized',rightsValidUntil:null});
+  const preview:any=await readLibrarySyncPreview(db,tx,'org1','s1');
+  expect((await applyLibrarySync(db,tx,'org1','s1','owner',preview.applyPlan.token,['lyrics'],'stamp')).baselineAdvanced).toBe(false);
+  expect(writes['songs/s1']).not.toHaveProperty('originGlobalRevision');
  });
 });

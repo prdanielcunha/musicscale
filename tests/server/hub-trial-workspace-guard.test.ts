@@ -40,6 +40,7 @@ describe('Hub internal trial music gateway protects Admin SDK routes',()=>{
       '/api/v1/organizations/org-1/serve-guard/evaluate',
       '/api/v1/onboarding/starter-pack/import','/api/orgs/org-1/member-directory',
       '/api/ai-import','/api/ai-suggest-songs','/api/ai-analyze-setlist','/api/library/import',
+      '/api/orgs/org-1/songs/s1/library-sync-preview','/api/orgs/org-1/songs/s1/library-sync-apply',
     ])expect(isProtectedMusicWorkspaceApiPath(path)).toBe(true);
     for(const path of ['/api/v1/organizations/org-1/limits',
       '/api/ecosystem/my-context','/api/support/send','/api/orgs/check-access',
@@ -55,6 +56,7 @@ describe('Hub internal trial music gateway protects Admin SDK routes',()=>{
       .toBe('CONFLICTING_ORGANIZATION_ID');
     expect(musicWorkspaceOrgFromRequest({path:'/api/orgs/org-1/member-directory'})
       .organizationId).toBe('org-1');
+    expect(musicWorkspaceOrgFromRequest({path:'/api/orgs/org-1/songs/s1/library-sync-apply',body:{organizationId:'org-2'}}).error).toBe('CONFLICTING_ORGANIZATION_ID');
     expect(musicWorkspaceOrgFromRequest({path:'/api/v1/organizations/org-1/serve-guard/evaluate'})
       .organizationId).toBe('org-1');
   });
