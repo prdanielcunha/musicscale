@@ -1,3 +1,5 @@
+import { FavoriteSongsFilter } from "../components/songs/FavoriteSongControls";
+import { useSongFavorites } from "../hooks/useSongFavorites";
 import Modal from "../components/common/Modal";
 import { resolveChordContentSourceKey, validateChordContentKeyConsistency } from "../utils/chordEngine";
 import { getEffectiveKey } from "../utils/scaleSongSettings";
@@ -47,6 +49,9 @@ const ChordsPage: React.FC = () => {
     return result.status === 'MISMATCH' ? [{ song, expected, detected: result.detectedKey }] : [];
   }) : [], [songs, isKeyAuditOpen]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const { ids: favoriteIds, enabled: favoritesEnabled } = useSongFavorites();
+  const showFavorites = favoritesEnabled && favoritesOnly;
   const [keyFilter, setKeyFilter] = useState("all");
   const [tagFilterIds, setTagFilterIds] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState("title");
@@ -92,6 +97,7 @@ const ChordsPage: React.FC = () => {
       : songs
     )
       .filter((song) => !!song.chords || !!song.chordsUrl)
+      .filter((song) => !showFavorites || favoriteIds.has(song.id))
       .filter((song) => keyFilter === "all" || song.key === keyFilter)
       .filter((song) => {
         if (tagFilterIds.length === 0) return true;
@@ -119,7 +125,7 @@ const ChordsPage: React.FC = () => {
     }
 
     return processedSongs;
-  }, [songs, songSearchIndex, deferredSearchTerm, keyFilter, tagFilterIds, sortBy]);
+  }, [songs, songSearchIndex, deferredSearchTerm, keyFilter, tagFilterIds, sortBy, showFavorites, favoriteIds]);
 
   if (loading) return <MusicWorkspaceSkeleton />;
   if (error) {
@@ -139,6 +145,7 @@ const ChordsPage: React.FC = () => {
   return (
     <div className="space-y-5 sm:space-y-6">
       <RepertoireViews />
+      <FavoriteSongsFilter active={showFavorites} onChange={setFavoritesOnly} />
       <div className="flex justify-end">
         <Button variant="secondary" onClick={() => setKeyAuditOpen(true)}>{t('premiumV2.performance.auditKeys')}</Button>
       </div>
