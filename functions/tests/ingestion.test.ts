@@ -65,19 +65,17 @@ async function main() {
   db.docs.set('songs/s1', { organizationId: 'orgA', title: 'Canção da Manhã',
     artist: 'Cantora Alfa', lyrics: words, createdBy: { uid: 'ordinary1' } });
   const a = await ingestNewLocalSong('s1', 'orgA', db.docs.get('songs/s1'), db);
-  assert.equal(a, 'published', 'ordinary creator must publish a verified unique song');
-  assert.equal(entries(db, 'globalSongs').length, 1);
-  assert.equal(entries(db, 'globalSongs')[0][1].status, 'active');
-  assert.equal(entries(db, 'globalSongs')[0][1].contribution.organizationId, 'orgA');
-  assert.equal(entries(db, 'globalSongs')[0][1].contribution.userId, 'ordinary1');
-  assert.ok(db.docs.get('songs/s1').originGlobalSongId, 'source song is linked, not removed');
-  assert.equal(await ingestNewLocalSong('s1', 'orgA', db.docs.get('songs/s1'), db),
-    'ignored', 'linked song cannot be republished');
+  assert.equal(a, 'pending', 'unique song must await human review');
+  assert.equal(entries(db, 'globalSongs').length, 0);
+  assert.equal(entries(db, 'globalLibraryCandidates')[0][1].status, 'pending_review');
+  assert.equal(entries(db, 'globalLibraryCandidates')[0][1].classification, 'likely_unique');
+  assert.ok(!db.docs.get('songs/s1').originGlobalSongId, 'local song remains intact');
+  assert.equal(await ingestNewLocalSong('s1', 'orgA', db.docs.get('songs/s1'), db), 'already_processed');
 
   db.docs.set('songs/s2', { organizationId: 'orgB', title: 'Canção da Manhã',
     artist: 'Cantora Alfa', lyrics: words, createdBy: { uid: 'ordinary2' } });
   assert.equal(await ingestNewLocalSong('s2', 'orgB', db.docs.get('songs/s2'), db), 'pending');
-  assert.equal(entries(db, 'globalSongs').length, 1, 'global song must never be duplicated');
+  assert.equal(entries(db, 'globalSongs').length, 0, 'no candidate may auto-publish');
   assert.ok(!db.docs.get('songs/s2').originGlobalSongId, 'pending duplicate preserves local song');
   assert.equal(await ingestNewLocalSong('s2', 'orgB', db.docs.get('songs/s2'), db),
     'already_processed', 'retries must be idempotent');
@@ -90,13 +88,17 @@ async function main() {
   db.docs.set('songs/s4', { organizationId: 'orgD', title: 'Canção da Manhã',
     artist: 'Cantora Gama', lyrics: otherWords });
   assert.equal(await ingestNewLocalSong('s4', 'orgD', db.docs.get('songs/s4'), db),
-    'published', 'same title with independent artist/lyrics may be unique');
-  assert.equal(entries(db, 'globalSongs').length, 2);
+    'pending', 'same title with independent artist/lyrics still needs human review');
+  assert.equal(entries(db, 'globalSongs').length, 0);
 
   db.docs.set('songs/s5', { organizationId: 'orgE', title: 'Canção Nova',
     artist: '', lyrics: '' });
   assert.equal(await ingestNewLocalSong('s5', 'orgE', db.docs.get('songs/s5'), db),
     'pending', 'incomplete metadata must never auto-publish');
+
+  db.docs.set('songs/s6', { organizationId: 'orgF', title: 'Novo Canto', artist: 'Artista Delta', lyrics: otherWords, sourceType: 'ai', aiProcessed: true });
+  assert.equal(await ingestNewLocalSong('s6', 'orgF', db.docs.get('songs/s6'), db), 'pending');
+  assert.equal(entries(db, 'globalSongs').length, 0, 'AI content also requires human review');
 
   // A retry after a curator resolves the original candidate must not create
   // another occurrence under the alternate deterministic candidate ID.
@@ -109,6 +111,28 @@ async function main() {
     'already_processed', 'a resolved candidate must not create a second occurrence');
   assert.equal(db.docs.size, beforeRetry);
 
+  // A delayed creation event must analyze the current song, not old lyrics.
+  const delayed = { organizationId: 'orgG', title: 'Canto atrasado', artist: 'Autor G', lyrics: words };
+  db.docs.set('songs/s7', { ...delayed, lyrics: otherWords });
+  assert.equal(await ingestNewLocalSong('s7', 'orgG', delayed, db), 'pending');
+  const liveCandidate = entries(db, 'globalLibraryCandidates').find(([, data]) => data.title === delayed.title);
+  assert.equal(liveCandidate?.[1].snapshot.lyrics, otherWords);
+  const liveOccurrence = entries(db, liveCandidate![0] + '/occurrences')[0][1];
+  assert.match(liveOccurrence.discovery.sourceSnapshotDigest, /^[a-f0-9]{64}$/);
+  // A refreshed candidate may keep its old document ID after its title changes.
+  // A new song with the original fingerprint must not be grouped into it.
+  const isolatedDb=new FakeDb();
+  const original={organizationId:'orgH',title:'Canto original',artist:'Autor H',lyrics:words};
+  isolatedDb.docs.set('songs/old',original);
+  assert.equal(await ingestNewLocalSong('old','orgH',original,isolatedDb),'pending');
+  const [oldPath,oldCandidate]=entries(isolatedDb,'globalLibraryCandidates')[0];
+  isolatedDb.docs.set(oldPath,{...oldCandidate,isolatedRefreshedCandidate:true,normalizedTitle:'canto alterado',
+    canonicalIdentity:{...oldCandidate.canonicalIdentity,normalizedTitle:'canto alterado',lyricsFingerprint:'different'}});
+  const another={...original,organizationId:'orgI'};
+  isolatedDb.docs.set('songs/new',another);
+  assert.equal(await ingestNewLocalSong('new','orgI',another,isolatedDb),'pending');
+  assert.equal(entries(isolatedDb,'globalLibraryCandidates').length,2);
+  assert.equal(entries(isolatedDb,oldPath+'/occurrences').length,1);
   console.log('Universal global song ingestion tests passed');
 }
 main().catch(error => { console.error(error); process.exit(1); });
