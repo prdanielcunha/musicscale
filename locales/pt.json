@@ -768,6 +768,7 @@
     }
   },
   "songs": {
+    "contentRightsNotice": "Ao salvar, você se responsabiliza pelo conteúdo inserido, importado ou gerado por inteligência artificial, declarando possuir os direitos ou autorizações necessários para sua utilização e compartilhamento. O conteúdo poderá integrar a Biblioteca Viva após curadoria e ser removido mediante solicitação legítima dos titulares dos direitos.",
     "repertoire_summary": "Resumo do repertório",
     "catalog_search_placeholder": "Buscar por título, artista ou trecho…",
     "neverPlayed": "Nunca foi tocada",
