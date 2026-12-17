@@ -1,3 +1,4 @@
+import { registerLibraryIdentityMigrationDiagnostic } from './services/server/libraryIdentityMigrationDiagnostic.js';
 import { parseLibraryImportIds, readPublishedLibrarySongs, libraryImportBaseline } from './services/server/libraryImportIntegrity.js';
 import { registerLibraryRevisionReview } from './services/server/libraryRevisionReview.js';
 import { operationFromEvent } from './utils/operationTelemetry.js';
@@ -4747,6 +4748,7 @@ app.post(
 
   registerGlobalCurationCatalog(app, db, admin, requireEcosystemRole);
   registerLibraryRevisionReview(app, db, admin, requireEcosystemRole);
+  registerLibraryIdentityMigrationDiagnostic(app, db, admin, requireEcosystemRole);
 
   app.post("/api/curation/approve", requireEcosystemRole, async (req: any, res: any) => {
     try {

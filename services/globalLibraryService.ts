@@ -1,6 +1,6 @@
 import { libraryCursor } from '../utils/libraryCursor';
-import { collection, doc, query, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, where, limit, startAfter, orderBy, DocumentData, QueryDocumentSnapshot, serverTimestamp, increment, writeBatch, getCountFromServer } from 'firebase/firestore';
-import { db } from '../services/firebase';
+import { collection, doc, query, getDocs, getDoc, setDoc, addDoc, updateDoc, where, limit, startAfter, orderBy, DocumentData, QueryDocumentSnapshot, serverTimestamp, increment, writeBatch, getCountFromServer } from 'firebase/firestore';
+import { auth, db } from '../services/firebase';
 import type { GlobalSong, SongSubmission, Song, FreshnessMetadata } from '../types';
 import { 
   buildSearchIndex, 
@@ -29,8 +29,15 @@ export const updateGlobalSongStatus = async (songId: string, status: 'active' | 
 
 export const deleteGlobalSong = async (songId: string, systemRole: string, isMillionsnestAdmin?: boolean) => {
   if (systemRole !== 'ceo' && systemRole !== 'admin' && systemRole !== 'global_admin' && !isMillionsnestAdmin) throw new Error('Permission denied');
-  const docRef = doc(db, GLOBAL_SONGS_COLLECTION, songId);
-  await deleteDoc(docRef);
+  // Archive through the audited server path; never hard-delete the catalog ID.
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error('AUTH_REQUIRED');
+  const response = await fetch('/api/curation/global-songs/bulk-archive', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: [songId] })
+  });
+  const result = await response.json();
+  if (!response.ok || !result.results?.some((r: any) => r.id === songId && ['archived','already_inactive'].includes(r.status))) throw new Error('ARCHIVE_FAILED');
 };
 
 export const updateGlobalSong = async (songId: string, payload: Partial<GlobalSongPayload>, systemRole: string, isMillionsnestAdmin?: boolean) => {

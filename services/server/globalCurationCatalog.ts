@@ -1,3 +1,4 @@
+import { VALID_ECOSYSTEM_ROLES } from './ecosystemAuth.js';
 import { prepareGlobalRevisionHistory } from './libraryRevisionHistory.js';
 import { ensureMusicIdentity, normalizePublishedRevision } from '../../utils/songDiscovery/musicIdentity.js';
 import { changedPublishedFields } from '../../utils/songDiscovery/revisionComparison.js';
@@ -143,6 +144,7 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
   // existing published scales, or other organizations' copies.
   app.post('/api/curation/global-songs/bulk-archive', requireRole, async (req: any, res: any) => {
     if (!db) return res.status(503).json({ error: 'DB_UNAVAILABLE' });
+    if (!VALID_ECOSYSTEM_ROLES.includes(req.ecosystemContext?.systemRole)) return res.status(403).json({ error: 'FORBIDDEN' });
     const ids = req.body?.ids;
     if (!Array.isArray(ids) || ids.length < 1 || ids.length > 25 ||
         ids.some(id => !isId(id)) || new Set(ids).size !== ids.length)

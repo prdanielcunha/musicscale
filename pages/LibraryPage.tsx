@@ -536,6 +536,10 @@ export default function LibraryPage() {
           });
         } else if (result.errorCode === 'SUBSCRIPTION_INACTIVE') {
           showToast(result.errorMessage || t("premiumV2.library.subscriptionInactive", "Sua assinatura do MusicScale não está ativa."), "error");
+        } else if (result.errorCode === 'LIBRARY_SONG_UNAVAILABLE') {
+          setPreviewSong(null); loadSongs(true); showToast(t('library.catalog_unavailable'), 'error');
+        } else if (result.errorCode === 'INVALID_LIBRARY_SELECTION') {
+          showToast(t('library.invalid_catalog_selection'), 'error');
         } else {
           showToast(t("premiumV2.library.singleImportError", "Não foi possível importar a música. Tente novamente."), "error");
         }
@@ -641,6 +645,12 @@ export default function LibraryPage() {
           showToast(result.errorMessage || t("library.limit_exceeded", "Limite excedido."), "error");
         } else if (result.errorCode === 'SUBSCRIPTION_INACTIVE') {
           showToast(result.errorMessage || t("premiumV2.library.subscriptionInactive", "Sua assinatura do MusicScale não está ativa."), "error");
+        } else if (result.errorCode === 'LIBRARY_SONG_UNAVAILABLE') {
+          loadSongs(true); showToast(t('library.catalog_unavailable'), 'error');
+        } else if (result.errorCode === 'INVALID_LIBRARY_SELECTION') {
+          showToast(t('library.invalid_catalog_selection'), 'error');
+        } else {
+          showToast(t('library.import_error'), 'error');
         }
         return;
       }
@@ -750,7 +760,7 @@ export default function LibraryPage() {
     if (!userProfile) return;
     if (
       !window.confirm(
-        t("library.confirm_delete_global", "Tem certeza que deseja excluir '{{title}}' da Biblioteca Viva? Esta ação não pode ser desfeita.", { title: song.title })
+        t("library.confirm_delete_global", "Arquivar '{{title}}' da Biblioteca Viva? Os repertórios locais serão preservados.", { title: song.title })
       )
     )
       return;
@@ -760,7 +770,8 @@ export default function LibraryPage() {
       setSongs((prev) => prev.filter((s) => s.id !== song.id));
       getGlobalLibraryMetrics().then(setMetrics).catch(console.error);
     } catch (err: any) {
-      logger.error("Error deleting global song", err);
+      logger.error("Error archiving global song", err);
+      showToast(t('library.archive_error'), 'error');
     }
   };
 
