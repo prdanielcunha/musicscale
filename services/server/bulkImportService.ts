@@ -1,3 +1,4 @@
+import { assertNoRightsRestriction, isRightsRestricted } from './libraryRightsGuard.js';
 import { ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
 import { isBulkImportEligibleCandidate } from '../../utils/curation/bulkImportEligibility.js';
 import * as crypto from 'node:crypto';
@@ -169,6 +170,7 @@ export async function bulkImportCandidates(db: Firestore, candidateIds: string[]
                     return { id: candId, status: 'error', reason: 'Missing title or artist' };
                 }
 
+                await assertNoRightsRestriction(db,transaction,data);
                 const titleQuery = db.collection('globalSongs')
                     .where('normalizedTitle', '==', identity.normalizedTitle);
                 const sameTitleQuery = await transaction.get(titleQuery);
@@ -182,6 +184,7 @@ export async function bulkImportCandidates(db: Firestore, candidateIds: string[]
                 );
 
                 if (exactMatchDoc) {
+                    if(isRightsRestricted(exactMatchDoc.data())) return {id:candId,status:'ignored',reason:'RIGHTS_RESTRICTION_REVIEW_REQUIRED'};
                     const globalId = exactMatchDoc.id;
                     transaction.update(candRef, sanitizeFirestoreData({
                         classification: 'matched_existing',
@@ -199,6 +202,7 @@ export async function bulkImportCandidates(db: Firestore, candidateIds: string[]
 
                 if (deterministicGlobalSnap.exists) {
                     const existing = deterministicGlobalSnap.data()!;
+                    if(isRightsRestricted(existing)) return {id:candId,status:'ignored',reason:'RIGHTS_RESTRICTION_REVIEW_REQUIRED'};
                     const existingArtist = normalizeSongIdentityValue(
                         existing.normalizedArtist || existing.artist
                     );

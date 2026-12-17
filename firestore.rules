@@ -743,7 +743,9 @@ service cloud.firestore {
 
     match /globalSongs/{id} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && isSystemAdmin();
+      allow create: if isAuthenticated() && isSystemAdmin();
+      allow update, delete: if isAuthenticated() && isSystemAdmin() &&
+        !(resource.data.get('rightsStatus', '') in ['restricted', 'removed']);
       match /revisions/{revisionId} {
         allow read, write: if false;
       }
@@ -761,6 +763,12 @@ service cloud.firestore {
     }
 
     // Metadata-only revision queue; access exclusively through trusted backend.
+    match /globalLibraryRightsCases/{caseId} {
+      allow read, write: if false;
+    }
+    match /globalLibraryRightsBlocks/{fingerprint} {
+      allow read, write: if false;
+    }
     match /globalLibraryWorkAliases/{workId} {
       allow read, write: if false;
     }

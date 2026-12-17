@@ -1,3 +1,5 @@
+import { registerLibraryRightsRestriction } from './services/server/libraryRightsRestriction.js';
+import { assertNoRightsRestriction, isRightsRestricted } from './services/server/libraryRightsGuard.js';
 import { registerPendingCandidateRefresh } from './services/server/pendingCandidateRefresh.js';
 import { registerLibraryWorkRelations } from './services/server/libraryWorkRelations.js';
 import { registerLibraryIdentityMigrationDiagnostic } from './services/server/libraryIdentityMigrationDiagnostic.js';
@@ -4753,6 +4755,7 @@ app.post(
   registerLibraryIdentityMigrationDiagnostic(app, db, admin, requireEcosystemRole);
   registerLibraryWorkRelations(app, db, admin, requireEcosystemRole);
   registerPendingCandidateRefresh(app, db, admin, requireEcosystemRole);
+  registerLibraryRightsRestriction(app, db, admin, requireEcosystemRole);
 
   app.post("/api/curation/approve", requireEcosystemRole, async (req: any, res: any) => {
     try {
@@ -4813,7 +4816,7 @@ app.post(
               }
               const globalSongData = globalSongSnap.data() as any;
               
-              if (globalSongData.status && globalSongData.status !== 'active') {
+              if (isRightsRestricted(globalSongData) || (globalSongData.status && globalSongData.status !== 'active')) {
                   throw new Error("A Música Global selecionada não está ativa.");
               }
 
@@ -5107,7 +5110,7 @@ app.post(
                   throw new Error("GlobalSong não encontrada.");
               }
               const globalSongData = globalSongSnap.data() as any;
-              if (globalSongData.status !== 'active') {
+              if (globalSongData.status !== 'active' || isRightsRestricted(globalSongData)) {
                   throw new Error("GlobalSong inexistente ou inativa.");
               }
 
@@ -5210,6 +5213,7 @@ app.post(
                   }
               }
 
+              await assertNoRightsRestriction(db, t, { ...globalSongData, ...updatesOfGlobalSong });
               // Aplicar alterações na GlobalSong (sempre atualiza a revision e updatedAt)
               updatesOfGlobalSong.revision = nextRevision;
               updatesOfGlobalSong.updatedAt = admin.firestore.FieldValue.serverTimestamp();
@@ -5285,7 +5289,7 @@ app.post(
           let statusCode = 500;
           if (e.message && e.message.includes("IDEMPOTENCY_CONFLICT")) {
               statusCode = 409;
-          } else if (e.message && e.message.includes("TARGET_CHANGED")) {
+          } else if (e.message && (e.message.includes("TARGET_CHANGED") || e.message === "RIGHTS_RESTRICTION_REVIEW_REQUIRED")) {
               statusCode = 409;
           } else if (e.message && (e.message.includes("Estado da candidata") || e.message.includes("GlobalSong não encontrada") || e.message.includes("inexistente ou inativa") || e.message.includes("não encontrada"))) {
               statusCode = 400;

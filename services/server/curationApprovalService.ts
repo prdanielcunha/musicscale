@@ -1,3 +1,4 @@
+import { assertNoRightsRestriction } from './libraryRightsGuard.js';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
 import * as crypto from 'crypto';
@@ -45,6 +46,7 @@ export type CurationErrorCode =
 | "SOURCE_ORGANIZATION_MISMATCH"
 | "SOURCE_OCCURRENCE_CONFLICT"
 | "SOURCE_REVISION_CHANGED"
+| "RIGHTS_RESTRICTION_REVIEW_REQUIRED"
 | "TRANSACTION_FAILED"
 
 | "INTERNAL_CURATION_ROUTE_ERROR";
@@ -197,6 +199,8 @@ export class CurationApprovalService {
                 normalizedOptionalString(occData.source.songId, 'source.songId', 'OCCURRENCE_SNAPSHOT_INVALID');
             }
 
+            try { await assertNoRightsRestriction(db,t,snapshot); }
+            catch(err) { if(err instanceof Error && err.message==='RIGHTS_RESTRICTION_REVIEW_REQUIRED') throw new CurationError('RIGHTS_RESTRICTION_REVIEW_REQUIRED','O conteúdo corresponde a uma restrição autoral e exige revisão específica.',409); throw err; }
             const reservationRef = db.collection('globalSongs_reservations').doc(reservationId);
             const reservationSnap = await t.get(reservationRef);
             // A single canonical title+artist reservation is shared by manual

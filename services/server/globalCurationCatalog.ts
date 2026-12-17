@@ -1,3 +1,4 @@
+import { assertNoRightsRestriction } from './libraryRightsGuard.js';
 import { relationReviewToken } from './libraryWorkRelations.js';
 import { parseCatalogEdit, assertCatalogEditable, parseCatalogMetadata } from './libraryCatalogEditPolicy.js';
 import { VALID_ECOSYSTEM_ROLES } from './ecosystemAuth.js';
@@ -73,6 +74,7 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
         assertCatalogEditable(prior, expectedRevision);
         const updated = { ...prior, ...body };
         if (!updated.title?.trim()) throw new Error('MISSING_TITLE');
+        await assertNoRightsRestriction(db,tx,updated);
         const identity = extractSongIdentity({
           title: updated.title, artist: updated.artist || '', lyrics: updated.lyrics || '',
           chords: updated.chords || '', key: updated.key || 'C',
@@ -132,7 +134,7 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
       });
       return res.json({ success: true });
     } catch (err: any) {
-      if (['SONG_NOT_EDITABLE', 'DUPLICATE_GLOBAL_SONG', 'MISSING_TITLE', 'HISTORY_CONFLICT', 'GLOBAL_REVISION_CHANGED'].includes(err?.message))
+      if (['SONG_NOT_EDITABLE', 'DUPLICATE_GLOBAL_SONG', 'MISSING_TITLE', 'HISTORY_CONFLICT', 'GLOBAL_REVISION_CHANGED', 'RIGHTS_RESTRICTION_REVIEW_REQUIRED'].includes(err?.message))
         return res.status(409).json({ error: err.message });
       console.error('[CurationCatalog] update failed', err);
       return res.status(500).json({ error: 'GLOBAL_SONG_UPDATE_FAILED' });

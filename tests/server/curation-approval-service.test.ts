@@ -1,3 +1,4 @@
+import { rightsRestrictionKeys } from '../../services/server/libraryRightsGuard.js';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CurationApprovalService, CurationError } from '../../services/server/curationApprovalService.js';
@@ -373,6 +374,16 @@ describe('CurationApprovalService', () => {
     it('8. conflito de idempotência (IDEMPOTENCY_CONFLICT)', async () => {
         myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => ({ status: 'approved', approvalIdempotencyKey: 'other-key', resultingGlobalSongId: 'g1' }) });
         await expect(service.approve(defaultParams)).rejects.toThrow('já foi aprovada por outra requisição');
+    });
+    it('rejects republication when an exact normalized rights hold exists', async () => {
+        const snapshot={title:'Canto',artist:'Autor',lyrics:'Letra'};
+        myT.registerDocument('globalLibraryCandidates/c1',{exists:true,data:()=>stdCandidate});
+        myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1',{exists:true,data:()=>({snapshot})});
+        const key=rightsRestrictionKeys(snapshot)[0];
+        myT.registerDocument('globalLibraryRightsBlocks/'+key,{exists:true,data:()=>({status:'blocked'})});
+        await expect(service.approve(defaultParams)).rejects.toMatchObject({code:'RIGHTS_RESTRICTION_REVIEW_REQUIRED',httpStatus:409});
+        expect(myT.sets).toHaveLength(0);
+        expect(myT.updates).toHaveLength(0);
     });
     it('new approved global songs receive stable initial identity and revision', async () => {
         myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });

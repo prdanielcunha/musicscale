@@ -1,3 +1,4 @@
+import { assertNoRightsRestriction, isRightsRestricted } from './libraryRightsGuard.js';
 import { prepareGlobalRevisionHistory } from './libraryRevisionHistory.js';
 import { createHash } from 'node:crypto';
 import { normalizePublishedRevision, ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
@@ -115,7 +116,7 @@ async function readLive(tx: any, db: any, id: string, expectedRevision: number) 
   const target = targetSnap.exists ? targetSnap.data() : null;
   if (!eligibleSource(source, p.organizationId, p.targetGlobalSongId) ||
       sourceRevisionFingerprint(source) !== p.sourceFingerprint) fail(409, 'REVISION_CHANGED');
-  if (!target || target.status !== 'active' ||
+  if (!target || target.status !== 'active' || isRightsRestricted(target) ||
       normalizePublishedRevision(target.revision) !== p.baseGlobalRevision) fail(409, 'GLOBAL_REVISION_CHANGED');
   return { ref, p, source, target, targetRef };
 }
@@ -270,6 +271,8 @@ export function registerLibraryRevisionReview(app: any, db: any, admin: any, req
           targetDigest !== sourceSnapshotDigest(target)) fail(409, 'RIGHTS_REVIEW_REQUIRED');
       const { diff, patch } = buildRevisionCorrection(target, source);
       const updated = { ...target, ...patch };
+      try { await assertNoRightsRestriction(db,tx,updated); } catch(err) { if(err instanceof Error && err.message==='RIGHTS_RESTRICTION_REVIEW_REQUIRED') fail(409,'RIGHTS_RESTRICTION_REVIEW_REQUIRED'); throw err; }
+      if(p.rights.validUntil!==null) fail(409,'TIME_LIMITED_RIGHTS_REQUIRES_EXPIRY_ENFORCEMENT');
       const previousRevision = normalizePublishedRevision(target.revision);
       const revision = previousRevision + 1;
       const stamp = admin.firestore.FieldValue.serverTimestamp();

@@ -98,6 +98,9 @@ function createDbWithCandidates(
         };
       }
 
+      if (name === 'globalLibraryRightsBlocks') {
+        return { doc: (id: string) => ({ id, get: async () => ({ exists: false }) }) };
+      }
       if (name === 'curationAuditLogs') {
         return {
           doc: auditRef,
