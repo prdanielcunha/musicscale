@@ -13,7 +13,10 @@ describe('Rights restriction administration',()=>{
  });
  it('keeps restriction cases and blocks private and prevents client overwrite of a restricted record',()=>{
   const rules=readFileSync('firestore.rules','utf8');
-  expect(rules).toContain("!(resource.data.get('rightsStatus', '') in ['restricted', 'removed'])");
+  const catalog=rules.slice(rules.indexOf('match /globalSongs/{id}'),rules.indexOf('match /globalLibraryCandidates/{candidateId}'));
+  expect(catalog).toContain('allow create, update, delete: if false;');
+  expect(rules).toContain('noClientLibraryLink()');
+  expect(rules).toContain('unchangedLibraryLink()');
   for(const path of ['globalLibraryRightsCases/{caseId}','globalLibraryRightsBlocks/{fingerprint}'])
    expect(rules).toContain('match /'+path+' {\n      allow read, write: if false;');
  });

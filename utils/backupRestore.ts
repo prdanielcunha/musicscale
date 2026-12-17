@@ -88,6 +88,11 @@ export function planLocalRestore(data: BackupData, selected: string[], org: stri
           steps: m.steps.map((step: any) => ({ ...step, songId: resolve(step.songId) })),
         }));
       }
+      // A restored local copy is not a new authoritative library import.
+      // Existing target linkage is preserved by omitting these fields from the patch.
+      if (music.includes(name)) {
+        for (const key of ['originGlobalSongId','originGlobalRevision','originGlobalSnapshotDigest']) delete fields[key];
+      }
       const patch = name === 'lyrics' ? { lyrics: fields.lyrics }
         : name === 'chords' ? { chords: fields.chords ?? '', chordsUrl: fields.chordsUrl ?? '' } : fields;
       if (name === 'lyrics' || name === 'chords') {

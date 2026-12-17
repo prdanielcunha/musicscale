@@ -14,6 +14,11 @@ function setup(){
  return {db,tx,docs};
 }
 describe('Read-only three-way library sync preview',()=>{
+ it('detects either catalog key change even when originalKey is populated',()=>{
+  const prior={...base,originalKey:'C'};
+  expect(compareLibraryRevisions(prior,prior,{...prior,key:'D'})).toContainEqual({field:'chords',state:'chart_review'});
+  expect(compareLibraryRevisions(prior,prior,{...prior,originalKey:'D'})).toContainEqual({field:'chords',state:'chart_review'});
+ });
  it('distinguishes local changes, catalog changes, agreement and conflicts, and flags chart changes',()=>{
   const states=Object.fromEntries(compareLibraryRevisions(base,{...local,artist:'Local artist',videoUrl:'https://example.com/new'}, {...current,title:'Novo',videoUrl:'https://example.com/new'}).map(f=>[f.field,f.state]));
   expect(states).toMatchObject({title:'catalog_only',artist:'local_only',lyrics:'conflict',chords:'chart_review',videoUrl:'converged'});

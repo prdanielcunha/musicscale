@@ -1,6 +1,6 @@
 import { isLibrarySongAvailable, selectRelatedVersions, verifiedWorkId } from '../utils/libraryWorkGrouping';
 import { libraryCursor } from '../utils/libraryCursor';
-import { collection, doc, query, getDocs, getDocsFromServer, getDoc, setDoc, addDoc, updateDoc, where, limit, startAfter, orderBy, DocumentData, QueryDocumentSnapshot, serverTimestamp, increment, getCountFromServer } from 'firebase/firestore';
+import { collection, doc, query, getDocs, getDocsFromServer, getDoc, addDoc, where, limit, startAfter, orderBy, DocumentData, QueryDocumentSnapshot, getCountFromServer } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import type { GlobalSong, SongSubmission, Song, FreshnessMetadata } from '../types';
 import { 
@@ -8,7 +8,6 @@ import {
   searchSongs, 
   normalizeSearchText, 
   normalizeMusicalKey,
-  buildGlobalSongSearchFields,
   GLOBAL_SEARCH_VERSION,
   isValidMusicalKeyQuery,
   buildTrigrams
@@ -17,15 +16,12 @@ import {
 const GLOBAL_SONGS_COLLECTION = 'globalSongs';
 const SUBMISSIONS_COLLECTION = 'songSubmissions';
 
-export const incrementGlobalSongImportCount = async (songId: string) => {
-  const docRef = doc(db, GLOBAL_SONGS_COLLECTION, songId);
-  await updateDoc(docRef, { importCount: increment(1) });
+/** Compatibility exports: metrics and publication state are now server-owned. */
+export const incrementGlobalSongImportCount = async (_songId: string) => {
+  throw new Error('LIBRARY_IMPORT_REQUIRES_SERVER');
 };
-
-export const updateGlobalSongStatus = async (songId: string, status: 'active' | 'draft', systemRole: string) => {
-  if (systemRole !== 'ceo' && systemRole !== 'admin' && systemRole !== 'global_admin') throw new Error('Permission denied');
-  const docRef = doc(db, GLOBAL_SONGS_COLLECTION, songId);
-  await updateDoc(docRef, { status, lastModifiedAt: serverTimestamp() });
+export const updateGlobalSongStatus = async (_songId: string, _status: 'active' | 'draft', _systemRole: string) => {
+  throw new Error('GLOBAL_PUBLICATION_REQUIRES_CURATION');
 };
 
 export const deleteGlobalSong = async (songId: string, systemRole: string, isMillionsnestAdmin?: boolean) => {
@@ -319,109 +315,10 @@ export const checkGlobalDuplicates = async (title: string, artist: string, key?:
   return { isDuplicate, matches };
 };
 
-export const saveToGlobalLibrary = async (payload: GlobalSongPayload & { isMillionsnestAdmin?: boolean, force?: boolean }) => {
-  if (payload.systemRole !== 'ceo' && payload.systemRole !== 'admin' && payload.systemRole !== 'global_admin' && !payload.isMillionsnestAdmin) {
-    throw new Error('Permission denied. Only ecosystem admins can save directly to the global library.');
-  }
-
-  const normalizedTitle = payload.title.toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const normalizedArtist = payload.artist.toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-  // Deduplication check
-  let isDuplicate = false;
-  let existingId = null;
-
-  try {
-    const dupeQuery = query(
-      collection(db, GLOBAL_SONGS_COLLECTION),
-      where('normalizedTitle', '==', normalizedTitle)
-    );
-    const dupeSnap = await getDocs(dupeQuery);
-    
-    // Simplistic deduplication logic for now
-    if (!dupeSnap.empty) {
-       for(const doc of dupeSnap.docs){
-           const data = doc.data();
-           if (data.normalizedArtist !== normalizedArtist) continue;
-           // Consider dupe if keys match or if no key
-           if(!payload.key || !data.key || payload.key === data.key) {
-               isDuplicate = true;
-               existingId = doc.id;
-               break;
-           }
-       }
-    }
-  } catch(e) {
-     console.error('Error checking for duplicate global song', e);
-  }
-
-  if (isDuplicate && existingId && !payload.force) {
-    // If it exists, we could theoretically merge or update, but for now we skip to avoid overwriting curated global content
-    return { status: 'skipped', reason: 'duplicate', id: existingId };
-  }
-
-  const newGlobalSongRef = doc(collection(db, GLOBAL_SONGS_COLLECTION));
-  
-  const nowIso = new Date().toISOString();
-  const globalSongData = {
-    title: payload.title,
-    normalizedTitle,
-    artist: payload.artist,
-    normalizedArtist,
-    key: payload.key || '',
-    bpm: payload.bpm || 0,
-    lyrics: payload.lyrics || '',
-    chords: payload.chords || '',
-    chordsUrl: payload.chordsUrl || '',
-    videoUrl: payload.videoUrl || '',
-    language: payload.language || 'unknown',
-    status: 'active',
-    importCount: 0,
-    createdBy: {
-      uid: payload.userId,
-      displayName: payload.userName,
-      email: payload.userEmail
-    },
-    createdAt: serverTimestamp(),
-    source: payload.source,
-    sourceOrganizationId: payload.sourceOrganizationId,
-    sourceSongId: payload.sourceSongId || '',
-    lastModifiedBy: payload.userId,
-    lastModifiedAt: serverTimestamp(),
-    freshness: {
-      status: payload.freshness?.status || 'default',
-      source: 'manual',
-      manualResetAt: nowIso
-    }
-  };
-
-  const globalSongDataWithSearch = {
-    ...globalSongData,
-    ...buildGlobalSongSearchFields(globalSongData)
-  };
-
-  await setDoc(newGlobalSongRef, globalSongDataWithSearch);
-  
-  // Create audit log
-  try {
-    await addDoc(collection(db, 'audit_logs'), {
-      action: 'global_song_created',
-      userId: payload.userId,
-      userEmail: payload.userEmail,
-      systemRole: payload.systemRole,
-      sourceOrganizationId: payload.sourceOrganizationId,
-      source: payload.source,
-      songTitle: payload.title,
-      globalSongId: newGlobalSongRef.id,
-      timestamp: serverTimestamp()
-    });
-  } catch(e) {
-    console.error('Failed to write audit log', e);
-  }
-
-  return { status: 'created', id: newGlobalSongRef.id };
+/** Legacy direct publish is deliberately closed until a guarded curation workflow is available. */
+export const saveToGlobalLibrary = async (_payload: GlobalSongPayload & { isMillionsnestAdmin?: boolean, force?: boolean }): Promise<{status:string;reason?:string;id:string}> => {
+  throw new Error('GLOBAL_PUBLICATION_REQUIRES_CURATION');
 };
-
 
 // ...outros métodos de admin serão implementados em Cloud Functions ou Admin Panel.
 

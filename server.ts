@@ -1,3 +1,4 @@
+import { prepareGlobalRevisionHistory } from './services/server/libraryRevisionHistory.js';
 import { registerLibraryRelatedPublication } from './services/server/libraryRelatedPublication.js';
 import { registerLibrarySyncPreview } from './services/server/librarySyncPreview.js';
 import { registerLibraryRightsRestriction } from './services/server/libraryRightsRestriction.js';
@@ -5124,7 +5125,7 @@ app.post(
                   throw new Error("TARGET_CHANGED|A versão da música global foi modificada por outro processo.");
               }
 
-              const nextRevision = currentRevision + 1;
+              const nextRevision = Math.max(1,currentRevision) + 1;
               const updatesOfGlobalSong: any = {};
               const previousSnapshot: Record<string, any> = {};
               const resultingSnapshot: Record<string, any> = {};
@@ -5218,9 +5219,11 @@ app.post(
               }
 
               await assertNoRightsRestriction(db, t, { ...globalSongData, ...updatesOfGlobalSong });
+              const writeHistory = await prepareGlobalRevisionHistory(t,globalSongRef,globalSongData,admin.firestore.FieldValue.serverTimestamp());
               // Aplicar alterações na GlobalSong (sempre atualiza a revision e updatedAt)
               updatesOfGlobalSong.revision = nextRevision;
               updatesOfGlobalSong.updatedAt = admin.firestore.FieldValue.serverTimestamp();
+              writeHistory();
               t.update(globalSongRef, updatesOfGlobalSong);
 
               // Atualizar status da candidata para 'merged'
@@ -5293,7 +5296,7 @@ app.post(
           let statusCode = 500;
           if (e.message && e.message.includes("IDEMPOTENCY_CONFLICT")) {
               statusCode = 409;
-          } else if (e.message && (e.message.includes("TARGET_CHANGED") || e.message === "RIGHTS_RESTRICTION_REVIEW_REQUIRED")) {
+          } else if (e.message && (e.message.includes("TARGET_CHANGED") || e.message === "RIGHTS_RESTRICTION_REVIEW_REQUIRED" || e.message === "HISTORY_CONFLICT")) {
               statusCode = 409;
           } else if (e.message && (e.message.includes("Estado da candidata") || e.message.includes("GlobalSong não encontrada") || e.message.includes("inexistente ou inativa") || e.message.includes("não encontrada"))) {
               statusCode = 400;

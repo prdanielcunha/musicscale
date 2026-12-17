@@ -28,6 +28,7 @@
     "limit": "A busca mostra até 30 resultados. Refine o termo para encontrar outras músicas."
   },
   "backupScope": {
+    "globalRestoreRequiresCuration": "A publicação global por backup está bloqueada até a revisão segura pela curadoria. A recuperação local continua disponível.",
     "resume": "Retomar nesta aba? {{applied}} gravações já confirmadas serão puladas.",
     "conflict": "O destino ou o progresso mudou. Confira as correspondências e os dados já importados antes de tentar novamente.",
     "pickExport": "Selecione pelo menos um item para exportar.",

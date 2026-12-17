@@ -28,6 +28,7 @@
     "limit": "La búsqueda muestra hasta 30 resultados. Ajusta la consulta para encontrar otras canciones."
   },
   "backupScope": {
+    "globalRestoreRequiresCuration": "La publicación global desde copias de seguridad está bloqueada hasta la revisión segura por curaduría. La restauración local sigue disponible.",
     "resume": "¿Reanudar en esta pestaña? Se omitirán {{applied}} escrituras confirmadas.",
     "conflict": "El destino o el progreso cambió. Revisa las coincidencias y los datos importados antes de volver a intentarlo.",
     "pickExport": "Selecciona al menos un elemento para exportar.",

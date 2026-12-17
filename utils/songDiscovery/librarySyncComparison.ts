@@ -16,7 +16,7 @@ export function compareLibraryRevisions(base:Content,local:Content,current:Conte
     // Charts carry their own source key; never suggest a blind replacement.
     // A key change may also matter even if chord strings are identical.
     if(field==='chords'&&(state==='catalog_only'||state==='conflict'||
-      text(base.originalKey||base.key)!==text(current.originalKey||current.key)))state='chart_review';
+      text(base.key)!==text(current.key)||text(base.originalKey)!==text(current.originalKey)))state='chart_review';
     return {field,state};
   });
 }

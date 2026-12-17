@@ -98,7 +98,7 @@ async function loadPlan(db:any,tx:any,input:Input){
   // only with an already verified member of this same work, never overwritten.
   if(unique.exists&&unique.data()?.globalSongId!==input.targetId&&
       !members.docs.some((d:any)=>d.id===unique.data()?.globalSongId))throw Error('RELATED_RESERVATION_CONFLICT');
-  const token=hash([1,input,sourceSnapshotDigest(snapshot),relationReviewToken(input.targetId,target),signature]);
+  const token=hash([1,input,sourceSnapshotDigest({...snapshot}),relationReviewToken(input.targetId,target),signature]);
   return {input,token,candidateRef,sourceRef,organizationId,sourceId,targetRef,target,work,snapshot,identity,signature,globalRef,globalSongId,reservationRef,uniqueRef,uniqueExists:unique.exists};
 }
 const view=(s:any)=>({title:str(s.title),artist:str(s.artist),language:str(s.language)||'unknown',lyrics:str(s.lyrics),chords:str(s.chords),key:str(s.originalKey||s.key)});
