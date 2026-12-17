@@ -267,6 +267,25 @@ function mapDocumentChordTokens(text: string, transform: (chord: string) => stri
   }).join('\n');
 }
 
+/** Relative chart signature, for comparison only; never rendered to musicians. */
+export function getRelativeChordDocumentSignature(text: string): { signature: string; chordCount: number } {
+  let firstPitch: number | null = null;
+  let chordCount = 0;
+  const signature = mapDocumentChordTokens(text.replace(/\r\n?/g, '\n'), chord => {
+    const match = normalizeKey(chord).match(/^([A-G][#b]{0,2})(.*?)(?:\/([A-G][#b]{0,2}))?$/);
+    if (!match) return chord;
+    const [, root, quality, bass] = match;
+    const pitch = getNotePitchClass(root);
+    const bassPitch = bass ? getNotePitchClass(bass) : -1;
+    if (pitch < 0 || (bass && bassPitch < 0)) return chord;
+    if (firstPitch === null) firstPitch = pitch;
+    const relative = (value: number) => (value - firstPitch! + 12) % 12;
+    chordCount++;
+    return JSON.stringify([relative(pitch), quality, bass ? relative(bassPitch) : null]);
+  });
+  return { signature, chordCount };
+}
+
 export function transposeChordDocument(
   chords: string,
   sourceKey: string,

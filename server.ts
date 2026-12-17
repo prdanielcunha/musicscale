@@ -1,3 +1,7 @@
+import { registerLibraryWorkRelations } from './services/server/libraryWorkRelations.js';
+import { registerLibraryIdentityMigrationDiagnostic } from './services/server/libraryIdentityMigrationDiagnostic.js';
+import { parseLibraryImportIds, readPublishedLibrarySongs, libraryImportBaseline } from './services/server/libraryImportIntegrity.js';
+import { registerLibraryRevisionReview } from './services/server/libraryRevisionReview.js';
 import { operationFromEvent } from './utils/operationTelemetry.js';
 import songScoresRouter from './services/server/songScores.js';
 import { applyEcosystemEntitlements } from './services/effectiveEntitlements.js';
@@ -3860,13 +3864,17 @@ app.post(
       
       const { organizationId, userDisplayName, selectedSongs, isSupportMode, systemRole } = req.body;
       
-      if (!organizationId || !selectedSongs || selectedSongs.length === 0) {
+      if (!organizationId || !Array.isArray(selectedSongs) || selectedSongs.length === 0) {
         return res.status(400).json({ 
           success: false, 
           blockedCount: selectedSongs?.length || 0, 
           errorMessage: "Invalid params" 
         });
       }
+
+      let requestedGlobalIds: string[];
+      try { requestedGlobalIds = parseLibraryImportIds(selectedSongs.map((song: any) => song?.id)); }
+      catch { return res.status(400).json({ success: false, importedCount: 0, blockedCount: selectedSongs.length, errorCode: 'INVALID_LIBRARY_SELECTION' }); }
 
       // Check if user is Global Privileged User (ceo, admin, or fallback emails)
       const userDoc = await db.collection('users').doc(verifiedUid).get();
@@ -4051,6 +4059,11 @@ app.post(
             }
           }
 
+          // Read authoritative catalog records before any writes. A concurrent
+          // restriction or edit invalidates the transaction's read snapshot.
+          const publishedSongs = await readPublishedLibrarySongs(db, transaction, requestedGlobalIds);
+          successCount = 0; // Firestore may retry this callback.
+
           // 2. Increment Usage ONLY IF shouldConsumeLimit.
           if (shouldConsumeLimit) {
             const newUsage = currentUsage + selectedSongs.length;
@@ -4091,7 +4104,7 @@ app.post(
 
           // 3. Create the songs in the same transaction
           const orgSongsRef = db.collection('songs');
-          for (const globalSong of selectedSongs) {
+          for (const globalSong of publishedSongs) {
             const newSongRef = orgSongsRef.doc(); // Auto-generate ID
             
             const newSongData = {
@@ -4114,7 +4127,7 @@ app.post(
                 displayName: userDisplayName || "Usuário",
                 photoURL: null,
               },
-              originGlobalSongId: globalSong.id,
+              ...libraryImportBaseline(globalSong),
               importedBy: verifiedUid,
               importedBySystemRole: isGlobalAdmin ? (systemRole || 'admin') : null,
               usageConsumed: shouldConsumeLimit,
@@ -4161,6 +4174,7 @@ app.post(
         });
 
       } catch (txnError: any) {
+        if (txnError.message === 'LIBRARY_SONG_UNAVAILABLE') return res.status(409).json({ success: false, importedCount: 0, blockedCount: selectedSongs.length, errorCode: 'LIBRARY_SONG_UNAVAILABLE', errorMessage: 'Uma música selecionada não está mais disponível na Biblioteca Viva.' });
         if (txnError.message.startsWith("PRO_TRIAL_LIBRARY_LIMIT_REACHED:")) {
           const available = Math.max(0, parseInt(txnError.message.split(":")[1] || "0", 10) || 0);
           return res.json({
@@ -4225,7 +4239,7 @@ app.post(
       
       const { targetOrganizationId, globalSongIds, checkOnly, allowDuplicates } = req.body;
       
-      if (!targetOrganizationId || !globalSongIds || globalSongIds.length === 0) {
+      if (!targetOrganizationId || !Array.isArray(globalSongIds) || globalSongIds.length === 0) {
         return res.status(400).json({ error: "Parâmetros inválidos" });
       }
 
@@ -4252,9 +4266,10 @@ app.post(
       }
 
       // Fetch global songs
-      const songsRefs = globalSongIds.map((id: string) => db.collection('globalSongs').doc(id));
-      const songDocs = await db.getAll(...songsRefs);
-      const globalSongsToImport = songDocs.filter(d => d.exists).map(d => ({ id: d.id, ...(d.data() as any) })) as any[];
+      let checkedGlobalIds: string[];
+      try { checkedGlobalIds = parseLibraryImportIds(globalSongIds); }
+      catch { return res.status(400).json({ error: 'INVALID_LIBRARY_SELECTION' }); }
+      const globalSongsToImport = await readPublishedLibrarySongs(db, { get: (ref: any) => ref.get() }, checkedGlobalIds);
 
       if (globalSongsToImport.length === 0) {
         return res.status(404).json({ error: "Nenhuma música da Biblioteca Viva encontrada." });
@@ -4303,9 +4318,9 @@ app.post(
         });
       }
 
-      const batch = db.batch();
-      
-      validSongs.forEach(globalSong => {
+      await db.runTransaction(async (batch: any) => {
+      const currentSongs = await readPublishedLibrarySongs(db, batch, validSongs.map(song => song.id));
+      currentSongs.forEach(globalSong => {
         const newSongRef = orgSongsRef.doc();
         const newSongData = {
           title: globalSong.title,
@@ -4328,7 +4343,7 @@ app.post(
             displayName: userData?.displayName || decodedToken.email || "Admin do Ecossistema",
             photoURL: userData?.photoURL || null,
           },
-          originGlobalSongId: globalSong.id,
+          ...libraryImportBaseline(globalSong),
           importedBy: verifiedUid,
           importedBySystemRole: userData?.systemRole || 'admin',
           importedByAdminCrossOrg: true,
@@ -4369,7 +4384,7 @@ app.post(
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       });
 
-      await batch.commit();
+      });
 
       // Background inc
       validSongs.forEach((song) => {
@@ -4387,6 +4402,7 @@ app.post(
       });
 
     } catch(e: any) {
+      if (e?.message === 'LIBRARY_SONG_UNAVAILABLE') return res.status(409).json({ error: 'LIBRARY_SONG_UNAVAILABLE' });
       logger.error("Admin cross-org import failed", e);
       res.status(500).json({ error: "Falha na importação inter-organizacional." });
     }
@@ -4732,6 +4748,9 @@ app.post(
   });
 
   registerGlobalCurationCatalog(app, db, admin, requireEcosystemRole);
+  registerLibraryRevisionReview(app, db, admin, requireEcosystemRole);
+  registerLibraryIdentityMigrationDiagnostic(app, db, admin, requireEcosystemRole);
+  registerLibraryWorkRelations(app, db, admin, requireEcosystemRole);
 
   app.post("/api/curation/approve", requireEcosystemRole, async (req: any, res: any) => {
     try {

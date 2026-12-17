@@ -39,7 +39,7 @@ export interface ImportResult {
   importedCount: number;
   blockedCount: number;
   errorMessage?: string;
-  errorCode?: 'STARTER_BLOCKED' | 'ADVANCED_LIMIT_REACHED' | 'INSUFFICIENT_IMPORT_QUOTA' | 'PRO_TRIAL_LIBRARY_LIMIT_REACHED' | 'BULK_IMPORT_PRO_ONLY' | 'SUBSCRIPTION_INACTIVE' | 'UNKNOWN';
+  errorCode?: 'STARTER_BLOCKED' | 'ADVANCED_LIMIT_REACHED' | 'INSUFFICIENT_IMPORT_QUOTA' | 'PRO_TRIAL_LIBRARY_LIMIT_REACHED' | 'BULK_IMPORT_PRO_ONLY' | 'SUBSCRIPTION_INACTIVE' | 'INVALID_LIBRARY_SELECTION' | 'LIBRARY_SONG_UNAVAILABLE' | 'UNKNOWN';
 }
 
 export async function importGlobalLibrarySongsWithUsageCheck(
@@ -76,17 +76,16 @@ export async function importGlobalLibrarySongsWithUsageCheck(
       body: JSON.stringify({
         organizationId,
         userDisplayName,
-        selectedSongs,
+        selectedSongs: selectedSongs.map(song => ({ id: song.id })),
         isSupportMode,
         systemRole
       })
     });
 
-    if (!response.ok) {
+    const data = await response.json();
+    if (!response.ok && !['INVALID_LIBRARY_SELECTION','LIBRARY_SONG_UNAVAILABLE'].includes(data?.errorCode)) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
-
-    const data = await response.json();
     return data;
   } catch (error: any) {
     logger.error("Usage API call failed", error);

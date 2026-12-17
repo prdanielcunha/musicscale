@@ -1,18 +1,27 @@
+import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { createHash } from 'node:crypto';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { extractSongIdentity } from '../../utils/songDiscovery/identityGenerator.js';
-import { buildGlobalSongSearchFields } from '../../utils/searchEngine.js';
-import { GENERIC_TITLES, MIN_LYRICS_WORDS_FOR_STRONG_MATCH } from '../../utils/songDiscovery/constants.js';
 
 const MAX_SCAN = 50;
 const hash = (input: string) => createHash('sha256').update(input).digest('hex');
 
 export async function ingestNewLocalSong(
   songId: string, organizationId: string, songData: any, injectedDb: any = getFirestore()
-): Promise<'published' | 'pending' | 'already_processed' | 'ignored'> {
+): Promise<'pending' | 'already_processed' | 'ignored'> {
   if (!songData || !songData.title || songData.deleted || songData.archived ||
       songData.isDraft || songData.originGlobalSongId || songData.sourceType === 'medley') return 'ignored';
 
+  // Events may be delayed. Analyze the current authoritative source, never a
+  // superseded creation payload, and recheck it inside the persistence transaction.
+  const db = injectedDb;
+  const localRef = db.collection('songs').doc(songId);
+  const liveSnap = await localRef.get();
+  const live = liveSnap.exists ? liveSnap.data() : null;
+  if (!live || live.organizationId !== organizationId || !live.title || live.deleted || live.archived ||
+      live.isDraft || live.originGlobalSongId || live.sourceType === 'medley') return 'ignored';
+  songData = live;
+  const exactSourceDigest = sourceSnapshotDigest(songData);
   const snapshot = {
     title: String(songData.title), artist: String(songData.artist || ''),
     lyrics: String(songData.lyrics || ''), chords: String(songData.chords || ''),
@@ -23,7 +32,6 @@ export async function ingestNewLocalSong(
   const identity = extractSongIdentity(snapshot);
   if (!identity.normalizedTitle) return 'ignored';
 
-  const db = injectedDb;
   const globalByTitle = await db.collection('globalSongs')
     .where('normalizedTitle', '==', identity.normalizedTitle).limit(MAX_SCAN + 1).get();
   const globalByLyrics = identity.lyricsFingerprint ? await db.collection('globalSongs')
@@ -56,15 +64,6 @@ export async function ingestNewLocalSong(
       Boolean(identity.lyricsFingerprint &&
         c.canonicalIdentity?.lyricsFingerprint === identity.lyricsFingerprint)));
 
-  const lyricWords = (identity.normalizedLyrics || '').split(/\s+/).filter(Boolean).length;
-  const canPublish = !scanLimited && !globalMatch && !candidateMatch &&
-    identity.normalizedArtists.length > 0 &&
-    lyricWords >= MIN_LYRICS_WORDS_FOR_STRONG_MATCH &&
-    !GENERIC_TITLES.has(identity.normalizedTitle);
-
-  const creator = songData.createdBy || {};
-  const creatorUid = typeof creator === 'string' ? creator : (creator.uid || '');
-  const creatorName = typeof creator === 'object' ? (creator.displayName || creator.name || '') : '';
   const fingerprint = identity.contentFingerprint;
   const resolvedOriginal = candidates.get(fingerprint);
   const candidateId = resolvedOriginal && resolvedOriginal.status !== 'pending_review'
@@ -78,31 +77,23 @@ export async function ingestNewLocalSong(
     ? hash('duplicate:' + organizationId + ':' + songId) : fingerprint;
   const alternateOccurrenceRef = db.collection('globalLibraryCandidates')
     .doc(alternateCandidateId).collection('occurrences').doc(occurrenceId);
-  const localRef = db.collection('songs').doc(songId);
-  const titleArtistReservation = db.collection('globalSongUniqueKeys')
-    .doc(hash(identity.normalizedTitle + '|' + identity.normalizedArtists.join('|')));
-  const globalRef = db.collection('globalSongs').doc('auto_' + hash(identity.normalizedTitle + '|' +
-    identity.normalizedArtists.join('|')));
   const orgRef = candidateRef.collection('organizations').doc(organizationId);
   const classification = scanLimited ? 'insufficient_data' :
     (globalMatch || candidateMatch) ? 'possible_duplicate' : 'likely_unique';
   const now = Date.now();
 
   return db.runTransaction(async (tx: any) => {
-    const [localSnap, candidateSnap, occurrenceSnap, reservationSnap, globalSnap, orgSnap, alternateOccurrenceSnap] = await Promise.all([
+    const [localSnap, candidateSnap, occurrenceSnap, orgSnap, alternateOccurrenceSnap] = await Promise.all([
       tx.get(localRef), tx.get(candidateRef), tx.get(occurrenceRef),
-      tx.get(titleArtistReservation), tx.get(globalRef), tx.get(orgRef),
+      tx.get(orgRef),
       tx.get(alternateOccurrenceRef)
     ]);
     if (!localSnap.exists || localSnap.data()?.organizationId !== organizationId) return 'ignored';
     if (localSnap.data()?.originGlobalSongId) return 'already_processed';
     if (occurrenceSnap.exists || alternateOccurrenceSnap.exists) return 'already_processed';
-
-    // Recheck the visible index under transaction locking. Never auto-publish
-    // if another writer acquired the canonical title+artist reservation.
-    const publish = canPublish && !reservationSnap.exists && !globalSnap.exists &&
-      (!candidateSnap.exists || candidateSnap.data().status === 'pending_review') &&
-      !candidateSnap.exists;
+    if (sourceSnapshotDigest(localSnap.data()) !== exactSourceDigest) {
+      throw new Error('SOURCE_REVISION_CHANGED_RETRY');
+    }
 
     const newCandidate = {
       id: candidateId, title: snapshot.title, artist: snapshot.artist,
@@ -137,7 +128,7 @@ export async function ingestNewLocalSong(
     tx.set(occurrenceRef, {
       id: occurrenceRef.id, candidateId, source: { organizationId, songId },
       snapshot, normalizedIdentity: identity,
-      discovery: { discoveredAt: now, sourceContentFingerprint: fingerprint },
+      discovery: { discoveredAt: now, sourceContentFingerprint: fingerprint, sourceSnapshotDigest: exactSourceDigest },
       processing: { algorithmVersion: '2.0', classification, overallScore: 0,
         reasonCodes: [], warningCodes: scanLimited ? ['SEARCH_LIMITED_NO_GLOBAL_MATCH'] : [] },
       idempotencyKey: organizationId + '_' + songId, schemaVersion: 1,
@@ -146,40 +137,14 @@ export async function ingestNewLocalSong(
     tx.set(orgRef, { addedAt: now }, { merge: true });
     const logRef = candidateRef.collection('reviewLogs').doc();
     tx.set(logRef, {
-      id: logRef.id, candidateId, eventType: publish ? 'approved' : 'candidate_created',
+      id: logRef.id, candidateId, eventType: candidateSnap.exists ? 'occurrence_added' : 'candidate_created',
       actorType: 'system', actorId: 'millionsnest-auto-curation',
-      action: publish ? 'automatically_approved_as_unique' : 'queued_for_review',
+      action: 'queued_for_review',
       timestamp: FieldValue.serverTimestamp(), schemaVersion: 1,
       metadata: { organizationId, songId }
     });
 
-    if (!publish) return 'pending';
-
-    const globalSong = {
-      ...snapshot, ...buildGlobalSongSearchFields(snapshot),
-      normalizedTitle: identity.normalizedTitle,
-      normalizedArtist: identity.normalizedArtists[0],
-      normalizedArtists: identity.normalizedArtists,
-      normalizedLyrics: identity.normalizedLyrics,
-      lyricsFingerprint: identity.lyricsFingerprint,
-      contentFingerprint: identity.contentFingerprint,
-      openingLyrics: identity.openingLyrics,
-      chorusLyrics: identity.chorusLyrics,
-      status: 'active', importCount: 0,
-      createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
-      createdBy: 'millionsnest-auto-curation', publicationMethod: 'automatic_curation',
-      contribution: { organizationId, songId, userId: creatorUid, userName: creatorName }
-    };
-    tx.set(globalRef, globalSong);
-    tx.set(titleArtistReservation, {
-      globalSongId: globalRef.id, candidateId, createdAt: FieldValue.serverTimestamp()
-    });
-    tx.update(candidateRef, {
-      status: 'approved', resultingGlobalSongId: globalRef.id,
-      approvalIdempotencyKey: 'automatic_' + organizationId + '_' + songId,
-      updatedAt: FieldValue.serverTimestamp()
-    });
-    tx.update(localRef, { originGlobalSongId: globalRef.id, updatedAt: FieldValue.serverTimestamp() });
-    return 'published';
+    // A discovery classification is not a publication authorization.
+    return 'pending';
   });
 }

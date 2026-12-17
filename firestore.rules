@@ -744,6 +744,9 @@ service cloud.firestore {
     match /globalSongs/{id} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated() && isSystemAdmin();
+      match /revisions/{revisionId} {
+        allow read, write: if false;
+      }
     }
 
     // Global curation: the Hub's canonical global roles only. Organization
@@ -755,6 +758,15 @@ service cloud.firestore {
         allow read: if isSystemAdmin() || hasCanonicalSupportRole();
         allow write: if false;
       }
+    }
+
+    // Metadata-only revision queue; access exclusively through trusted backend.
+    match /globalLibraryWorkAliases/{workId} {
+      allow read, write: if false;
+    }
+
+    match /globalLibraryRevisionProposals/{proposalId} {
+      allow read, write: if false;
     }
 
     match /songDiscoveryInbox/{id} {
