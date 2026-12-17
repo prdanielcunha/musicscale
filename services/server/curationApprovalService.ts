@@ -26,6 +26,7 @@ export interface CurationApprovalParams {
     decodedToken: { uid: string; hasCurationAccess?: boolean; [key: string]: any };
     /** Legacy callers are explicitly denied automatic publication. */
     automated?: boolean;
+    reviewedSourceDigest?: string;
 }
 
 export type CurationErrorCode =
@@ -121,8 +122,29 @@ export class CurationApprovalService {
             }
             const occData = occSnap.data() as any;
             const snapshot = occData.snapshot;
+            let refreshProposalRef: any = null;
+            let refreshRights: any = null;
+            if (candidateData.isolatedRefreshedCandidate) {
+                const reviewedDigest = occData.discovery?.sourceSnapshotDigest;
+                if (process.env.MUSICSCALE_LIBRARY_REVISION_PUBLICATION_ENABLED !== 'true' ||
+                    !['ceo','admin','global_admin','ecosystem_owner','founder'].includes(decodedToken.systemRole) ||
+                    !reviewedDigest || params.reviewedSourceDigest !== reviewedDigest ||
+                    !/^[a-f0-9]{64}$/.test(candidateData.refreshProposalId || ''))
+                    throw new CurationError('SOURCE_REVISION_CHANGED','Reabra a candidata e confira a revisão e os direitos.',409);
+                refreshProposalRef = db.collection('globalLibraryRevisionProposals').doc(candidateData.refreshProposalId);
+                const refreshProposal = await t.get(refreshProposalRef);
+                const p = refreshProposal.exists ? refreshProposal.data() : null;
+                refreshRights = p?.rights;
+                if (p?.status !== 'authorized' || p.refreshedCandidateId !== safeCandidateId ||
+                    p.organizationId !== occData.source?.organizationId || p.songId !== occData.source?.songId ||
+                    refreshRights?.status !== 'authorized' || refreshRights.scope !== 'global_publication' ||
+                    refreshRights.sourceDigest !== reviewedDigest ||
+                    (refreshRights.validUntil !== null && (!Number.isFinite(refreshRights.validUntil) || refreshRights.validUntil <= Date.now())))
+                    throw new CurationError('SOURCE_REVISION_CHANGED','Autorização da revisão não está mais válida.',409);
+            }
 
             const occurrencesSnap = await t.get(candidateRef.collection('occurrences'));
+            if (refreshProposalRef && (occurrencesSnap.docs.length !== 1 || occurrencesSnap.docs[0].id !== safeOccurrenceId)) throw new CurationError('SOURCE_OCCURRENCE_CONFLICT','A candidata atualizada deve manter uma única ocorrência.',409);
 
             const canonical = candidateData.canonicalIdentity;
             if (!canonical) {
@@ -328,8 +350,10 @@ export class CurationApprovalService {
                 ...buildGlobalSongSearchFields(newGlobalSong),
                 musicIdentity: ensureMusicIdentity(globalSongRef.id, newGlobalSong),
                 revision: 1,
+                ...(refreshRights ? {rightsStatus:'authorized',rightsValidUntil:refreshRights.validUntil} : {}),
             };
             t.set(globalSongRef, indexedGlobalSong);
+            if (refreshProposalRef) t.update(refreshProposalRef,{status:'approved',approvedBy:safeUid,approvedGlobalRevision:1,targetGlobalSongId:globalSongRef.id,updatedAt:Date.now()});
             t.set(uniqueRef, {
                 globalSongId: globalSongRef.id,
                 candidateId: safeCandidateId,

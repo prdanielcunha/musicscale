@@ -1,5 +1,6 @@
 export const curationTranslations = {
   pt: {
+    sourceRefresh: {"action":"Conferir atualização da origem","explain":"Proposta v{{revision}}. Registre evidência já conferida de autorização para compartilhar e publicar esta revisão. Somente uma ocorrência isolada pode ser atualizada; a aprovação será separada.","confirm":"Registrar autorização e atualizar candidata","success":"Candidata atualizada. Confira novamente a letra e a cifra.","error":"Não foi possível atualizar a candidata. Verifique os direitos e a revisão."},
     relations: {"link":"Relacionar duas músicas","work":"Obra","provisional":"Provisória","verified":"Verificada","explain":"Confirme que são a mesma composição. A obra de destino será preservada; somente uma raiz provisória isolada pode ser vinculada. Letras, cifras, versões e repertórios não serão mesclados. Isso não comprova direitos autorais.","target":"Obra de destino","source":"Música a vincular","swap":"Inverter direção","kind":"Tipo de relação","same_work":"Mesma composição","translation":"Tradução","interpretation":"Interpretação","arrangement":"Arranjo","confirm":"Confirmar vínculo","success":"Relação musical registrada."},
     revisions: {
       "title": "Músicas atualizadas",
@@ -182,6 +183,7 @@ export const curationTranslations = {
     loadMore: "Carregar Mais"
   },
   en: {
+    sourceRefresh: {"action":"Check source update","explain":"Proposal v{{revision}}. Record verified permission to share and publish this revision. Only an isolated occurrence can be refreshed; approval remains separate.","confirm":"Record permission and refresh candidate","success":"Candidate refreshed. Review the lyrics and chart again.","error":"Could not refresh candidate. Check rights and revision."},
     relations: {"link":"Relate two songs","work":"Work","provisional":"Provisional","verified":"Verified","explain":"Confirm these are the same composition. The target work is preserved; only an isolated provisional root can be linked. Lyrics, charts, versions and repertoires are not merged. This is not proof of rights.","target":"Target work","source":"Song to link","swap":"Reverse direction","kind":"Relation type","same_work":"Same composition","translation":"Translation","interpretation":"Interpretation","arrangement":"Arrangement","confirm":"Confirm link","success":"Music relation recorded."},
     revisions: {
       "title": "Updated songs",
@@ -364,6 +366,7 @@ export const curationTranslations = {
     loadMore: "Load More"
   },
   es: {
+    sourceRefresh: {"action":"Comprobar actualización de origen","explain":"Propuesta v{{revision}}. Registra evidencia verificada del permiso para compartir y publicar esta revisión. Solo se puede actualizar una ocurrencia aislada; la aprobación es independiente.","confirm":"Registrar permiso y actualizar candidata","success":"Candidata actualizada. Revisa de nuevo la letra y los acordes.","error":"No se pudo actualizar la candidata. Comprueba derechos y revisión."},
     relations: {"link":"Relacionar dos canciones","work":"Obra","provisional":"Provisional","verified":"Verificada","explain":"Confirma que es la misma composición. Se conserva la obra de destino; solo se puede vincular una raíz provisional aislada. No se fusionan letras, acordes, versiones ni repertorios. Esto no acredita derechos.","target":"Obra de destino","source":"Canción a vincular","swap":"Invertir dirección","kind":"Tipo de relación","same_work":"Misma composición","translation":"Traducción","interpretation":"Interpretación","arrangement":"Arreglo","confirm":"Confirmar vínculo","success":"Relación musical registrada."},
     revisions: {
       "title": "Canciones actualizadas",

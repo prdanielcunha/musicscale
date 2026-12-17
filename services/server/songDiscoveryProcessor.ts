@@ -1,3 +1,4 @@
+import { pendingSourceQueueId } from '../../utils/songDiscovery/pendingCandidateRefresh.js';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { buildSanitizedSnapshot } from '../../utils/songDiscovery/snapshotSanitizer.js';
 import { extractSongIdentity } from '../../utils/songDiscovery/identityGenerator.js';
@@ -126,6 +127,8 @@ export async function runSongDiscoveryProcessor(
   const repo = new GlobalLibraryCandidateRepository(dbInstance);
 
   try {
+    const pointer=await dbInstance.collection('globalLibraryRevisionProposals').doc(pendingSourceQueueId(organizationId,songId)).get();
+    if(pointer.exists&&pointer.data()?.refreshedCandidateId)return {outcome:'already_processed',candidateId:pointer.data().refreshedCandidateId};
     // Never classify a truncated search as evidence of uniqueness.
     const MAX_MATCH_SCAN = 50;
     const globalSongsQuery = await dbInstance.collection('globalSongs')
@@ -210,7 +213,7 @@ export async function runSongDiscoveryProcessor(
 
     for (const doc of candidateDocs.values()) {
       const candidateData = doc.data() as any;
-      if (candidateData.status !== 'pending_review') continue;
+      if (candidateData.status !== 'pending_review' || candidateData.isolatedRefreshedCandidate) continue;
       const candidateArtist = candidateData.canonicalIdentity?.normalizedArtists || [];
       if (
         candidateData.canonicalIdentity?.lyricsFingerprint === identity.lyricsFingerprint &&
@@ -290,7 +293,7 @@ export async function runSongDiscoveryProcessor(
       // An already resolved fingerprint must not swallow a new duplicate.
       const fingerprintId = identity.contentFingerprint || dbInstance.collection('globalLibraryCandidates').doc().id;
       const oldFingerprint = candidateDocs.get(fingerprintId);
-      const newCandidateId = oldFingerprint && oldFingerprint.data().status !== 'pending_review'
+      const newCandidateId = oldFingerprint && (oldFingerprint.data().status !== 'pending_review' || oldFingerprint.data().isolatedRefreshedCandidate)
         ? crypto.createHash('sha256').update(idempotencyKey + '_duplicate').digest('hex')
         : fingerprintId;
       const result = await repo.addOccurrenceIdempotently(newCandidateId, occurrenceInput);

@@ -1,3 +1,4 @@
+import { registerPendingCandidateRefresh } from './services/server/pendingCandidateRefresh.js';
 import { registerLibraryWorkRelations } from './services/server/libraryWorkRelations.js';
 import { registerLibraryIdentityMigrationDiagnostic } from './services/server/libraryIdentityMigrationDiagnostic.js';
 import { parseLibraryImportIds, readPublishedLibrarySongs, libraryImportBaseline } from './services/server/libraryImportIntegrity.js';
@@ -4751,6 +4752,7 @@ app.post(
   registerLibraryRevisionReview(app, db, admin, requireEcosystemRole);
   registerLibraryIdentityMigrationDiagnostic(app, db, admin, requireEcosystemRole);
   registerLibraryWorkRelations(app, db, admin, requireEcosystemRole);
+  registerPendingCandidateRefresh(app, db, admin, requireEcosystemRole);
 
   app.post("/api/curation/approve", requireEcosystemRole, async (req: any, res: any) => {
     try {
@@ -4788,6 +4790,7 @@ app.post(
                   throw new Error("Candidata não encontrada.");
               }
               const candidateData = candidateSnap.data() as any;
+              if (candidateData.isolatedRefreshedCandidate) throw new Error('REFRESHED_CANDIDATE_REVIEW_REQUIRED');
               
               if (candidateData.status === 'linked') {
                   if (candidateData.linkIdempotencyKey === idempotencyKey && candidateData.resultingGlobalSongId === globalSongId) {
@@ -5049,6 +5052,7 @@ app.post(
                   throw new Error("Candidata não encontrada.");
               }
               const candidateData = candidateSnap.data() as any;
+              if (candidateData.isolatedRefreshedCandidate) throw new Error('REFRESHED_CANDIDATE_REVIEW_REQUIRED');
 
               // Verificação Segura de Idempotência
               if (candidateData.status === 'merged') {

@@ -90,6 +90,7 @@ export async function queueLocalSongRevision(
       proposalRevision: revision,
       changedFields,
       status,
+      ...(prior?.refreshedCandidateId ? {refreshedCandidateId:prior.refreshedCandidateId} : {}),
       schemaVersion: 1,
       createdAt: prior?.createdAt ?? now,
       updatedAt: now,

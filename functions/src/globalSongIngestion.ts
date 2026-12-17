@@ -1,3 +1,4 @@
+import { pendingSourceQueueId } from '../../utils/songDiscovery/pendingCandidateRefresh.js';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { createHash } from 'node:crypto';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
@@ -20,6 +21,9 @@ export async function ingestNewLocalSong(
   const live = liveSnap.exists ? liveSnap.data() : null;
   if (!live || live.organizationId !== organizationId || !live.title || live.deleted || live.archived ||
       live.isDraft || live.originGlobalSongId || live.sourceType === 'medley') return 'ignored';
+  const refreshPointerRef=db.collection('globalLibraryRevisionProposals').doc(pendingSourceQueueId(organizationId,songId));
+  const refreshPointer=await refreshPointerRef.get();
+  if(refreshPointer.exists&&refreshPointer.data()?.refreshedCandidateId)return 'already_processed';
   songData = live;
   const exactSourceDigest = sourceSnapshotDigest(songData);
   const snapshot = {
@@ -66,7 +70,7 @@ export async function ingestNewLocalSong(
 
   const fingerprint = identity.contentFingerprint;
   const resolvedOriginal = candidates.get(fingerprint);
-  const candidateId = resolvedOriginal && resolvedOriginal.status !== 'pending_review'
+  const candidateId = resolvedOriginal && (resolvedOriginal.status !== 'pending_review' || resolvedOriginal.isolatedRefreshedCandidate)
     ? hash('duplicate:' + organizationId + ':' + songId) : fingerprint;
   const candidateRef = db.collection('globalLibraryCandidates').doc(candidateId);
   const occurrenceId = hash(organizationId + ':' + songId);
@@ -88,6 +92,8 @@ export async function ingestNewLocalSong(
       tx.get(orgRef),
       tx.get(alternateOccurrenceRef)
     ]);
+    const currentPointer=await tx.get(refreshPointerRef);
+    if(currentPointer.exists&&currentPointer.data()?.refreshedCandidateId)return 'already_processed';
     if (!localSnap.exists || localSnap.data()?.organizationId !== organizationId) return 'ignored';
     if (localSnap.data()?.originGlobalSongId) return 'already_processed';
     if (occurrenceSnap.exists || alternateOccurrenceSnap.exists) return 'already_processed';
@@ -95,6 +101,7 @@ export async function ingestNewLocalSong(
       throw new Error('SOURCE_REVISION_CHANGED_RETRY');
     }
 
+    if(candidateSnap.exists&&candidateSnap.data()?.isolatedRefreshedCandidate)throw new Error('SOURCE_REVISION_CHANGED_RETRY');
     const newCandidate = {
       id: candidateId, title: snapshot.title, artist: snapshot.artist,
       normalizedTitle: identity.normalizedTitle, status: 'pending_review',
