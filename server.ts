@@ -1,3 +1,4 @@
+import { registerLibrarySyncPreview } from './services/server/librarySyncPreview.js';
 import { registerLibraryRightsRestriction } from './services/server/libraryRightsRestriction.js';
 import { assertNoRightsRestriction, isRightsRestricted } from './services/server/libraryRightsGuard.js';
 import { registerPendingCandidateRefresh } from './services/server/pendingCandidateRefresh.js';
@@ -4756,6 +4757,7 @@ app.post(
   registerLibraryWorkRelations(app, db, admin, requireEcosystemRole);
   registerPendingCandidateRefresh(app, db, admin, requireEcosystemRole);
   registerLibraryRightsRestriction(app, db, admin, requireEcosystemRole);
+  registerLibrarySyncPreview(app, db, auth);
 
   app.post("/api/curation/approve", requireEcosystemRole, async (req: any, res: any) => {
     try {
