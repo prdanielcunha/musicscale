@@ -1,3 +1,4 @@
+import { ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
 import * as crypto from 'crypto';
 import { compareSongs } from '../../utils/songDiscovery/matcher.js';
 import { buildGlobalSongSearchFields } from '../../utils/searchEngine.js';
@@ -304,6 +305,8 @@ export class CurationApprovalService {
             const indexedGlobalSong = {
                 ...newGlobalSong,
                 ...buildGlobalSongSearchFields(newGlobalSong),
+                musicIdentity: ensureMusicIdentity(globalSongRef.id, newGlobalSong),
+                revision: 1,
             };
             t.set(globalSongRef, indexedGlobalSong);
             t.set(uniqueRef, {

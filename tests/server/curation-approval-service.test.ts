@@ -373,6 +373,14 @@ describe('CurationApprovalService', () => {
         myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => ({ status: 'approved', approvalIdempotencyKey: 'other-key', resultingGlobalSongId: 'g1' }) });
         await expect(service.approve(defaultParams)).rejects.toThrow('já foi aprovada por outra requisição');
     });
+    it('new approved global songs receive stable initial identity and revision', async () => {
+        myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });
+        myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1', { exists: true, data: () => ({ snapshot: { title: 'T', lyrics: 'Uma letra', chords: 'C G' } }) });
+        const result = await service.approve(defaultParams);
+        const record = myT.sets.find(s => s.ref.path === 'globalSongs/' + result.globalSongId);
+        expect(record?.data.revision).toBe(1);
+        expect(record?.data.musicIdentity).toEqual({ schemaVersion: 1, workId: 'work_' + result.globalSongId, lyricsId: 'lyrics_' + result.globalSongId, versionId: 'version_' + result.globalSongId, arrangementId: 'arrangement_' + result.globalSongId, resolution: 'provisional' });
+    });
     it('9. reserva ausente (Criação de reserva)', async () => {
         myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });
         myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1', { exists: true, data: () => stdOccurrence });
