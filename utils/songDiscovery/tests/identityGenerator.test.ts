@@ -52,5 +52,14 @@ export function runTests() {
     // Since title, artist, and lyrics perfectly matched, contentFingerprint perfectly matches
     assert.strictEqual(identity.contentFingerprint, duplicate.contentFingerprint);
 
+    const separateLyrics = 'Uma canção de esperança para todos os dias de nossa caminhada';
+    const lyricsOnly = extractSongIdentity({ ...snapshot, chords: '', lyrics: separateLyrics });
+    for (const chords of ['G D Em C', '   ', '[Intro]\nG D Em C']) {
+        const withChart = extractSongIdentity({ ...snapshot, chords, lyrics: separateLyrics });
+        assert.strictEqual(withChart.normalizedLyrics, lyricsOnly.normalizedLyrics);
+        assert.strictEqual(withChart.lyricsFingerprint, lyricsOnly.lyricsFingerprint);
+        assert.strictEqual(withChart.contentFingerprint, lyricsOnly.contentFingerprint);
+    }
+
     console.log('identityGenerator tests passed!');
 }
