@@ -220,7 +220,7 @@ export const getGlobalSongs = async (
   // pageSize active songs we cursor from the last returned active song (so no
   // active rows are skipped). Otherwise we cursor from the last fetched document
   // so archived rows cannot trap pagination on the same window.
-  const activeDocs = snapshot.docs.filter(docSnap => isLibrarySongAvailable({ ...docSnap.data(), id: docSnap.id } as GlobalSong));
+  const activeDocs = snapshot.docs.filter(docSnap => isLibrarySongAvailable({ ...(docSnap.data() as DocumentData), id: docSnap.id } as GlobalSong));
   const selectedDocs = activeDocs.slice(0, pageSize);
   const songs = selectedDocs.map(docSnap => ({ id: docSnap.id, ...(docSnap.data() as any) }) as GlobalSong);
 

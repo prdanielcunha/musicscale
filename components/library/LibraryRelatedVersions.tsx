@@ -6,7 +6,7 @@ import {getRelatedLibrarySongs} from '../../services/globalLibraryService';
 import {verifiedWorkId,selectRelatedVersions} from '../../utils/libraryWorkGrouping';
 
 type Page=Awaited<ReturnType<typeof getRelatedLibrarySongs>>;
-export function LibraryRelatedVersions({song,onSelect}:{song:GlobalSong;onSelect:(song:GlobalSong)=>void}){
+export const LibraryRelatedVersions: React.FC<{song:GlobalSong;onSelect:(song:GlobalSong)=>void}> = ({song,onSelect}) => {
   const {t}=useTranslation();
   const workId=verifiedWorkId(song);
   const [rows,setRows]=useState<GlobalSong[]>([]);

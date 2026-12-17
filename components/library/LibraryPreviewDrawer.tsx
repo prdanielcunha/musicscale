@@ -184,7 +184,7 @@ export const LibraryPreviewDrawer: React.FC<LibraryPreviewDrawerProps> = ({
               </div>
 
               <div className="mt-7 space-y-7">
-                {onSelectRelated && <LibraryRelatedVersions key={song.id} song={song} onSelect={onSelectRelated} />}
+                {onSelectRelated && <LibraryRelatedVersions song={song} onSelect={onSelectRelated} />}
                 {song.lyrics && (
                   <section>
                     <div className="mb-3 flex items-center gap-2 text-white/72">
