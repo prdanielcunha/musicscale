@@ -12,10 +12,12 @@ const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
 
 /** Replace rather than merge: no unknown content fields survive in the public record. */
 export function restrictedCatalogRecord(songId:string,prior:any,caseId:string,stamp:any) {
+  const identity=ensureMusicIdentity(songId,prior);
+  const musicIdentity={schemaVersion:identity.schemaVersion,workId:identity.workId,lyricsId:identity.lyricsId,versionId:identity.versionId,arrangementId:identity.arrangementId,resolution:identity.resolution};
   return {title:str(prior.title),artist:str(prior.artist),normalizedTitle:str(prior.normalizedTitle),
     normalizedArtist:str(prior.normalizedArtist),language:str(prior.language)||'unknown',
     status:'archived',rightsStatus:'restricted',rightsCaseId:caseId,
-    musicIdentity:ensureMusicIdentity(songId,prior),revision:normalizePublishedRevision(prior.revision)+1,
+    musicIdentity,revision:normalizePublishedRevision(prior.revision)+1,
     hasLyrics:false,hasChords:false,isComplete:false,
     importCount:typeof prior.importCount==='number'&&Number.isFinite(prior.importCount)?prior.importCount:0,
     createdAt:prior.createdAt??stamp,updatedAt:stamp};

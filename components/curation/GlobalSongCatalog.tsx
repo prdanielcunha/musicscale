@@ -11,7 +11,7 @@ type SongRow = {
 type SongPage = { songs: SongRow[]; nextCursor: string | null; hasMore: boolean };
 
 export function GlobalSongCatalog() {
-  const { user, isCurationAdmin } = useAuth();
+  const { user, isCurationAdmin, isGlobalAdmin } = useAuth();
   const { t, i18n } = useTranslation();
   const [songs, setSongs] = useState<SongRow[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -25,6 +25,10 @@ export function GlobalSongCatalog() {
   const [editing, setEditing] = useState<SongRow | null>(null);
   const [relating, setRelating] = useState<{source:SongRow;target:SongRow} | null>(null);
   const [relationKind,setRelationKind]=useState('same_work');
+  const [restricting,setRestricting]=useState<SongRow|null>(null);
+  const [restrictionReason,setRestrictionReason]=useState('rights_holder_request');
+  const [evidenceRef,setEvidenceRef]=useState('');
+  const [restrictionConfirmed,setRestrictionConfirmed]=useState(false);
   const locale = (i18n.resolvedLanguage || i18n.language || 'pt').startsWith('en') ? 'en-US'
     : (i18n.resolvedLanguage || i18n.language || 'pt').startsWith('es') ? 'es-ES' : 'pt-BR';
 
@@ -155,6 +159,22 @@ export function GlobalSongCatalog() {
     } catch(e:any) { setError(e?.message || 'REQUEST_FAILED'); }
     finally { setBusy(false); }
   }
+  function openRestriction(){
+    const song=songs.find(item=>item.id===selected[0]);
+    if(!song||selected.length!==1)return;
+    setRestricting(song);setRestrictionReason('rights_holder_request');setEvidenceRef('');setRestrictionConfirmed(false);setError('');
+  }
+  async function restrictRights(){
+    if(!restricting||busy||!restrictionConfirmed||!evidenceRef.trim())return;
+    setBusy(true);setError('');
+    try{
+      await request('/api/curation/global-songs/'+encodeURIComponent(restricting.id)+'/restrict-rights',{
+        method:'POST',body:JSON.stringify({expectedRevision:restricting.revision,reason:restrictionReason,evidenceRef:evidenceRef.trim()})
+      });
+      setRestricting(null);setSelected([]);setMessage(t('curation.rights.success'));await loadPage(false);
+    }catch(e:any){setError(e?.message||'RIGHTS_RESTRICTION_FAILED');}
+    finally{setBusy(false);}
+  }
   async function saveEdit() {
     if (!editing || busy) return;
     setBusy(true);
@@ -202,6 +222,8 @@ export function GlobalSongCatalog() {
         </button>
         <button type="button" onClick={openRelation} disabled={busy || selected.length !== 2}
           className="rounded-lg px-3 py-2 text-xs font-semibold border border-indigo-500 text-indigo-600 dark:text-indigo-300 disabled:opacity-40">{t('curation.relations.link')}</button>
+        {isGlobalAdmin&&<button type="button" onClick={openRestriction} disabled={busy||selected.length!==1}
+          className="rounded-lg px-3 py-2 text-xs font-semibold border border-amber-500 text-amber-800 dark:text-amber-300 disabled:opacity-40">{t('curation.rights.action')}</button>}
         <button type="button" onClick={() => void archiveSelected()} disabled={busy || !selected.length}
           className="rounded-lg px-3 py-2 text-xs font-semibold bg-red-600 text-white disabled:opacity-40">
           {t('curation.added.archiveSelected', { count: selected.length })}
@@ -247,6 +269,23 @@ export function GlobalSongCatalog() {
         onClick={() => void loadPage(true)} className="w-full rounded-lg px-4 py-3 border border-slate-300 dark:border-white/20 text-sm">
         {t('curation.loadMore')}
       </button>}
+      {restricting&&<div role="dialog" aria-modal="true" aria-label={t('curation.rights.action')} className="fixed inset-0 z-[1000] bg-black/70 flex items-center justify-center p-4">
+        <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1D2029] p-5 space-y-4">
+          <h3 className="font-bold text-lg">{t('curation.rights.action')}</h3>
+          <p className="font-semibold break-words">{restricting.title} · {restricting.artist}</p>
+          <p className="text-sm text-slate-500">{t('curation.rights.explain')}</p>
+          <label className="block text-sm">{t('curation.rights.reason')}<select value={restrictionReason} onChange={e=>setRestrictionReason(e.target.value)} className="block w-full min-h-11 border rounded-lg bg-transparent p-2 mt-1">
+            {['rights_holder_request','license_expired','rights_review'].map(reason=><option key={reason} value={reason}>{t('curation.rights.reasons.'+reason)}</option>)}
+          </select></label>
+          <label className="block text-sm">{t('curation.rights.evidence')}<input value={evidenceRef} maxLength={200} onChange={e=>setEvidenceRef(e.target.value)} className="block w-full min-h-11 border rounded-lg bg-transparent p-2 mt-1"/></label>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={restrictionConfirmed} onChange={e=>setRestrictionConfirmed(e.target.checked)} className="mt-1"/>{t('curation.rights.verify')}</label>
+          {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" disabled={busy} onClick={()=>setRestricting(null)} className="rounded-lg border px-4 py-2">{t('curation.added.cancel')}</button>
+            <button type="button" disabled={busy||!restrictionConfirmed||!evidenceRef.trim()} onClick={()=>void restrictRights()} className="rounded-lg bg-red-600 text-white font-semibold px-4 py-2 disabled:opacity-40">{t('curation.rights.confirm')}</button>
+          </div>
+        </div>
+      </div>}
       {relating && <div role="dialog" aria-modal="true" aria-label={t('curation.relations.link')}
         className="fixed inset-0 z-[1000] bg-black/70 flex items-center justify-center p-4">
         <div className="bg-white dark:bg-[#1D2029] rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
