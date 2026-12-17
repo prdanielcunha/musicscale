@@ -167,7 +167,7 @@ const Popover: React.FC<{
 };
 
 export default function LibraryPage() {
-  const { user, userProfile, organization } = useAuth();
+  const { user, userProfile, organization, permissions } = useAuth();
   const { t } = useTranslation();
   const { canAccessGlobalLibrary } = useFeatures();
   const { isEcosystemAdmin } = useEcosystemAdmin();
@@ -180,6 +180,7 @@ export default function LibraryPage() {
   const { allowance, loading: allowanceLoading, error: allowanceError, refreshAllowance } = useStarterPackAllowance();
   const [isStarterModalOpen, setIsStarterModalOpen] = useState(false);
   const hasAccess = canAccessGlobalLibrary();
+  const canContributeLocally = Boolean(organization?.id && permissions?.canManageSongs && api);
   const isProTrial =
     !isEcosystemAdmin &&
     entitlements?.plan === "pro" &&
@@ -738,13 +739,11 @@ export default function LibraryPage() {
           songToEdit.revision ?? 1,
         );
       } else {
-        if (options.saveToGlobalLibrary) {
-          await api.submitToGlobal(userProfile, songData);
-        }
-        if (options.saveToOrganization) {
-          await api.songs.create(songData as any);
-          refreshData();
-        }
+        if (!canContributeLocally || !options.saveToOrganization) throw new Error('LOCAL_CONTRIBUTION_NOT_ALLOWED');
+        // Only the current tenant repository is written. The normal ingestion
+        // pipeline creates a candidate; global publication requires curation.
+        await api.songs.create(songData as any);
+        refreshData();
       }
       setIsFormModalOpen(false);
       setSongToEdit(null);
@@ -867,16 +866,17 @@ export default function LibraryPage() {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 animate-fade-in-up w-full">
               <div className="w-full sm:w-auto flex flex-col sm:flex-row bg-black/5 dark:bg-white/[0.03] p-1.5 rounded-[22px] sm:rounded-[20px] items-stretch sm:items-center gap-1 border border-black/10 dark:border-white/[0.08] backdrop-blur-xl">
                 <Button
-                  onClick={() => showToast(t('library.global_publication_requires_curation'), 'info')}
+                  onClick={() => navigate('/backup')}
                   variant="ghost"
                   className="w-full sm:w-auto flex-1 justify-center text-[12px] h-12 font-bold uppercase tracking-wider px-4 sm:px-5 hover:bg-white dark:hover:bg-white/10 rounded-[16px] transition-all text-slate-700 dark:text-slate-300 min-w-0"
                 >
                   <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-2 flex-shrink-0 opacity-70" />
-                  <span className="text-center">{t("library.import_file", "Importar Arquivo")}</span>
+                  <span className="text-center">{t('library.restore_local_backup')}</span>
                 </Button>
                 <div className="h-[1px] w-full sm:h-6 sm:w-[1px] bg-black/10 dark:bg-white/10 my-1 sm:my-0 sm:mx-1 flex-shrink-0"></div>
                 <Button
-                  onClick={() => showToast(t('library.global_publication_requires_curation'), 'info')}
+                  onClick={() => setIsAiModalOpen(true)}
+                  disabled={!canContributeLocally}
                   variant="ghost"
                   className="group relative w-full sm:w-auto flex-1 justify-center text-[12px] h-12 font-bold uppercase tracking-wider px-4 sm:px-5 hover:bg-white/50 dark:hover:bg-white/5 rounded-[16px] transition-all min-w-0 overflow-hidden"
                 >
@@ -886,7 +886,7 @@ export default function LibraryPage() {
                   <Sparkles className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 mr-2 flex-shrink-0 text-indigo-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors" />
                   
                   <span className="text-center relative z-10 bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400 bg-clip-text text-transparent group-hover:from-indigo-500 group-hover:to-purple-500 transition-colors">
-                    {t("library.create_ai", "Criar por IA")}
+                    {t('library.contribute_ai')}
                   </span>
                   
                   {/* Expanding line effect on hover */}
@@ -895,18 +895,20 @@ export default function LibraryPage() {
               </div>
 
               <Button
-                onClick={() => showToast(t('library.global_publication_requires_curation'), 'info')}
+                onClick={() => { setSongToEdit(null); setIsFormModalOpen(true); }}
+                disabled={!canContributeLocally}
                 variant="primary"
                 className="relative overflow-hidden bg-indigo-600 hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white shadow-[0_8px_30px_rgba(79,70,229,0.3)] text-[12px] h-[60px] px-8 rounded-[20px] font-black uppercase tracking-widest border border-indigo-700/50 dark:border-indigo-400/30 transition-all active:scale-[0.98] group"
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none"></div>
                 <div className="flex items-center relative z-10 w-full justify-center">
                   <Plus className="w-4 h-4 mr-2" />
-                  <span>{t("library.create_global", "Criar Música Global")}</span>
+                  <span>{t('library.contribute_manual')}</span>
                 </div>
               </Button>
             </div>
           )}
+          {isEcosystemAdmin && <p className="text-xs text-slate-500 dark:text-slate-400">{t('library.contribution_local_hint')}</p>}
         </div>
       </header>
 
@@ -1468,8 +1470,8 @@ export default function LibraryPage() {
           isSubmitting={loading}
           tags={[]} // Provide available tags if needed later
           defaultOptions={{
-            saveToOrganization: false,
-            saveToGlobalLibrary: true,
+            saveToOrganization: true,
+            saveToGlobalLibrary: false,
           }}
         />
       </Modal>

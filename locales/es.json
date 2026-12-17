@@ -1646,6 +1646,10 @@
     }
   },
   "library": {
+    "restore_local_backup": "Restaurar copia local",
+    "contribute_ai": "Importar con IA al repertorio",
+    "contribute_manual": "Añadir al repertorio",
+    "contribution_local_hint": "Las canciones nuevas e importadas se guardan en la organización actual. Las contribuciones a la Biblioteca Viva pasan por curaduría, sin publicación directa. La restauración de archivos es local.",
     "global_publication_requires_curation": "La publicación directa en el catálogo está temporalmente no disponible. Añade la canción al repertorio y utiliza la curaduría de la Biblioteca Viva.",
     "sync_apply_hint": "Selecciona solo los textos que deseas actualizar. Los acordes, conflictos y canciones ya programadas requieren revisión separada.",
     "sync_before": "Tu repertorio",

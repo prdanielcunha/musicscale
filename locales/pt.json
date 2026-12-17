@@ -1646,6 +1646,10 @@
     }
   },
   "library": {
+    "restore_local_backup": "Restaurar backup local",
+    "contribute_ai": "Importar com IA no repertório",
+    "contribute_manual": "Cadastrar no repertório",
+    "contribution_local_hint": "O cadastro e a importação são feitos na organização atual. A Biblioteca Viva recebe contribuições para curadoria, sem publicação direta. A recuperação por arquivo é local.",
     "global_publication_requires_curation": "A publicação direta no catálogo está temporariamente indisponível. Cadastre a música no repertório e encaminhe pela curadoria da Biblioteca Viva.",
     "sync_apply_hint": "Selecione somente os textos que deseja atualizar. Cifras, conflitos e músicas já usadas em escalas exigem revisão separada.",
     "sync_before": "Seu repertório",

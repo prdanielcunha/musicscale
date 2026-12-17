@@ -1646,6 +1646,10 @@
     }
   },
   "library": {
+    "restore_local_backup": "Restore local backup",
+    "contribute_ai": "Import with AI to repertoire",
+    "contribute_manual": "Add to repertoire",
+    "contribution_local_hint": "New songs and imports are saved to the current organization. Living Library contributions go through curation, not direct publication. File restoration is local.",
     "global_publication_requires_curation": "Direct catalog publication is temporarily unavailable. Add the song to your repertoire and use Living Library curation.",
     "sync_apply_hint": "Select only the text changes you want to apply. Charts, conflicts and previously scheduled songs require separate review.",
     "sync_before": "Your repertoire",
