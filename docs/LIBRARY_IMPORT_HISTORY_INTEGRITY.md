@@ -1,0 +1,7 @@
+# Biblioteca Viva — integridade de importação e histórico
+
+Os dois endpoints existentes de importação passam a conferir IDs únicos (até 200 por operação) e consultar registros ativos do catálogo dentro da transação de escrita. Não confiar nos campos musicais recebidos do cliente. Importações normais mantêm os limites e contabilização existentes. As novas cópias registram originGlobalRevision e originGlobalSnapshotDigest para futura comparação de sincronização; não modificam cópias existentes. O helper impede importação de registros arquivados, draft ou com os marcadores explícitos de restrição/expiração que reconhece. Não equivale a um sistema completo de licenciamento/takedown, e não garante impedir cópias já cacheadas.
+
+O PATCH administrativo do catálogo e a aprovação de correções compartilham a gravação imutável do estado anterior, preservando tom original e referências públicas. O histórico é restrito ao backend. Divergências de digest bloqueiam a edição. Não há restauração automática, nem migração, nem mudança nos repertórios já importados. Ainda há escritores diretos do SDK cliente a reconciliar e bloquear por meio de migração de UI/RBAC/rules. Limite de 200 mantém margem para auditorias e limite de writes; importações maiores deverão ser paginadas em fase posterior, sem modificar limites comerciais.
+
+Validação obrigatória: QA/Emulator, teste de importação real por plano/role, revisão independente e smoke test. Não habilitar flags ou realizar deploy por esta mudança.

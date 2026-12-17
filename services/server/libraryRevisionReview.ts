@@ -1,3 +1,4 @@
+import { prepareGlobalRevisionHistory } from './libraryRevisionHistory.js';
 import { createHash } from 'node:crypto';
 import { normalizePublishedRevision, ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
 import { changedContributionFields } from '../../utils/songDiscovery/revisionComparison.js';
@@ -271,14 +272,13 @@ export function registerLibraryRevisionReview(app: any, db: any, admin: any, req
       const updated = { ...target, ...patch };
       const previousRevision = normalizePublishedRevision(target.revision);
       const revision = previousRevision + 1;
-      const historyRef = targetRef.collection('revisions').doc(String(previousRevision));
-      const historySnap = await tx.get(historyRef);
-      if (historySnap.exists && historySnap.data()?.digest !== sourceSnapshotDigest(target)) fail(409, 'HISTORY_CONFLICT');
+      const stamp = admin.firestore.FieldValue.serverTimestamp();
+      let writeHistory: () => void;
+      try { writeHistory = await prepareGlobalRevisionHistory(tx, targetRef, target, stamp); }
+      catch (error) { if (error instanceof Error && error.message === 'HISTORY_CONFLICT') fail(409, 'HISTORY_CONFLICT'); throw error; }
       const identity = extractSongIdentity({ title: updated.title, artist: str(updated.artist), lyrics: str(updated.lyrics),
         chords: str(updated.chords), key: str(updated.key), chordsUrl: '', videoUrl: str(updated.videoUrl) });
-      const stamp = admin.firestore.FieldValue.serverTimestamp();
-      if (!historySnap.exists) tx.create(historyRef, { revision: previousRevision, digest: sourceSnapshotDigest(target),
-        snapshot: publicSnapshot(target), musicIdentity: ensureMusicIdentity(targetRef.id, target), recordedAt: stamp });
+      writeHistory();
       tx.update(targetRef, { ...patch, ...buildGlobalSongSearchFields(updated),
         normalizedLyrics: identity.normalizedLyrics, lyricsFingerprint: identity.lyricsFingerprint,
         contentFingerprint: identity.contentFingerprint, openingLyrics: identity.openingLyrics, chorusLyrics: identity.chorusLyrics,

@@ -1,3 +1,4 @@
+import { prepareGlobalRevisionHistory } from './libraryRevisionHistory.js';
 import { ensureMusicIdentity, normalizePublishedRevision } from '../../utils/songDiscovery/musicIdentity.js';
 import { changedPublishedFields } from '../../utils/songDiscovery/revisionComparison.js';
 import { createHash } from 'node:crypto';
@@ -102,6 +103,7 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
         const changedFields = changedPublishedFields(prior, updated);
         const previousRevision = normalizePublishedRevision(prior.revision);
         const revision = previousRevision + (changedFields.length ? 1 : 0);
+        const writeHistory = changedFields.length ? await prepareGlobalRevisionHistory(tx, ref, prior, admin.firestore.FieldValue.serverTimestamp()) : () => {};
         const patch = {
           ...body,
           musicIdentity: ensureMusicIdentity(ref.id, updated),
@@ -116,6 +118,7 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
           updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: actorUid
         };
         const logRef = db.collection('globalCurationAudit').doc();
+        writeHistory();
         tx.update(ref, patch);
         tx.set(uniqueKey, { globalSongId: ref.id, updatedBy: actorUid,
           updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
@@ -129,7 +132,7 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
       });
       return res.json({ success: true });
     } catch (err: any) {
-      if (['SONG_NOT_EDITABLE', 'DUPLICATE_GLOBAL_SONG', 'MISSING_TITLE'].includes(err?.message))
+      if (['SONG_NOT_EDITABLE', 'DUPLICATE_GLOBAL_SONG', 'MISSING_TITLE', 'HISTORY_CONFLICT'].includes(err?.message))
         return res.status(409).json({ error: err.message });
       console.error('[CurationCatalog] update failed', err);
       return res.status(500).json({ error: 'GLOBAL_SONG_UPDATE_FAILED' });

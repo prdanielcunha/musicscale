@@ -292,6 +292,8 @@ export interface Song {
   chordsLastModifiedBy?: CreatedBy | null;
   chordsLastModifiedAt?: string | null; // ISO date string
   originGlobalSongId?: string; // Reference to the global library song
+  originGlobalRevision?: number; // Revision at the time of import
+  originGlobalSnapshotDigest?: string; // Exact global baseline; not a work ID or rights grant
   bandNotes?: string; // Internal band comments/observations for this song
   tabs?: { section: string, content: string, referenceKey?: string, setup?: TablatureSetup }[];
   metadata?: any;
