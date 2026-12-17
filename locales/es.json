@@ -1703,6 +1703,7 @@
     "confirm_delete_title": "¿Eliminar Canción?",
     "confirm_delete_desc": "¿Estás seguro de que deseas eliminar '{{title}}' de la Biblioteca Viva? Esta acción no se puede deshacer.",
     "confirm_delete_global": "¿Archivar '{{title}}' de la Biblioteca Viva? Se conservarán los repertorios locales.",
+    "catalog_edit_failed": "No se pudo guardar el cambio. Actualiza el catálogo antes de intentarlo de nuevo.",
     "archive_error": "No se pudo archivar la canción.",
     "catalog_unavailable": "Una canción seleccionada ya no está disponible. Se actualizó el catálogo.",
     "invalid_catalog_selection": "Selecciona hasta 200 canciones distintas por operación.",

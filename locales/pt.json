@@ -1703,6 +1703,7 @@
     "confirm_delete_title": "Excluir Música?",
     "confirm_delete_desc": "Tem certeza que deseja excluir '{{title}}' da Biblioteca Viva? Esta ação não pode ser desfeita.",
     "confirm_delete_global": "Arquivar '{{title}}' da Biblioteca Viva? Os repertórios locais serão preservados.",
+    "catalog_edit_failed": "Não foi possível salvar a alteração. Atualize o catálogo antes de tentar novamente.",
     "archive_error": "Não foi possível arquivar a música.",
     "catalog_unavailable": "Uma música selecionada não está mais disponível. Atualizamos o catálogo.",
     "invalid_catalog_selection": "Selecione até 200 músicas diferentes por operação.",

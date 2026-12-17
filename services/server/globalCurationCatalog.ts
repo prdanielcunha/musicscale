@@ -1,3 +1,4 @@
+import { parseCatalogEdit, assertCatalogEditable, parseCatalogMetadata } from './libraryCatalogEditPolicy.js';
 import { VALID_ECOSYSTEM_ROLES } from './ecosystemAuth.js';
 import { prepareGlobalRevisionHistory } from './libraryRevisionHistory.js';
 import { ensureMusicIdentity, normalizePublishedRevision } from '../../utils/songDiscovery/musicIdentity.js';
@@ -33,7 +34,7 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
         const origin = data.contribution || {};
         return {
           id: doc.id, title: data.title || '', artist: data.artist || '',
-          key: data.key || 'C', bpm: data.bpm ?? null,
+          key: data.key || 'C', bpm: data.bpm ?? null, revision: normalizePublishedRevision(data.revision),
           lyrics: data.lyrics || '', chords: data.chords || '',
           organizationId: origin.organizationId || '',
           organizationName: names.get(origin.organizationId) || origin.organizationId || '',
@@ -54,25 +55,19 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
     try {
       if (!db) return res.status(503).json({ error: 'DB_UNAVAILABLE' });
       if (!isId(req.params.id)) return res.status(400).json({ error: 'INVALID_ID' });
-      const body = req.body || {};
-      const editable = ['title', 'artist', 'lyrics', 'chords', 'key', 'bpm'];
-      if (!Object.keys(body).length || Object.keys(body).some(k => !editable.includes(k)))
-        return res.status(400).json({ error: 'INVALID_FIELDS' });
-      for (const key of editable.filter(k => k !== 'bpm')) {
-        if (body[key] !== undefined && (typeof body[key] !== 'string' ||
-          body[key].length > (key === 'lyrics' || key === 'chords' ? 24000 : 250)))
-          return res.status(400).json({ error: 'INVALID_FIELD_' + key });
-      }
-      if (body.bpm !== undefined && body.bpm !== null &&
-          (!Number.isFinite(body.bpm) || body.bpm < 20 || body.bpm > 350))
-        return res.status(400).json({ error: 'INVALID_BPM' });
+      if (!VALID_ECOSYSTEM_ROLES.includes(req.ecosystemContext?.systemRole)) return res.status(403).json({error:'FORBIDDEN'});
+      let parsed;
+      try { parsed = parseCatalogEdit(req.body); }
+      catch (err: any) { return res.status(400).json({error:err.message}); }
+      const { expectedRevision, body: rawBody } = parsed;
+      const { freshnessStatus, ...body } = rawBody;
       const ref = db.collection('globalSongs').doc(req.params.id);
       const actorUid = req.ecosystemContext?.uid;
       if (!actorUid) return res.status(403).json({ error: 'FORBIDDEN' });
       await db.runTransaction(async (tx: any) => {
         const oldSnap = await tx.get(ref);
-        if (!oldSnap.exists || oldSnap.data().status !== 'active') throw new Error('SONG_NOT_EDITABLE');
-        const prior = oldSnap.data();
+        const prior = oldSnap.exists ? oldSnap.data() : null;
+        assertCatalogEditable(prior, expectedRevision);
         const updated = { ...prior, ...body };
         if (!updated.title?.trim()) throw new Error('MISSING_TITLE');
         const identity = extractSongIdentity({
@@ -107,6 +102,7 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
         const writeHistory = changedFields.length ? await prepareGlobalRevisionHistory(tx, ref, prior, admin.firestore.FieldValue.serverTimestamp()) : () => {};
         const patch = {
           ...body,
+          ...(freshnessStatus !== undefined ? { freshness: { ...(prior.freshness || {}), status: freshnessStatus, source: 'manual', manualResetAt: new Date().toISOString() } } : {}),
           musicIdentity: ensureMusicIdentity(ref.id, updated),
           revision,
           ...buildGlobalSongSearchFields(updated),
@@ -128,15 +124,53 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
           tx.delete(oldUniqueKey);
         }
         tx.set(logRef, { action: 'edit_global_song', songId: ref.id, actorUid,
-          fields: Object.keys(body), changedFields, previousRevision, revision,
+          fields: Object.keys(rawBody), changedFields, previousRevision, revision,
           timestamp: admin.firestore.FieldValue.serverTimestamp() });
       });
       return res.json({ success: true });
     } catch (err: any) {
-      if (['SONG_NOT_EDITABLE', 'DUPLICATE_GLOBAL_SONG', 'MISSING_TITLE', 'HISTORY_CONFLICT'].includes(err?.message))
+      if (['SONG_NOT_EDITABLE', 'DUPLICATE_GLOBAL_SONG', 'MISSING_TITLE', 'HISTORY_CONFLICT', 'GLOBAL_REVISION_CHANGED'].includes(err?.message))
         return res.status(409).json({ error: err.message });
       console.error('[CurationCatalog] update failed', err);
       return res.status(500).json({ error: 'GLOBAL_SONG_UPDATE_FAILED' });
+    }
+  });
+
+  // Bounded metadata batches, authorized and audited. Language here means
+  // correction of a label, not creation of a translated lyric.
+  app.post('/api/curation/global-songs/bulk-metadata', requireRole, async (req: any, res: any) => {
+    if (!db) return res.status(503).json({error:'DB_UNAVAILABLE'});
+    const actorUid = req.ecosystemContext?.uid;
+    if (!actorUid || !VALID_ECOSYSTEM_ROLES.includes(req.ecosystemContext?.systemRole)) return res.status(403).json({error:'FORBIDDEN'});
+    let request;
+    try { request = parseCatalogMetadata(req.body); }
+    catch (err: any) { return res.status(400).json({error:err.message}); }
+    try {
+      const {ids,language,freshnessStatus} = request;
+      const count = await db.runTransaction(async (tx: any) => {
+        const refs = ids.map(id => db.collection('globalSongs').doc(id));
+        const snaps = await Promise.all(refs.map(ref => tx.get(ref)));
+        const prepared = await Promise.all(refs.map(async (ref,index) => {
+          const prior = snaps[index].exists ? snaps[index].data() : null;
+          const previousRevision = normalizePublishedRevision(prior?.revision);
+          assertCatalogEditable(prior,previousRevision);
+          const changed = language !== undefined && prior.language !== language;
+          const stamp = admin.firestore.FieldValue.serverTimestamp();
+          const writeHistory = changed ? await prepareGlobalRevisionHistory(tx,ref,prior,stamp) : () => {};
+          return {ref,prior,previousRevision,changed,stamp,writeHistory};
+        }));
+        for (const item of prepared) {
+          item.writeHistory();
+          const patch = language !== undefined ? {language, ...buildGlobalSongSearchFields({...item.prior,language}), revision:item.previousRevision + (item.changed ? 1 : 0), musicIdentity:ensureMusicIdentity(item.ref.id,item.prior)} : {freshness:{...(item.prior.freshness || {}),status:freshnessStatus,source:'manual',manualResetAt:new Date().toISOString()}};
+          tx.update(item.ref,{...patch,updatedAt:item.stamp,updatedBy:actorUid});
+          tx.set(db.collection('globalCurationAudit').doc(),{action:'edit_global_song_metadata',songId:item.ref.id,actorUid,fields:[language !== undefined ? 'language' : 'freshness'],previousRevision:item.previousRevision,revision:item.previousRevision+(item.changed?1:0),timestamp:item.stamp});
+        }
+        return prepared.length;
+      });
+      return res.json({success:true,updatedCount:count});
+    } catch (err: any) {
+      if (['HISTORY_CONFLICT','SONG_NOT_EDITABLE'].includes(err?.message)) return res.status(409).json({error:err.message});
+      return res.status(500).json({error:'GLOBAL_SONG_UPDATE_FAILED'});
     }
   });
 

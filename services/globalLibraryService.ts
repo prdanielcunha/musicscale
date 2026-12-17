@@ -1,5 +1,5 @@
 import { libraryCursor } from '../utils/libraryCursor';
-import { collection, doc, query, getDocs, getDoc, setDoc, addDoc, updateDoc, where, limit, startAfter, orderBy, DocumentData, QueryDocumentSnapshot, serverTimestamp, increment, writeBatch, getCountFromServer } from 'firebase/firestore';
+import { collection, doc, query, getDocs, getDoc, setDoc, addDoc, updateDoc, where, limit, startAfter, orderBy, DocumentData, QueryDocumentSnapshot, serverTimestamp, increment, getCountFromServer } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import type { GlobalSong, SongSubmission, Song, FreshnessMetadata } from '../types';
 import { 
@@ -40,36 +40,25 @@ export const deleteGlobalSong = async (songId: string, systemRole: string, isMil
   if (!response.ok || !result.results?.some((r: any) => r.id === songId && ['archived','already_inactive'].includes(r.status))) throw new Error('ARCHIVE_FAILED');
 };
 
-export const updateGlobalSong = async (songId: string, payload: Partial<GlobalSongPayload>, systemRole: string, isMillionsnestAdmin?: boolean) => {
+async function catalogWrite(path: string, method: 'PATCH' | 'POST', body: Record<string, unknown>) {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error('AUTH_REQUIRED');
+  const response = await fetch(path, { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const result = await response.json();
+  if (!response.ok || result.success !== true) throw new Error(result.error || 'GLOBAL_SONG_UPDATE_FAILED');
+  return result;
+}
+
+export const updateGlobalSong = async (songId: string, payload: Partial<GlobalSongPayload>, systemRole: string, isMillionsnestAdmin?: boolean, expectedRevision = 1) => {
   if (systemRole !== 'ceo' && systemRole !== 'admin' && systemRole !== 'global_admin' && !isMillionsnestAdmin) throw new Error('Permission denied');
-  const docRef = doc(db, GLOBAL_SONGS_COLLECTION, songId);
-
-  const updateData: any = { ...payload, lastModifiedAt: serverTimestamp() };
-  
-  if (payload.title) {
-    updateData.normalizedTitle = payload.title.toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // Never spread a local Song object (private fields, owner IDs, metadata)
+  // into the globally readable catalog.
+  const body: Record<string, unknown> = { expectedRevision };
+  for (const field of ['title','artist','key','bpm','lyrics','chords','language','chordsUrl','videoUrl'] as const) {
+    if (payload[field] !== undefined) body[field] = payload[field];
   }
-  if (payload.artist) {
-    updateData.normalizedArtist = payload.artist.toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  }
-
-  if (payload.freshness) {
-    const nowIso = new Date().toISOString();
-    updateData.freshness = {
-      status: payload.freshness.status || 'default',
-      source: 'manual',
-      manualResetAt: nowIso
-    };
-  }
-
-  const existingDoc = await getDoc(docRef);
-  if (existingDoc.exists()) {
-    const combinedData = { ...existingDoc.data(), ...updateData };
-    const searchFields = buildGlobalSongSearchFields(combinedData);
-    Object.assign(updateData, searchFields);
-  }
-
-  await updateDoc(docRef, updateData);
+  if (payload.freshness?.status) body.freshnessStatus = payload.freshness.status;
+  await catalogWrite('/api/curation/global-songs/' + encodeURIComponent(songId), 'PATCH', body);
 };
 
 export function mergeGlobalSearchCandidates(candidatesList: GlobalSong[], searchTerm: string): GlobalSong[] {
@@ -427,22 +416,9 @@ export const updateGlobalSongFreshnessInBatch = async (
     throw new Error('Permission denied');
   }
 
-  const nowIso = new Date().toISOString();
-  // Safe chunk size for Firestore batches
-  const chunkSize = 500;
+  const chunkSize = 25;
   for (let i = 0; i < songIds.length; i += chunkSize) {
-    const chunk = songIds.slice(i, i + chunkSize);
-    const batch = writeBatch(db);
-    for (const songId of chunk) {
-      const docRef = doc(db, GLOBAL_SONGS_COLLECTION, songId);
-      batch.update(docRef, {
-        'freshness.status': status,
-        'freshness.source': 'manual',
-        'freshness.manualResetAt': nowIso,
-        lastModifiedAt: serverTimestamp()
-      });
-    }
-    await batch.commit();
+    await catalogWrite('/api/curation/global-songs/bulk-metadata','POST',{ids:songIds.slice(i,i+chunkSize),freshnessStatus:status});
   }
 };
 
@@ -456,17 +432,8 @@ export const updateGlobalSongLanguageInBatch = async (
     throw new Error('Permission denied');
   }
 
-  const chunkSize = 500;
+  const chunkSize = 25;
   for (let i = 0; i < songIds.length; i += chunkSize) {
-    const chunk = songIds.slice(i, i + chunkSize);
-    const batch = writeBatch(db);
-    for (const songId of chunk) {
-      const docRef = doc(db, GLOBAL_SONGS_COLLECTION, songId);
-      batch.update(docRef, {
-        language,
-        lastModifiedAt: serverTimestamp()
-      });
-    }
-    await batch.commit();
+    await catalogWrite('/api/curation/global-songs/bulk-metadata','POST',{ids:songIds.slice(i,i+chunkSize),language});
   }
 };

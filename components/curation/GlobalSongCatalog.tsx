@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 
 type SongRow = {
-  id: string; title: string; artist: string; key: string; bpm: number | null;
+  id: string; title: string; artist: string; key: string; bpm: number | null; revision: number;
   lyrics: string; chords: string; organizationId: string; organizationName: string;
   addedBy: string; addedByUid: string; publicationMethod: string; addedAt: string | null;
 };
@@ -142,7 +142,7 @@ export function GlobalSongCatalog() {
       await request('/api/curation/global-songs/' + encodeURIComponent(editing.id), {
         method: 'PATCH',
         body: JSON.stringify({
-          title: editing.title, artist: editing.artist, key: editing.key,
+          expectedRevision: editing.revision, title: editing.title, artist: editing.artist, key: editing.key,
           bpm: editing.bpm, lyrics: editing.lyrics, chords: editing.chords
         })
       });

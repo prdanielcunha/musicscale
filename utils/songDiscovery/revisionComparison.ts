@@ -7,7 +7,7 @@ const sections = (value: unknown) => Array.isArray(value) ? value.filter(v => ty
 
 /** Exact editable global fields; admin edits and local changes have different semantics. */
 export function changedPublishedFields(before: SongContent, after: SongContent): string[] {
-  const fields = ['title', 'artist', 'lyrics', 'chords', 'key'] as const;
+  const fields = ['title', 'artist', 'lyrics', 'chords', 'key', 'language', 'chordsUrl', 'videoUrl'] as const;
   const changed: string[] = fields.filter(field => !sameText(before[field], after[field]));
   if ((before.bpm ?? null) !== (after.bpm ?? null)) changed.push('bpm');
   return changed;

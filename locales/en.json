@@ -1703,6 +1703,7 @@
     "confirm_delete_title": "Delete Song?",
     "confirm_delete_desc": "Are you sure you want to delete '{{title}}' from the Living Library? This action cannot be undone.",
     "confirm_delete_global": "Archive '{{title}}' from the Living Library? Local repertoires will be preserved.",
+    "catalog_edit_failed": "Could not save the change. Refresh the catalog before trying again.",
     "archive_error": "Could not archive the song.",
     "catalog_unavailable": "A selected song is no longer available. The catalog has been refreshed.",
     "invalid_catalog_selection": "Select up to 200 distinct songs per operation.",

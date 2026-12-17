@@ -734,6 +734,7 @@ export default function LibraryPage() {
           songData as any,
           userProfile.systemRole,
           true,
+          songToEdit.revision ?? 1,
         );
       } else {
         if (options.saveToGlobalLibrary) {
@@ -749,6 +750,7 @@ export default function LibraryPage() {
       reloadData();
     } catch (e) {
       logger.error("Error saving global song", e);
+      showToast(t('library.catalog_edit_failed'), 'error');
     }
   };
 
