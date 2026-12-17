@@ -1,3 +1,4 @@
+import { relationReviewToken } from './libraryWorkRelations.js';
 import { parseCatalogEdit, assertCatalogEditable, parseCatalogMetadata } from './libraryCatalogEditPolicy.js';
 import { VALID_ECOSYSTEM_ROLES } from './ecosystemAuth.js';
 import { prepareGlobalRevisionHistory } from './libraryRevisionHistory.js';
@@ -36,6 +37,8 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
           id: doc.id, title: data.title || '', artist: data.artist || '',
           key: data.key || 'C', bpm: data.bpm ?? null, revision: normalizePublishedRevision(data.revision),
           lyrics: data.lyrics || '', chords: data.chords || '',
+          language: data.language || 'unknown', workId: data.musicIdentity?.workId || null,
+          identityResolution: data.musicIdentity?.resolution || 'provisional', relationToken: relationReviewToken(doc.id,data),
           organizationId: origin.organizationId || '',
           organizationName: names.get(origin.organizationId) || origin.organizationId || '',
           addedBy: origin.userName || '', addedByUid: origin.userId || '',

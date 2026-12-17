@@ -1,5 +1,6 @@
 export const curationTranslations = {
   pt: {
+    relations: {"link":"Relacionar duas músicas","work":"Obra","provisional":"Provisória","verified":"Verificada","explain":"Confirme que são a mesma composição. A obra de destino será preservada; somente uma raiz provisória isolada pode ser vinculada. Letras, cifras, versões e repertórios não serão mesclados. Isso não comprova direitos autorais.","target":"Obra de destino","source":"Música a vincular","swap":"Inverter direção","kind":"Tipo de relação","same_work":"Mesma composição","translation":"Tradução","interpretation":"Interpretação","arrangement":"Arranjo","confirm":"Confirmar vínculo","success":"Relação musical registrada."},
     revisions: {
       "title": "Músicas atualizadas",
       "subtitle": "Revise melhorias musicais sem alterar os repertórios locais.",
@@ -181,6 +182,7 @@ export const curationTranslations = {
     loadMore: "Carregar Mais"
   },
   en: {
+    relations: {"link":"Relate two songs","work":"Work","provisional":"Provisional","verified":"Verified","explain":"Confirm these are the same composition. The target work is preserved; only an isolated provisional root can be linked. Lyrics, charts, versions and repertoires are not merged. This is not proof of rights.","target":"Target work","source":"Song to link","swap":"Reverse direction","kind":"Relation type","same_work":"Same composition","translation":"Translation","interpretation":"Interpretation","arrangement":"Arrangement","confirm":"Confirm link","success":"Music relation recorded."},
     revisions: {
       "title": "Updated songs",
       "subtitle": "Review musical improvements without changing local repertoires.",
@@ -362,6 +364,7 @@ export const curationTranslations = {
     loadMore: "Load More"
   },
   es: {
+    relations: {"link":"Relacionar dos canciones","work":"Obra","provisional":"Provisional","verified":"Verificada","explain":"Confirma que es la misma composición. Se conserva la obra de destino; solo se puede vincular una raíz provisional aislada. No se fusionan letras, acordes, versiones ni repertorios. Esto no acredita derechos.","target":"Obra de destino","source":"Canción a vincular","swap":"Invertir dirección","kind":"Tipo de relación","same_work":"Misma composición","translation":"Traducción","interpretation":"Interpretación","arrangement":"Arreglo","confirm":"Confirmar vínculo","success":"Relación musical registrada."},
     revisions: {
       "title": "Canciones actualizadas",
       "subtitle": "Revisa mejoras musicales sin modificar los repertorios locales.",

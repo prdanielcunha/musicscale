@@ -761,6 +761,10 @@ service cloud.firestore {
     }
 
     // Metadata-only revision queue; access exclusively through trusted backend.
+    match /globalLibraryWorkAliases/{workId} {
+      allow read, write: if false;
+    }
+
     match /globalLibraryRevisionProposals/{proposalId} {
       allow read, write: if false;
     }
