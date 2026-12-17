@@ -48,6 +48,11 @@ test('repertoire key save survives next and previous; favorites are shared acros
     await expect(key).toHaveAttribute('data-musical-note',/^(C#|Db)$/);
     // The repertoire-only command must not modify the explicit shared scale key.
     expect((await scale.get()).data()?.songSettings[first.id].key).toBe('C');
+    page.once('dialog', dialog => dialog.accept());
+    const close = reader.getByTestId('close-chords-viewer');
+    if (!(await close.isVisible())) await scroll.getByText('Linha sintética de confirmação',{exact:true}).click();
+    await close.click();
+    await expect(reader).toBeHidden();
     await page.goto('/songs');
     const favorite = page.getByTestId('favorite-song-'+first.id);
     await expect(favorite).toHaveAttribute('aria-pressed','false');
