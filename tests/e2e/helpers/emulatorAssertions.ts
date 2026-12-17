@@ -208,7 +208,9 @@ export async function seedPastScaleForResponsiveClone(projectName: string) {
   const id = `scale_responsive_clone_${projectName}`;
   const ref = db.collection('scales').doc(id);
   const date = new Date();
-  date.setDate(date.getDate() - 1);
+  // Leave a full timezone buffer between the runner and browser local dates.
+  // UTC runners just after midnight can otherwise seed the browser's TODAY.
+  date.setUTCDate(date.getUTCDate() - 3);
   const pastDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   await ref.set({
     ...source,
