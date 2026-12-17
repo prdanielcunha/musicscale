@@ -223,6 +223,10 @@ describe('CurationApprovalHttpHandler', () => {
 });
 
 describe('CurationApprovalService', () => {
+    it('rejects automatic publication even with curation access, before database access', async () => {
+        const service = new CurationApprovalService({ db: {}, admin: {}, logger: {} });
+        await expect(service.approve({ candidateId: 'c1', occurrenceId: 'o1', idempotencyKey: 'auto1', decodedToken: { uid: 'system', hasCurationAccess: true }, automated: true })).rejects.toMatchObject({ code: 'CURATION_ACCESS_DENIED', httpStatus: 403 });
+    });
     it('tentar reatribuir transaction.get lança OVERRIDE_FORBIDDEN', async () => {
         await expect(mockDb.runTransaction(async (t: any) => {
             t.get = () => {};
