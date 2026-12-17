@@ -768,6 +768,7 @@
     }
   },
   "songs": {
+    "contentRightsNotice": "By saving, you take responsibility for content you enter, import or generate using artificial intelligence and declare that you have the rights or permissions required to use and share it. Content may become part of the Living Library after review and may be removed following a legitimate request from the rights holders.",
     "repertoire_summary": "Repertoire summary",
     "catalog_search_placeholder": "Search by title, artist, or lyrics…",
     "neverPlayed": "Never played",

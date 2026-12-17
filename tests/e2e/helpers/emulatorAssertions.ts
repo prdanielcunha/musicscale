@@ -1,3 +1,4 @@
+import { previousSaoPauloCalendarDate } from './pastScaleFixtureDate';
 import admin from 'firebase-admin';
 import { buildGlobalSongSearchFields, normalizeSearchText } from '../../../utils/searchEngine';
 
@@ -207,9 +208,7 @@ export async function seedPastScaleForResponsiveClone(projectName: string) {
   const source = original.data()!;
   const id = `scale_responsive_clone_${projectName}`;
   const ref = db.collection('scales').doc(id);
-  const date = new Date();
-  date.setDate(date.getDate() - 1);
-  const pastDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const pastDate = previousSaoPauloCalendarDate(new Date());
   await ref.set({
     ...source,
     id,

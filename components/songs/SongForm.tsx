@@ -1,3 +1,4 @@
+import SongContentRightsNotice from './SongContentRightsNotice';
 // FIX: Implemented the SongForm component for adding and editing songs.
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -470,6 +471,8 @@ const SongForm: React.FC<SongFormProps> = ({
           <p className="text-xs text-slate-500">{organization?.name || 'Sua equipe'} · Envio automático à Biblioteca Viva para verificação de duplicidades.</p>
         </div>
       </div>
+
+      <SongContentRightsNotice />
 
       <div className="flex justify-end space-x-2 pt-4 border-t border-slate-200 dark:border-gray-700">
         <Button type="button" variant="secondary" onClick={onClose}>
