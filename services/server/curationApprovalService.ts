@@ -22,7 +22,7 @@ export interface CurationApprovalParams {
     occurrenceId: string;
     idempotencyKey: string;
     decodedToken: { uid: string; hasCurationAccess?: boolean; [key: string]: any };
-    /** Trusted server-only automatic approval. */
+    /** Legacy callers are explicitly denied automatic publication. */
     automated?: boolean;
 }
 
@@ -84,6 +84,10 @@ export class CurationApprovalService {
             throw new CurationError('CURATION_ACCESS_DENIED', 'Acesso de curadoria negado no serviço.', 403);
         }
 
+        if (params.automated) {
+            throw new CurationError('CURATION_ACCESS_DENIED', 'Publicação exige aprovação humana autorizada.', 403);
+        }
+
         const candidateRef = db.collection('globalLibraryCandidates').doc(safeCandidateId);
         const occurrenceRef = candidateRef.collection('occurrences').doc(safeOccurrenceId);
         const reviewLogsCollection = candidateRef.collection('reviewLogs');
@@ -103,13 +107,6 @@ export class CurationApprovalService {
                     return { success: true, alreadyApproved: true, globalSongId: candidateData.resultingGlobalSongId };
                 }
                 throw new CurationError('IDEMPOTENCY_CONFLICT', 'Candidata já foi aprovada por outra requisição.', 409);
-            }
-            if (params.automated && (
-                candidateData.classification !== 'likely_unique' ||
-                candidateData.occurrenceCount !== 1 ||
-                (candidateData.analysisSummary?.warningCodes || []).length > 0
-            )) {
-                throw new CurationError('CANDIDATE_STATE_INVALID', 'Publicação automática exige candidata inédita e verificável.', 409);
             }
             if (!['pending_review', 'likely_unique'].includes(candidateData.status)) {
                 throw new CurationError('CANDIDATE_STATE_INVALID', `Estado da candidata não permite aprovação. (Estado atual: ${candidateData.status})`, 400);
@@ -293,7 +290,7 @@ export class CurationApprovalService {
                 normalizedArtists: safeCanonical.normalizedArtists,
                 createdAt: admin.firestore.FieldValue.serverTimestamp(),
                 createdBy: safeUid,
-                publicationMethod: params.automated ? 'automatic_curation' : 'manual_curation',
+                publicationMethod: 'manual_curation',
                 contribution: {
                     organizationId: occData.source?.organizationId || '',
                     songId: occData.source?.songId || '',
@@ -335,7 +332,7 @@ export class CurationApprovalService {
                 const serverTimestamp = admin.firestore.FieldValue.serverTimestamp();
                 const logData = {
                     eventType: 'approved',
-                    actorType: params.automated ? 'system' : 'admin',
+                    actorType: 'admin',
                     actorId: safeUid,
                     resultingGlobalSongId: globalSongRef.id,
                     schemaVersion: 1,
@@ -346,7 +343,7 @@ export class CurationApprovalService {
                         sourceSongId: occData.source?.songId || null,
                         sourceCandidateId: safeCandidateId,
                     },
-                    action: params.automated ? 'automatically_approved_as_unique' : 'approved_as_new',
+                    action: 'approved_as_new',
                     actorUid: safeUid,
                     createdAt: serverTimestamp
                 };
