@@ -1,3 +1,4 @@
+import { registerLibraryRevisionReview } from './services/server/libraryRevisionReview.js';
 import { operationFromEvent } from './utils/operationTelemetry.js';
 import songScoresRouter from './services/server/songScores.js';
 import { applyEcosystemEntitlements } from './services/effectiveEntitlements.js';
@@ -4732,6 +4733,7 @@ app.post(
   });
 
   registerGlobalCurationCatalog(app, db, admin, requireEcosystemRole);
+  registerLibraryRevisionReview(app, db, admin, requireEcosystemRole);
 
   app.post("/api/curation/approve", requireEcosystemRole, async (req: any, res: any) => {
     try {

@@ -744,6 +744,9 @@ service cloud.firestore {
     match /globalSongs/{id} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated() && isSystemAdmin();
+      match /revisions/{revisionId} {
+        allow read, write: if false;
+      }
     }
 
     // Global curation: the Hub's canonical global roles only. Organization
