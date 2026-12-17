@@ -193,7 +193,7 @@ export function registerLibraryRevisionReview(app: any, db: any, admin: any, req
     const id = req.params.id;
     const { proposalRevision, basis, evidenceRef, validUntil } = req.body || {};
     if (!proposalId(id) || !positiveRevision(proposalRevision) || !bases.has(basis) ||
-        typeof evidenceRef !== 'string' || !/^[\w.:\/-]{3,200}$/.test(evidenceRef) ||
+        typeof evidenceRef !== 'string' || !/^[\w.:-]{3,200}$/.test(evidenceRef) ||
         (validUntil !== null && (!Number.isSafeInteger(validUntil) || validUntil <= Date.now()))) fail(400, 'INVALID_RIGHTS_EVIDENCE');
     await db.runTransaction(async (tx: any) => {
       const { ref, p, source, target } = await readLive(tx, db, id, proposalRevision);
