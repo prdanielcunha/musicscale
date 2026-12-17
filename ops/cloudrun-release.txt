@@ -1,3 +1,6 @@
+MusicScale 0.13.2-beta.0 — 16/12/2026
+Publicar API de próximas escalas pessoais do Connect (#679) antes do Hosting. Verificar autorização, limite de dez resultados, escopo e revisão servida. Sem mudanças de IAM, Rules ou billing.
+
 MusicScale 0.11.7-beta.0 — 15/12/2026
 Sincronizar versão do servidor e cliente; validar prontidão da API e IAM inalterado antes do Hosting. Publicar após QA integral. Functions têm workflow separado e verificação própria.
 
