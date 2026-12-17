@@ -1,3 +1,4 @@
+import { RelatedVersionApproval } from './RelatedVersionApproval';
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -592,6 +593,10 @@ export const CandidateDetailsModal: React.FC<CandidateDetailsModalProps> = ({ ca
 
                             {activeTab === 'matches' && (
                                 <div className="p-6 space-y-4 animate-fade-in">
+                                    {details?.status==='pending_review' && details.occurrenceCount===1 && activeOccurrenceId && occurrences[0]?.discovery?.sourceSnapshotDigest &&
+                                        <RelatedVersionApproval candidateId={candidateId!} occurrenceId={activeOccurrenceId} reviewedSourceDigest={occurrences[0].discovery.sourceSnapshotDigest}
+                                            matchIds={[...new Set<string>(matches.map(m=>m.globalSongId).filter((v:any)=>typeof v==='string'&&v))]}
+                                            onApproved={()=>{setDetails(prev=>prev?{...prev,status:'approved'}:null);setApproveSuccess(true);onApproveSuccess?.(candidateId!);}} />}
                                     {matches.length === 0 ? (
                                         <div className="text-center py-12 text-slate-400 font-medium">{t('curation.modals.candidate.empty.matches')}</div>
                                     ) : (

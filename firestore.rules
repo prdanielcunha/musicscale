@@ -766,6 +766,9 @@ service cloud.firestore {
     match /globalLibraryRightsCases/{caseId} {
       allow read, write: if false;
     }
+    match /globalLibraryRightsGrants/{globalSongId} {
+      allow read, write: if false;
+    }
     match /globalLibraryRightsBlocks/{fingerprint} {
       allow read, write: if false;
     }

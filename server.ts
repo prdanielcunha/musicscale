@@ -1,3 +1,4 @@
+import { registerLibraryRelatedPublication } from './services/server/libraryRelatedPublication.js';
 import { registerLibrarySyncPreview } from './services/server/librarySyncPreview.js';
 import { registerLibraryRightsRestriction } from './services/server/libraryRightsRestriction.js';
 import { assertNoRightsRestriction, isRightsRestricted } from './services/server/libraryRightsGuard.js';
@@ -4758,6 +4759,7 @@ app.post(
   registerPendingCandidateRefresh(app, db, admin, requireEcosystemRole);
   registerLibraryRightsRestriction(app, db, admin, requireEcosystemRole);
   registerLibrarySyncPreview(app, db, auth, resolveOrganizationAuthorization, () => admin.firestore.FieldValue.serverTimestamp());
+  registerLibraryRelatedPublication(app, db, admin, requireEcosystemRole);
 
   app.post("/api/curation/approve", requireEcosystemRole, async (req: any, res: any) => {
     try {
