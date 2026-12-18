@@ -1,4 +1,13 @@
 {
+  "songFavorites": {
+    "title": "Favorites",
+    "add": "Add to favorites",
+    "remove": "Remove from favorites",
+    "all": "All",
+    "device": "Personal favorites on this device",
+    "empty": "No favorites found",
+    "emptyHint": "Mark songs with the heart or adjust your filters."
+  },
   "ambientAppearance": {"title":"Background appearance","description":"Choose your theme and ambient color. MusicScale softens the tint for comfortable reading. Preferences are saved on this device.","color":"Ambient color","reset":"Restore MusicScale default","mode":"Theme","dark":"Dark","light":"Light"},
   "supportReport": {
     "title": "Support summary",

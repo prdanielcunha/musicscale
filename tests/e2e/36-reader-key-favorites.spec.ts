@@ -1,0 +1,78 @@
+import { test, expect } from './helpers/base';
+import { loginAsLeaderA } from './helpers/auth';
+import admin from 'firebase-admin';
+
+test('repertoire key save survives next and previous; favorites are shared across workspaces', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  if (!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST || '') ||
+      process.env.GCLOUD_PROJECT !== 'demo-musicscale') throw new Error('Local demo fixtures only.');
+  if (!admin.apps.length) admin.initializeApp({ projectId: 'demo-musicscale' });
+  const db = admin.firestore();
+  const first = db.collection('songs').doc('reader_saved_key_' + testInfo.project.name);
+  const second = db.collection('songs').doc('reader_saved_next_' + testInfo.project.name);
+  const scale = db.collection('scales').doc('reader_saved_scale_' + testInfo.project.name);
+  const fields = { organizationId:'org_a', artist:'Banda Sintética', key:'C', originalKey:'C', selectedKey:'C',
+    bpm:120, status:'active', tagIds:[], chordsUrl:'', videoUrl:'', createdAt:new Date().toISOString(), lastPlayed:null,
+    createdBy:{uid:'user_leader_a',displayName:'Líder A'}, metadata:{chordContentKey:'C'} };
+  const date = new Date(); date.setUTCDate(date.getUTCDate()+7);
+  try {
+    const batch = db.batch();
+    batch.set(first,{...fields,title:'Ensaio tom confirmado E2E',lyrics:'Linha sintética de confirmação',chords:'[Verso]\nC G Am F\nLinha sintética de confirmação'});
+    batch.set(second,{...fields,title:'Ensaio próxima música E2E',lyrics:'Outra linha sintética',chords:'[Verso]\nC G Am F\nOutra linha sintética'});
+    batch.set(scale,{organizationId:'org_a',title:'Escala tom salvo E2E',date:date.toISOString().split('T')[0],time:'19:00',startTime:'19:00',status:'published',
+      songIds:[first.id,second.id],songSettings:{[first.id]:{key:'C',bpm:120}},eventTypeId:'type_a',locationId:'loc_a',eventNameId:'name_a',
+      createdAt:admin.firestore.FieldValue.serverTimestamp(),createdBy:'user_leader_a'});
+    await batch.commit();
+    await loginAsLeaderA(page);
+    await page.goto('/scales/'+scale.id);
+    await page.getByTestId('performance-mode-button-'+first.id).click();
+    const reader = page.locator('[data-performance-mode="true"]');
+    const scroll = reader.getByTestId('chord-reader-scroll');
+    const key = reader.getByTestId('chords-viewer-transposed-key').locator('[data-musical-note]');
+    await expect(key).toHaveAttribute('data-musical-note','C');
+    await reader.getByRole('button',{name:'Subir 1 semitom',exact:true}).click();
+    await expect(key).toHaveAttribute('data-musical-note',/^(C#|Db)$/);
+    await reader.getByTestId('performance-save-actions').getByRole('button',{name:/^Salvar tom /i}).click();
+    await page.getByRole('dialog',{name:/Salvar/i}).getByRole('button',{name:/repertório/i}).click();
+    await expect.poll(async()=> (await first.get()).data()?.selectedKey).toMatch(/^(C#|Db)$/);
+    await expect(key).toHaveAttribute('data-musical-note',/^(C#|Db)$/);
+    const next = reader.getByTestId('performance-next-song');
+    if (!(await next.isVisible())) await scroll.getByText('Linha sintética de confirmação',{exact:true}).click();
+    await next.click();
+    await expect(scroll.getByText('Outra linha sintética',{exact:true})).toBeVisible();
+    await expect(key).toHaveAttribute('data-musical-note','C');
+    const previous = reader.getByTestId('performance-previous-song');
+    if (!(await previous.isVisible())) await scroll.getByText('Outra linha sintética',{exact:true}).click();
+    await previous.click();
+    await expect(scroll.getByText('Linha sintética de confirmação',{exact:true})).toBeVisible();
+    await expect(key).toHaveAttribute('data-musical-note',/^(C#|Db)$/);
+    // The repertoire-only command must not modify the explicit shared scale key.
+    expect((await scale.get()).data()?.songSettings[first.id].key).toBe('C');
+    page.once('dialog', dialog => dialog.accept());
+    const close = reader.getByTestId('close-chords-viewer');
+    if (!(await close.isVisible())) await scroll.getByText('Linha sintética de confirmação',{exact:true}).click();
+    await close.click();
+    await expect(reader).toBeHidden();
+    await page.goto('/songs');
+    const favorite = page.getByTestId('favorite-song-'+first.id);
+    await expect(favorite).toHaveAttribute('aria-pressed','false');
+    await favorite.click();
+    await expect(favorite).toHaveAttribute('aria-pressed','true');
+    await page.getByTestId('favorite-songs-filter').click();
+    await expect(page.getByTestId('song-card-'+first.id)).toBeVisible();
+    await expect(page.getByTestId('song-card-'+second.id)).toHaveCount(0);
+    for (const route of ['/chords','/lyrics']) {
+      await page.goto(route);
+      await expect(favorite).toHaveAttribute('aria-pressed','true');
+      await page.getByTestId('favorite-songs-filter').click();
+      await expect(favorite).toBeVisible();
+      await expect(page.getByTestId('favorite-song-'+second.id)).toHaveCount(0);
+    }
+    await favorite.click();
+    await expect(favorite).toHaveCount(0);
+    await page.goto('/songs');
+    await expect(favorite).toHaveAttribute('aria-pressed','false');
+  } finally {
+    const batch = db.batch(); batch.delete(scale); batch.delete(first); batch.delete(second); await batch.commit();
+  }
+});

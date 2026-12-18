@@ -18,6 +18,8 @@ import { AudioLines, ChevronLeft, ChevronRight, FileMusic, ListMusic, Pencil, Pi
 import { useToast } from "../../contexts/ToastContext";
 import { requestChordRepair } from "../../services/chordRepairClient";
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
+import { buildPerformanceSongKeyPatch, resolveReaderPerformanceKey, type ConfirmedReaderKey } from "../../utils/performanceSongKey";
+import { FavoriteSongButton } from "./FavoriteSongControls";
 import { areKeysEnharmonicallyEquivalent, isValidKey, resolveChordContentSourceKey, transposeChordDocument, validateChordContentKeyConsistency } from "../../utils/chordEngine";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -278,14 +280,30 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   const keySaveLock = useRef(false);
   const [savedKey, setSavedKey] = useState<string | null>(null);
   const [persistedScaleKey, setPersistedScaleKey] = useState<string | null>(null);
-  const operationScope = `${effectiveOrganizationId}:${song?.id}:${scaleContext?.scaleId || ''}`;
+  const operationScope = JSON.stringify([user?.uid, effectiveOrganizationId, scaleContext?.scaleId || '', song?.id]);
+  const [confirmedKeys, setConfirmedKeys] = useState<Record<string, ConfirmedReaderKey>>({});
+  const readerHasSong = !!song;
+  useEffect(() => { setConfirmedKeys({}); }, [user?.uid, effectiveOrganizationId, scaleContext?.scaleId, readerHasSong]);
+  const confirmed = confirmedKeys[operationScope];
+  const canonicalSong = librarySongs.find(item => item.id === song?.id && item.organizationId === effectiveOrganizationId);
+  const activeScale = scales.find(item => item.id === scaleContext?.scaleId && item.organizationId === effectiveOrganizationId);
+  const scaleKey = activeScale?.songSettings?.[song?.id || '']?.key;
+  // Keep a successful repertoire write visible while the live snapshot catches up.
+  const canonicalPerformanceSong = useMemo(() => {
+    const source = canonicalSong || song;
+    const pending = confirmed?.repertoire;
+    return source && pending && getEffectiveKey(source) === pending.expectedKey &&
+      (source.chords || '') === pending.expectedChords ? { ...source, ...pending.patch } : source;
+  }, [canonicalSong, song, confirmed]);
   const operationScopeRef = useRef(operationScope);
   operationScopeRef.current = operationScope;
   const canSaveScaleKey = !!(permissions?.manageScales || permissions?.['musicscale.scales.manage']);
   useEffect(() => { setSavedKey(null); setPersistedScaleKey(null); setKeySaveOpen(false); }, [song?.id, effectiveOrganizationId, scaleContext?.scaleId, isOpen]);
   const basePerformanceKey = useMemo(
-    () => song?.selectedKey || song?.key || song?.originalKey || "C",
-    [song?.selectedKey, song?.key, song?.originalKey],
+    () => resolveReaderPerformanceKey({ confirmedKey: confirmed?.key, scaleKey,
+      canonicalKey: canonicalPerformanceSong ? getEffectiveKey(canonicalPerformanceSong) : undefined,
+      snapshotKey: song ? getEffectiveKey(song) : undefined, scaleKnown: !scaleContext?.scaleId || !!activeScale }),
+    [confirmed?.key, scaleKey, canonicalPerformanceSong, song, scaleContext?.scaleId, activeScale],
   );
   const { liveSession, isLeader, changeKeyOverride } = useLiveWorshipSession(
     scaleContext?.scaleId,
@@ -1024,7 +1042,6 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     () => transposeChord(basePerformanceKey, transpose),
     [basePerformanceKey, transpose],
   );
-  const canonicalPerformanceSong = useMemo(() => librarySongs.find(item => item.id === song?.id) || song, [librarySongs, song]);
   const performanceChart = useMemo(() => canonicalPerformanceSong
     ? applyScaleSongSettings(canonicalPerformanceSong, { key: effectivePerformanceKey })
     : null, [canonicalPerformanceSong, effectivePerformanceKey]);
@@ -1073,7 +1090,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       if (canRepairChordKey) openKeyReview();
       return;
     }
-    const canonical = librarySongs.find(item => item.id === song.id);
+    const canonical = canonicalSong && canonicalPerformanceSong;
     if (!canonical || canonical.organizationId !== effectiveOrganizationId) {
       toast({ type: 'error', message: t('premiumV2.performance.keySaveError') });
       return;
@@ -1082,15 +1099,26 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     keySaveLock.current = true;
     setSavingKey(true);
     try {
+      const target = effectivePerformanceKey;
+      const expectedChords = canonical.chords || '';
+      const expectedRepertoireKey = getEffectiveKey(canonical);
+      const repertoire = scope === 'repertoire' ? {
+        expectedKey: expectedRepertoireKey, expectedChords,
+        patch: buildPerformanceSongKeyPatch(canonical, target),
+      } : confirmed?.repertoire;
       await api.savePerformanceSongKey({
-        songId: song.id, targetKey: effectivePerformanceKey, scope,
-        scaleId: scaleContext?.scaleId, expectedChords: canonical.chords || '',
-        expectedKey: scope === 'scale' ? persistedScaleKey || basePerformanceKey : getEffectiveKey(canonical),
+        songId: song.id, targetKey: target, scope,
+        scaleId: scaleContext?.scaleId, expectedChords,
+        expectedKey: scope === 'scale' ? confirmed?.scaleKey || persistedScaleKey || scaleKey ||
+          (activeScale ? expectedRepertoireKey : getEffectiveKey(song)) : expectedRepertoireKey,
       });
       if (operationScopeRef.current !== scopeAtStart) return;
-      const scaleKey = scales.find(item => item.id === scaleContext?.scaleId)?.songSettings?.[song.id]?.key;
-      setPersistedScaleKey(scope === 'scale' || !scaleKey ? effectivePerformanceKey : scaleKey);
-      setSavedKey(effectivePerformanceKey);
+      setConfirmedKeys(previous => ({ ...previous, [scopeAtStart]: {
+        key: target, scaleKey: scope === 'scale' ? target : confirmed?.scaleKey, repertoire,
+      } }));
+      setTranspose(0);
+      setPersistedScaleKey(scope === 'scale' || !scaleKey ? target : scaleKey);
+      setSavedKey(target);
       setKeySaveOpen(false);
       toast({ type: 'success', message: t('premiumV2.performance.keySaved') });
       void refreshData();
@@ -1353,6 +1381,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
               {isStagePadOpen ? 'PAD' : t('readerDesign.metronome')} <span aria-hidden="true">×</span>
             </button>
           )}
+          {!isEditing && !isStagePadOpen && !isStageMetronomeOpen && <FavoriteSongButton song={song} />}
           {onOpenLiveSearch && !isEditing && !isStagePadOpen && !isStageMetronomeOpen && (
             <button type="button" aria-label={t("premiumV2.liveSearch.title")} aria-haspopup="dialog"
               data-testid="chords-live-search" onClick={() => { setIsAutoScrolling(false); markControlsActivity(); onOpenLiveSearch(); }}

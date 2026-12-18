@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { applyScaleSongSettings } from '../../utils/scaleSongSettings';
-import { buildPerformanceSongKeyPatch } from '../../utils/performanceSongKey';
+import { buildPerformanceSongKeyPatch, resolveReaderPerformanceKey } from '../../utils/performanceSongKey';
 import { transposeChordDocument, validateTransposedPreview, validateChordContentKeyConsistency } from '../../utils/chordEngine';
 
 const song = {
@@ -73,5 +73,19 @@ describe('written key vs selected performance key', () => {
   it('flags a strong legacy mismatch without claiming chromatic harmony is invalid', () => {
     expect(validateChordContentKeyConsistency('C G Am F C G Am F', 'F#').status).toBe('MISMATCH');
     expect(validateChordContentKeyConsistency('C F D7 G C', 'C').status).not.toBe('MISMATCH');
+  });
+});
+
+describe('reader key after next and previous navigation', () => {
+  it('uses the latest repertoire key rather than an old navigation snapshot without an explicit override', () => {
+    expect(resolveReaderPerformanceKey({canonicalKey:'D', snapshotKey:'C', scaleKnown:true})).toBe('D');
+  });
+  it('preserves explicit scale settings until a successful save in this reading session', () => {
+    const input = {canonicalKey:'D', scaleKey:'C', snapshotKey:'C', scaleKnown:true};
+    expect(resolveReaderPerformanceKey(input)).toBe('C');
+    expect(resolveReaderPerformanceKey({...input, confirmedKey:'D'})).toBe('D');
+  });
+  it('uses the snapshot only while the scale is not hydrated', () => {
+    expect(resolveReaderPerformanceKey({canonicalKey:'D', snapshotKey:'C', scaleKnown:false})).toBe('C');
   });
 });
