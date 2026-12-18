@@ -1,8 +1,15 @@
+import { assertNoRightsRestriction, isRightsRestricted } from './libraryRightsGuard.js';
+import { ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
+import { isBulkImportEligibleCandidate } from '../../utils/curation/bulkImportEligibility.js';
 import * as crypto from 'node:crypto';
 import { Firestore, FieldValue } from 'firebase-admin/firestore';
 import { runSongDiscoveryProcessor } from './songDiscoveryProcessor.js';
 import { sanitizeFirestoreData } from './firestoreSanitizer.js';
 import { buildGlobalSongSearchFields } from '../../utils/searchEngine.js';
+
+// The legacy flat writer has no exact occurrence/revision review contract.
+// New nested candidates must use the canonical individual approval service.
+const requiresIndividualReview = (data: any) => Boolean(data?.snapshot || data?.canonicalIdentity || data?.schemaVersion);
 
 function normalizeSongIdentityValue(value: unknown): string {
     return typeof value === 'string'
@@ -78,6 +85,12 @@ export async function preVerifyCandidates(db: Firestore, target: string, candida
 
         const data = candDoc.data()!;
         
+        if (requiresIndividualReview(data) || !isBulkImportEligibleCandidate(data)) {
+            results.push({ candidateId: candId, title: data.title || '', artist: data.artist || '',
+                sourceOrganizationName: '', state: 'invalid_candidate',
+                reason: 'Revisão individual obrigatória para esta candidata.' });
+            continue;
+        }
         if (!data.title || !data.artist) {
              results.push({
                 candidateId: candId,
@@ -148,8 +161,8 @@ export async function bulkImportCandidates(db: Firestore, candidateIds: string[]
                     };
                 }
 
-                if (data.status !== 'pending_review' && data.status !== 'unresolved') {
-                    return { id: candId, status: 'ignored', reason: 'Status is not pending_review' };
+                if (requiresIndividualReview(data) || !isBulkImportEligibleCandidate(data)) {
+                    return { id: candId, status: 'ignored', reason: 'INDIVIDUAL_REVIEW_REQUIRED' };
                 }
 
                 const identity = buildBulkGlobalSongIdentity(data.title, data.artist);
@@ -157,6 +170,7 @@ export async function bulkImportCandidates(db: Firestore, candidateIds: string[]
                     return { id: candId, status: 'error', reason: 'Missing title or artist' };
                 }
 
+                await assertNoRightsRestriction(db,transaction,data);
                 const titleQuery = db.collection('globalSongs')
                     .where('normalizedTitle', '==', identity.normalizedTitle);
                 const sameTitleQuery = await transaction.get(titleQuery);
@@ -170,6 +184,7 @@ export async function bulkImportCandidates(db: Firestore, candidateIds: string[]
                 );
 
                 if (exactMatchDoc) {
+                    if(isRightsRestricted(exactMatchDoc.data())) return {id:candId,status:'ignored',reason:'RIGHTS_RESTRICTION_REVIEW_REQUIRED'};
                     const globalId = exactMatchDoc.id;
                     transaction.update(candRef, sanitizeFirestoreData({
                         classification: 'matched_existing',
@@ -187,6 +202,7 @@ export async function bulkImportCandidates(db: Firestore, candidateIds: string[]
 
                 if (deterministicGlobalSnap.exists) {
                     const existing = deterministicGlobalSnap.data()!;
+                    if(isRightsRestricted(existing)) return {id:candId,status:'ignored',reason:'RIGHTS_RESTRICTION_REVIEW_REQUIRED'};
                     const existingArtist = normalizeSongIdentityValue(
                         existing.normalizedArtist || existing.artist
                     );
@@ -231,6 +247,9 @@ export async function bulkImportCandidates(db: Firestore, candidateIds: string[]
                 payload.normalizedTitle = identity.normalizedTitle;
                 payload.normalizedArtist = identity.normalizedArtist;
                 payload.status = 'active';
+                payload.musicIdentity = ensureMusicIdentity(deterministicGlobalRef.id, payload);
+                payload.revision = 1;
+                payload.publicationMethod = 'legacy_manual_bulk_review';
                 payload.createdAt = Date.now();
                 payload.updatedAt = Date.now();
                 payload.importCount = data.occurrences?.length || data.occurrenceCount || 1;

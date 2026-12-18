@@ -1,8 +1,10 @@
+import { groupLibraryResults, isLibrarySongAvailable } from '../utils/libraryWorkGrouping';
 import { logger } from "../lib/logger";
 import React, { useState, useEffect, useMemo, useCallback, useRef, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth, useFeatures } from "../contexts/AuthContext";
+import { useCapability } from "../hooks/useCapability";
 import { useMusicScaleUsage, useMusicScaleEntitlements } from "../hooks/useMusicScaleEntitlements";
 import { entitlementsService } from "../services/entitlementsService";
 import {
@@ -166,7 +168,8 @@ const Popover: React.FC<{
 };
 
 export default function LibraryPage() {
-  const { user, userProfile, organization } = useAuth();
+  const { user, userProfile, organization, effectiveOrganizationId, isSupportMode } = useAuth();
+  const { hasCapability } = useCapability();
   const { t } = useTranslation();
   const { canAccessGlobalLibrary } = useFeatures();
   const { isEcosystemAdmin } = useEcosystemAdmin();
@@ -179,6 +182,7 @@ export default function LibraryPage() {
   const { allowance, loading: allowanceLoading, error: allowanceError, refreshAllowance } = useStarterPackAllowance();
   const [isStarterModalOpen, setIsStarterModalOpen] = useState(false);
   const hasAccess = canAccessGlobalLibrary();
+  const canContributeLocally = Boolean(organization?.id && organization.id === effectiveOrganizationId && !isSupportMode && hasCapability('musicscale.songs.edit') && api);
   const isProTrial =
     !isEcosystemAdmin &&
     entitlements?.plan === "pro" &&
@@ -536,6 +540,10 @@ export default function LibraryPage() {
           });
         } else if (result.errorCode === 'SUBSCRIPTION_INACTIVE') {
           showToast(result.errorMessage || t("premiumV2.library.subscriptionInactive", "Sua assinatura do MusicScale não está ativa."), "error");
+        } else if (result.errorCode === 'LIBRARY_SONG_UNAVAILABLE') {
+          setPreviewSong(null); loadSongs(true); showToast(t('library.catalog_unavailable'), 'error');
+        } else if (result.errorCode === 'INVALID_LIBRARY_SELECTION') {
+          showToast(t('library.invalid_catalog_selection'), 'error');
         } else {
           showToast(t("premiumV2.library.singleImportError", "Não foi possível importar a música. Tente novamente."), "error");
         }
@@ -641,6 +649,12 @@ export default function LibraryPage() {
           showToast(result.errorMessage || t("library.limit_exceeded", "Limite excedido."), "error");
         } else if (result.errorCode === 'SUBSCRIPTION_INACTIVE') {
           showToast(result.errorMessage || t("premiumV2.library.subscriptionInactive", "Sua assinatura do MusicScale não está ativa."), "error");
+        } else if (result.errorCode === 'LIBRARY_SONG_UNAVAILABLE') {
+          loadSongs(true); showToast(t('library.catalog_unavailable'), 'error');
+        } else if (result.errorCode === 'INVALID_LIBRARY_SELECTION') {
+          showToast(t('library.invalid_catalog_selection'), 'error');
+        } else {
+          showToast(t('library.import_error'), 'error');
         }
         return;
       }
@@ -724,21 +738,21 @@ export default function LibraryPage() {
           songData as any,
           userProfile.systemRole,
           true,
+          songToEdit.revision ?? 1,
         );
       } else {
-        if (options.saveToGlobalLibrary) {
-          await api.submitToGlobal(userProfile, songData);
-        }
-        if (options.saveToOrganization) {
-          await api.songs.create(songData as any);
-          refreshData();
-        }
+        if (!canContributeLocally || !options.saveToOrganization) throw new Error('LOCAL_CONTRIBUTION_NOT_ALLOWED');
+        // Only the current tenant repository is written. The normal ingestion
+        // pipeline creates a candidate; global publication requires curation.
+        await api.songs.create(songData as any);
+        refreshData();
       }
       setIsFormModalOpen(false);
       setSongToEdit(null);
       reloadData();
     } catch (e) {
       logger.error("Error saving global song", e);
+      showToast(t('library.catalog_edit_failed'), 'error');
     }
   };
 
@@ -750,7 +764,7 @@ export default function LibraryPage() {
     if (!userProfile) return;
     if (
       !window.confirm(
-        t("library.confirm_delete_global", "Tem certeza que deseja excluir '{{title}}' da Biblioteca Viva? Esta ação não pode ser desfeita.", { title: song.title })
+        t("library.confirm_delete_global", "Arquivar '{{title}}' da Biblioteca Viva? Os repertórios locais serão preservados.", { title: song.title })
       )
     )
       return;
@@ -760,7 +774,8 @@ export default function LibraryPage() {
       setSongs((prev) => prev.filter((s) => s.id !== song.id));
       getGlobalLibraryMetrics().then(setMetrics).catch(console.error);
     } catch (err: any) {
-      logger.error("Error deleting global song", err);
+      logger.error("Error archiving global song", err);
+      showToast(t('library.archive_error'), 'error');
     }
   };
 
@@ -775,6 +790,7 @@ export default function LibraryPage() {
   const processedSongsWithMatch = useMemo(() => {
     let list = songs;
 
+    list = list.filter(song => isLibrarySongAvailable(song));
     // Filters
     if (activeFilter === "completa") {
       list = list.filter((s) => !!s.lyrics?.trim() && !!s.chords?.trim());
@@ -813,6 +829,7 @@ export default function LibraryPage() {
     return results;
   }, [songs, searchTerm, activeFilter, sortBy, importedIds, searchIndex]);
 
+  const groupedSongsWithMatch = useMemo(() => groupLibraryResults(processedSongsWithMatch), [processedSongsWithMatch]);
   const processedSongs = useMemo(() => processedSongsWithMatch.map(r => r.song), [processedSongsWithMatch]);
 
 
@@ -851,16 +868,17 @@ export default function LibraryPage() {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 animate-fade-in-up w-full">
               <div className="w-full sm:w-auto flex flex-col sm:flex-row bg-black/5 dark:bg-white/[0.03] p-1.5 rounded-[22px] sm:rounded-[20px] items-stretch sm:items-center gap-1 border border-black/10 dark:border-white/[0.08] backdrop-blur-xl">
                 <Button
-                  onClick={() => setIsImportModalOpen(true)}
+                  onClick={() => navigate('/backup')}
                   variant="ghost"
                   className="w-full sm:w-auto flex-1 justify-center text-[12px] h-12 font-bold uppercase tracking-wider px-4 sm:px-5 hover:bg-white dark:hover:bg-white/10 rounded-[16px] transition-all text-slate-700 dark:text-slate-300 min-w-0"
                 >
                   <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-2 flex-shrink-0 opacity-70" />
-                  <span className="text-center">{t("library.import_file", "Importar Arquivo")}</span>
+                  <span className="text-center">{t('library.restore_local_backup')}</span>
                 </Button>
                 <div className="h-[1px] w-full sm:h-6 sm:w-[1px] bg-black/10 dark:bg-white/10 my-1 sm:my-0 sm:mx-1 flex-shrink-0"></div>
                 <Button
                   onClick={() => setIsAiModalOpen(true)}
+                  disabled={!canContributeLocally}
                   variant="ghost"
                   className="group relative w-full sm:w-auto flex-1 justify-center text-[12px] h-12 font-bold uppercase tracking-wider px-4 sm:px-5 hover:bg-white/50 dark:hover:bg-white/5 rounded-[16px] transition-all min-w-0 overflow-hidden"
                 >
@@ -870,7 +888,7 @@ export default function LibraryPage() {
                   <Sparkles className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 mr-2 flex-shrink-0 text-indigo-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors" />
                   
                   <span className="text-center relative z-10 bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400 bg-clip-text text-transparent group-hover:from-indigo-500 group-hover:to-purple-500 transition-colors">
-                    {t("library.create_ai", "Criar por IA")}
+                    {t('library.contribute_ai')}
                   </span>
                   
                   {/* Expanding line effect on hover */}
@@ -879,18 +897,20 @@ export default function LibraryPage() {
               </div>
 
               <Button
-                onClick={() => setIsFormModalOpen(true)}
+                onClick={() => { setSongToEdit(null); setIsFormModalOpen(true); }}
+                disabled={!canContributeLocally}
                 variant="primary"
                 className="relative overflow-hidden bg-indigo-600 hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white shadow-[0_8px_30px_rgba(79,70,229,0.3)] text-[12px] h-[60px] px-8 rounded-[20px] font-black uppercase tracking-widest border border-indigo-700/50 dark:border-indigo-400/30 transition-all active:scale-[0.98] group"
               >
                 <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none"></div>
                 <div className="flex items-center relative z-10 w-full justify-center">
                   <Plus className="w-4 h-4 mr-2" />
-                  <span>{t("library.create_global", "Criar Música Global")}</span>
+                  <span>{t('library.contribute_manual')}</span>
                 </div>
               </Button>
             </div>
           )}
+          {isEcosystemAdmin && <p className="text-xs text-slate-500 dark:text-slate-400">{t('library.contribution_local_hint')}</p>}
         </div>
       </header>
 
@@ -1331,9 +1351,10 @@ export default function LibraryPage() {
 
               {viewMode === "grid" ? (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4 sm:gap-6">
-                  {processedSongsWithMatch.map(({ song, searchMatch }) => (
+                  {groupedSongsWithMatch.map(({ song, searchMatch, groupStart, groupSize }) => (
+                    <React.Fragment key={song.id}>
+                    {groupStart && <div className="col-span-full flex items-center gap-2 px-1 pt-3 text-sm font-semibold text-slate-600 dark:text-slate-300" data-testid="library-work-group">{t('library.work_group_loaded', { count: groupSize })}</div>}
                     <LibrarySongCard
-                      key={song.id}
                       song={song}
                       isImporting={importingId === song.id}
                       isImported={importedIds.has(song.id)}
@@ -1355,13 +1376,15 @@ export default function LibraryPage() {
                       searchMatch={searchMatch}
                       searchTerm={searchTerm}
                     />
+                    </React.Fragment>
                   ))}
                 </div>
               ) : (
                 <div className="flex flex-col rounded-[24px] border border-black/[0.04] dark:border-white/[0.05] shadow-[0_8px_32px_-8px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.04)] bg-white/40 dark:bg-[#121214]/60 backdrop-blur-[32px] saturate-[180%]">
-                  {processedSongsWithMatch.map(({ song, searchMatch }) => (
+                  {groupedSongsWithMatch.map(({ song, searchMatch, groupStart, groupSize }) => (
+                    <React.Fragment key={song.id}>
+                    {groupStart && <div className="px-4 py-3 border-b border-slate-200 dark:border-white/10 text-sm font-semibold text-slate-600 dark:text-slate-300" data-testid="library-work-group">{t('library.work_group_loaded', { count: groupSize })}</div>}
                     <LibrarySongListRow
-                      key={song.id}
                       song={song}
                       isImporting={importingId === song.id}
                       isImported={importedIds.has(song.id)}
@@ -1383,6 +1406,7 @@ export default function LibraryPage() {
                       searchMatch={searchMatch}
                       searchTerm={searchTerm}
                     />
+                    </React.Fragment>
                   ))}
                 </div>
               )}
@@ -1427,6 +1451,7 @@ export default function LibraryPage() {
         isImporting={previewSong ? importingId === previewSong.id : false}
         isImported={previewSong ? importedIds.has(previewSong.id) : false}
         onImport={handleImport}
+        onSelectRelated={setPreviewSong}
       />
 
       {/* Global Admin Modals */}
@@ -1447,8 +1472,8 @@ export default function LibraryPage() {
           isSubmitting={loading}
           tags={[]} // Provide available tags if needed later
           defaultOptions={{
-            saveToOrganization: false,
-            saveToGlobalLibrary: true,
+            saveToOrganization: true,
+            saveToGlobalLibrary: false,
           }}
         />
       </Modal>
@@ -1460,8 +1485,8 @@ export default function LibraryPage() {
           loadSongs(true);
         }}
         defaultOptions={{
-          saveToOrganization: false,
-          saveToGlobalLibrary: true,
+          saveToOrganization: true,
+          saveToGlobalLibrary: false,
         }}
       />
 

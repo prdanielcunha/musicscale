@@ -1,29 +1,20 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { describe, expect, it } from 'vitest';
-
-describe('P4 backup global-library search-index writer contract', () => {
-  it('delegates both global creates and merge-updates to the canonical search builder', () => {
-    const source = fs.readFileSync(
-      path.resolve(process.cwd(), 'services/backupService.ts'),
-      'utf8',
-    );
-
-    expect(source).toContain('import { buildGlobalSongSearchFields } from "../utils/searchEngine";');
-    expect(source).toContain('const combinedData = { ...existing.data, ...s };');
-    expect(source).toContain('...buildGlobalSongSearchFields(combinedData),');
-    expect(source).toContain('...buildGlobalSongSearchFields(s),');
-    expect(source).not.toContain('searchContentTokens:');
+import {readFileSync} from 'node:fs';
+import {describe,expect,it} from 'vitest';
+describe('Global backup publication boundary',()=>{
+  it('refuses direct global restoration before checkpoint creation and rejects legacy plans',()=>{
+    const source=readFileSync('services/backupService.ts','utf8');
+    const restore=source.slice(source.indexOf('export const restoreBackup'));
+    expect(restore.indexOf("if (options.saveToGlobalLibrary) throw new Error('GLOBAL_RESTORE_REQUIRES_CURATION')")).toBeGreaterThanOrEqual(0);
+    expect(restore.indexOf("if (options.saveToGlobalLibrary) throw new Error('GLOBAL_RESTORE_REQUIRES_CURATION')")).toBeLessThan(restore.indexOf('await prepareCheckpoint'));
+    expect(restore).toContain("run.writes.some(write=>write.collection==='globalSongs')");
+    expect(restore).not.toContain('globalSongsToMake');
+    expect(restore).toContain('planLocalRestore(');
+    expect(restore).toContain('await applyRestore(');
   });
-
-  it('retains existing data when deriving search fields for merge-updates', () => {
-    const source = fs.readFileSync(
-      path.resolve(process.cwd(), 'services/backupService.ts'),
-      'utf8',
-    );
-
-    expect(source).toContain('new Map<string, { id: string; data: any }>()');
-    expect(source).toContain('{ id: document.id, data },');
-    expect(source).toContain('const existing = existingGlobalSongs.get(key);');
+  it('disables the unsafe global destination without disabling local restore',()=>{
+    const ui=readFileSync('pages/BackupPage.tsx','utf8');
+    expect(ui).toContain('checked={saveToGlobalLibrary}\n                                disabled');
+    expect(ui).toContain('useState(false);');
+    expect(ui).toContain('backupScope.globalRestoreRequiresCuration');
   });
 });

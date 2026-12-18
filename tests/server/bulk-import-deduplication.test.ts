@@ -98,6 +98,9 @@ function createDbWithCandidates(
         };
       }
 
+      if (name === 'globalLibraryRightsBlocks') {
+        return { doc: (id: string) => ({ id, get: async () => ({ exists: false }) }) };
+      }
       if (name === 'curationAuditLogs') {
         return {
           doc: auditRef,
@@ -287,6 +290,18 @@ describe('P4 bulk import title + artist deduplication', () => {
     expect(results[0].globalSongId).toBe(results[1].globalSongId);
   });
 
+  it('does not let the legacy bulk writer bypass individual revision review or status eligibility', async () => {
+    const modern = { title: 'Canto', artist: 'Autor', status: 'pending_review', classification: 'likely_unique',
+      schemaVersion: 1, snapshot: { title: 'Canto', lyrics: 'Edited' }, canonicalIdentity: { normalizedTitle: 'canto' } };
+    const { db, globalSets, candidateUpdates } = createDb(modern, []);
+    expect((await preVerifyCandidates(db, 'selected', ['candidate-1']))[0].state).toBe('invalid_candidate');
+    expect((await bulkImportCandidates(db, ['candidate-1'], 'curator'))[0]).toMatchObject({ status: 'ignored', reason: 'INDIVIDUAL_REVIEW_REQUIRED' });
+    expect(globalSets).toHaveLength(0);
+    expect(candidateUpdates).toHaveLength(0);
+    const ineligible = createDb({ title: 'Canto', artist: 'Autor', status: 'pending_review', classification: 'possible_duplicate' }, []);
+    expect((await bulkImportCandidates(ineligible.db, ['candidate-1'], 'curator'))[0].status).toBe('ignored');
+    expect(ineligible.globalSets).toHaveLength(0);
+  });
   it('does not reintroduce title-only limit(1) deduplication', () => {
     const source = fs.readFileSync(
       path.resolve(process.cwd(), 'services/server/bulkImportService.ts'),

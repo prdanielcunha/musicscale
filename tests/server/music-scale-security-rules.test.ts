@@ -785,6 +785,35 @@ describe(hasEmulatorHost ? 'Firestore Rules Security Certification (Etapa 10)' :
     });
   });
 
+  describe.skipIf(!hasEmulatorHost)('Library write authority',()=>{
+    it('denies direct global content, counters and deletes even for a global administrator',async()=>{
+      await testEnv.withSecurityRulesDisabled(async context=>{
+        const admin=context.firestore();
+        await admin.doc('users/library-admin').set({systemRole:'ceo'});
+        await admin.doc('globalSongs/active').set({status:'active',title:'Original',importCount:0});
+        await admin.doc('globalSongs/archived').set({status:'archived',title:'Archived',importCount:0});
+      });
+      const db=getAuthedFirestore({uid:'library-admin'});
+      await assertSucceeds(db.doc('globalSongs/active').get());
+      await assertFails(db.doc('globalSongs/new').set({status:'active',title:'Copy'}));
+      await assertFails(db.doc('globalSongs/active').update({title:'Overwrite'}));
+      await assertFails(db.doc('globalSongs/archived').update({importCount:1}));
+      await assertFails(db.doc('globalSongs/active').delete());
+    });
+    it('rejects client-created or modified global linkage but allows ordinary local edits',async()=>{
+      await testEnv.withSecurityRulesDisabled(async context=>{
+        const admin=context.firestore();
+        await admin.doc('organizations/library-org').set({status:'active',ownerUid:'library-owner'});
+        await admin.doc('organizations/library-org/members/library-owner').set({status:'active',organizationRole:'owner',uid:'library-owner'});
+        await admin.doc('songs/library-linked').set({organizationId:'library-org',title:'Imported',originGlobalSongId:'active',originGlobalRevision:1});
+      });
+      const db=getAuthedFirestore({uid:'library-owner'});
+      await assertFails(db.doc('songs/library-forged').set({organizationId:'library-org',title:'Copy',originGlobalSongId:'active'}));
+      await assertFails(db.doc('songs/library-linked').update({originGlobalRevision:2}));
+      await assertSucceeds(db.doc('songs/library-linked').update({title:'Personal title'}));
+    });
+  });
+
   describe('2. Notifications Soft Delete & Restricted Updates', () => {
     it('cliente não cria notificação', async () => {
       const db = getAuthedFirestore({ uid: 'user-1' });

@@ -24,6 +24,7 @@ const MUSIC_ENDPOINTS = [
   /^\/api\/v1\/onboarding\/starter-pack(?:\/|$)/,
   /^\/api\/v1\/onboarding\/bootstrap\/?$/,
   /^\/api\/orgs\/[^/]+\/(?:member-directory|musicscale-members|join-requests)(?:\/|$)/,
+  /^\/api\/orgs\/[^/]+\/songs\/[^/]+\/library-sync-(?:preview|apply)\/?$/,
   /^\/api\/orgs\/(?:invite|join|accept-invite)(?:\/|$)/,
   /^\/api\/(?:ai-import|ai-suggest-songs|ai-analyze-setlist|fix-chords)(?:\/|$)/,
   /^\/api\/library\/import\/?$/,
@@ -43,7 +44,7 @@ export function musicWorkspaceOrgFromRequest(req: RequestLike):
   { organizationId: string | null; error: 'MISSING_ORGANIZATION_ID'|'CONFLICTING_ORGANIZATION_ID'|'INVALID_ORGANIZATION_ID'|null } {
   const path = value(req.path);
   const encodedInPath = path.match(/^\/api\/v1\/organizations\/([^/]+)\/serve-guard\b/)?.[1] ||
-    path.match(/^\/api\/orgs\/([^/]+)\/(?:member-directory|musicscale-members|join-requests)\b/)?.[1];
+    path.match(/^\/api\/orgs\/([^/]+)\/(?:member-directory|musicscale-members|join-requests|songs)\b/)?.[1];
   const ids = [
     req.headers?.['x-organization-id'], req.query?.organizationId,
     req.query?.orgId, req.body?.organizationId, req.body?.orgId, encodedInPath,

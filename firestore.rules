@@ -595,10 +595,21 @@ service cloud.firestore {
       allow delete: if canManageMedleyTemplates(resource.data.get('organizationId', ''));
     }
 
+    // The import API and curators alone establish authoritative catalog linkage.
+    function noClientLibraryLink() {
+      return incoming().get('originGlobalSongId', '') in ['', null] &&
+        !incoming().keys().hasAny(['originGlobalRevision', 'originGlobalSnapshotDigest']);
+    }
+    function unchangedLibraryLink() {
+      return !incoming().diff(resource.data).affectedKeys().hasAny([
+        'originGlobalSongId', 'originGlobalRevision', 'originGlobalSnapshotDigest'
+      ]);
+    }
+
     match /songs/{songId} {
       allow read: if isAuthenticated() && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', ''));
-      allow create: if isAuthenticated() && (hasCanonicalPermission(incoming().get('organizationId', ''), 'canManageRepertoire') || hasLegacyUsersOnlyPermission(incoming().get('organizationId', ''), 'canManageRepertoire') || hasLegacyCommonChordContribution(incoming().get('organizationId', '')) || hasPermission(incoming().get('organizationId', ''), 'canManageRepertoire') || hasPermission(incoming().get('organizationId', ''), 'canManageChords')) && isOrgActive(incoming().get('organizationId', ''));
-      allow update: if isAuthenticated() && (!('organizationId' in request.resource.data) || request.resource.data.get('organizationId', '') == resource.data.get('organizationId', '')) && (hasCanonicalSupportRole() || ((hasCanonicalPermission(resource.data.get('organizationId', ''), 'canManageRepertoire') || hasLegacyUsersOnlyPermission(resource.data.get('organizationId', ''), 'canManageRepertoire') || hasLegacyCommonChordContribution(resource.data.get('organizationId', '')) || hasPermission(resource.data.get('organizationId', ''), 'canManageRepertoire') || hasPermission(resource.data.get('organizationId', ''), 'canManageChords')) && checkOrgAccess(resource.data.get('organizationId', '')))) && isOrgActive(resource.data.get('organizationId', ''));
+      allow create: if isAuthenticated() && noClientLibraryLink() && (hasCanonicalPermission(incoming().get('organizationId', ''), 'canManageRepertoire') || hasLegacyUsersOnlyPermission(incoming().get('organizationId', ''), 'canManageRepertoire') || hasLegacyCommonChordContribution(incoming().get('organizationId', '')) || hasPermission(incoming().get('organizationId', ''), 'canManageRepertoire') || hasPermission(incoming().get('organizationId', ''), 'canManageChords')) && isOrgActive(incoming().get('organizationId', ''));
+      allow update: if isAuthenticated() && unchangedLibraryLink() && (!('organizationId' in request.resource.data) || request.resource.data.get('organizationId', '') == resource.data.get('organizationId', '')) && (hasCanonicalSupportRole() || ((hasCanonicalPermission(resource.data.get('organizationId', ''), 'canManageRepertoire') || hasLegacyUsersOnlyPermission(resource.data.get('organizationId', ''), 'canManageRepertoire') || hasLegacyCommonChordContribution(resource.data.get('organizationId', '')) || hasPermission(resource.data.get('organizationId', ''), 'canManageRepertoire') || hasPermission(resource.data.get('organizationId', ''), 'canManageChords')) && checkOrgAccess(resource.data.get('organizationId', '')))) && isOrgActive(resource.data.get('organizationId', ''));
       allow delete: if isAuthenticated() && (hasCanonicalPermission(resource.data.get('organizationId', ''), 'canManageRepertoire') || hasLegacyUsersOnlyPermission(resource.data.get('organizationId', ''), 'canManageRepertoire') || hasPermission(resource.data.get('organizationId', ''), 'canManageRepertoire')) && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', ''));
     }
 
@@ -743,7 +754,11 @@ service cloud.firestore {
 
     match /globalSongs/{id} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && isSystemAdmin();
+      // Catalog content and counters are server-owned; old SDK clients cannot bypass rights or history.
+      allow create, update, delete: if false;
+      match /revisions/{revisionId} {
+        allow read, write: if false;
+      }
     }
 
     // Global curation: the Hub's canonical global roles only. Organization
@@ -755,6 +770,24 @@ service cloud.firestore {
         allow read: if isSystemAdmin() || hasCanonicalSupportRole();
         allow write: if false;
       }
+    }
+
+    // Metadata-only revision queue; access exclusively through trusted backend.
+    match /globalLibraryRightsCases/{caseId} {
+      allow read, write: if false;
+    }
+    match /globalLibraryRightsGrants/{globalSongId} {
+      allow read, write: if false;
+    }
+    match /globalLibraryRightsBlocks/{fingerprint} {
+      allow read, write: if false;
+    }
+    match /globalLibraryWorkAliases/{workId} {
+      allow read, write: if false;
+    }
+
+    match /globalLibraryRevisionProposals/{proposalId} {
+      allow read, write: if false;
     }
 
     match /songDiscoveryInbox/{id} {

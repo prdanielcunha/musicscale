@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
 import Modal from "../common/Modal";
 import { Loader2, Search, Building2, CheckCircle2, AlertCircle, ShieldAlert } from "lucide-react";
-import { collection, query, getDocs, limit, where, writeBatch, doc, serverTimestamp, increment } from "firebase/firestore";
-import { db } from "../../services/firebase";
+
+
 import { useAuth } from "../../contexts/AuthContext";
 import type { GlobalSong } from "../../types";
 
@@ -19,7 +19,7 @@ export const AdminCrossOrgImportModal: React.FC<AdminCrossOrgImportModalProps> =
   songsToImport,
   onSuccess
 }) => {
-  const { user, userProfile } = useAuth();
+  const { user } = useAuth();
   const [organizations, setOrganizations] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -142,130 +142,22 @@ export const AdminCrossOrgImportModal: React.FC<AdminCrossOrgImportModalProps> =
     }
   };
 
-  const performClientSideImport = async () => {
-    try {
-      try {
-        const token = await user?.getIdToken();
-        const response = await fetch("/api/admin/musicscale/library/import-to-organization", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            targetOrganizationId: selectedOrg.id,
-            globalSongIds: songsToImport.map(s => s.id),
-            allowDuplicates: allowDuplicatesOption
-          })
-        });
-
-        const data = await response.json();
-        if (response.ok && data.success) {
-          setResult({
-            imported: data.importedCount,
-            skipped: data.skippedCount,
-            message: "Importação concluída com sucesso via API."
-          });
-          return;
-        }
-      } catch(apiErr) {
-          console.warn("API direct import failed, falling back to Client-SDK batch writes", apiErr);
-      }
-
-      // fallback to client SDK
-      const { collection, getDocs, query, where, writeBatch, doc, serverTimestamp, increment } = await import("firebase/firestore");
-      const { db } = await import("../../services/firebase");
-      
-      const songsRef = collection(db, "songs");
-      const q = query(songsRef, where("organizationId", "==", selectedOrg.id));
-      const snapshot = await getDocs(q);
-      
-      const existingIds = new Set(snapshot.docs.map(doc => doc.data().originGlobalSongId).filter(id => !!id));
-
-      let songsToLoad = [];
-      let skippedCount = 0;
-
-      if (allowDuplicatesOption) {
-        songsToLoad = songsToImport;
-      } else {
-        songsToLoad = songsToImport.filter(s => !existingIds.has(s.id));
-        skippedCount = songsToImport.length - songsToLoad.length;
-      }
-
-      if (songsToLoad.length === 0) {
-        setResult({
-          imported: 0,
-          skipped: skippedCount,
-          message: "Todas as músicas selecionadas já existem nesta organização."
-        });
-        return;
-      }
-
-      const batch = writeBatch(db);
-
-      songsToLoad.forEach(globalSong => {
-        const newSongRef = doc(collection(db, "songs"));
-        batch.set(newSongRef, {
-          title: globalSong.title,
-          artist: globalSong.artist || "",
-          key: globalSong.key || "",
-          bpm: globalSong.bpm || 0,
-          status: "active",
-          tagIds: [],
-          lyrics: globalSong.lyrics || "",
-          chords: globalSong.chords || "",
-          chordsUrl: globalSong.chordsUrl || "",
-          videoUrl: globalSong.videoUrl || "",
-          language: globalSong.language || "pt",
-          organizationId: selectedOrg.id,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-          lastPlayed: null,
-          createdBy: {
-            uid: user?.uid || "",
-            displayName: "Admin do Ecossistema",
-            photoURL: user?.photoURL || null,
-          },
-          originGlobalSongId: globalSong.id,
-          importedBy: user?.uid || "",
-          importedBySystemRole: 'admin',
-          importedByAdminCrossOrg: true,
-          usageConsumed: false,
-          source: "admin_cross_org_library_import_client",
-        });
-
-        const globalSongRef = doc(db, "globalSongs", globalSong.id);
-        batch.update(globalSongRef, { importCount: increment(1) });
-      });
-
-      const masterAuditRef = doc(collection(db, "audit_logs"));
-      batch.set(masterAuditRef, {
-        action: "musicscale.library.import_to_organization",
-        actorUid: user?.uid || "",
-        actorEmail: user?.email || "",
-        targetOrganizationId: selectedOrg.id,
-        targetOrganizationName: selectedOrg.name || "Desconhecida",
-        globalSongIds: songsToLoad.map(s => s.id),
-        importedCount: songsToLoad.length,
-        skippedCount,
-        failedCount: 0,
-        consumedUsage: false,
-        source: "admin_cross_org_library_import_client",
-        createdAt: serverTimestamp()
-      });
-
-      await batch.commit();
-
-      setResult({
-        imported: songsToLoad.length,
-        skipped: skippedCount,
-        message: "Importação concluída com sucesso diretamente pelo Client-SDK de Administrador."
-      });
-
-    } catch (err: any) {
-      console.error("API & Client Fallback import failed:", err);
-      setError(err.message || "Erro na importação: verifique o console.");
+  // Never copy a cached catalog snapshot after the server refused publication.
+  const performServerImport = async () => {
+    const token = await user?.getIdToken();
+    if (!token) throw new Error("Autenticação necessária.");
+    const response = await fetch("/api/admin/musicscale/library/import-to-organization", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+      body: JSON.stringify({ targetOrganizationId: selectedOrg.id, globalSongIds: songsToImport.map(s => s.id), allowDuplicates: allowDuplicatesOption })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error === 'LIBRARY_SONG_UNAVAILABLE'
+        ? "Uma música selecionada não está mais disponível no catálogo. Atualize a seleção."
+        : data.error || "Não foi possível realizar a importação pelo servidor.");
     }
+    setResult({ imported: data.importedCount, skipped: data.skippedCount, message: "Importação concluída com sucesso via API." });
   };
 
   const handleImport = async () => {
@@ -273,7 +165,7 @@ export const AdminCrossOrgImportModal: React.FC<AdminCrossOrgImportModalProps> =
     setIsImporting(true);
     setError(null);
     try {
-        await performClientSideImport();
+        await performServerImport();
     } catch (e: any) {
         console.error(e);
         setError("Erro na importação: " + (e.message || String(e)));

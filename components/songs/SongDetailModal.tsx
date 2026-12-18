@@ -1,3 +1,4 @@
+import { LibrarySyncPreview } from './LibrarySyncPreview';
 import SongMaterials from './SongMaterials';
 import { MusicalNote } from '../common/MusicalNote';
 import { mergeTabDescriptors } from '../../utils/tablatureTranspose';
@@ -722,6 +723,9 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
                     <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">{t("songs.lastPlayed")}</span>
                  </div>
               </div>
+
+              {!scaleContext && !isSupportMode && canManageSongs && song.originGlobalSongId && effectiveOrganizationId===song.organizationId &&
+                <LibrarySyncPreview song={song} />}
 
               {/* Ações Principais (Performance / Cifra / Letra) */}
               <div className="flex flex-col gap-3">

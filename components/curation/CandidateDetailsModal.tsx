@@ -1,3 +1,4 @@
+import { RelatedVersionApproval } from './RelatedVersionApproval';
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
@@ -29,6 +30,13 @@ export const CandidateDetailsModal: React.FC<CandidateDetailsModalProps> = ({ ca
     const [approveError, setApproveError] = useState<string | null>(null);
     const [approveSuccess, setApproveSuccess] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
+    const [refreshPlan,setRefreshPlan]=useState<{sourceDigest:string;proposalRevision:number}|null>(null);
+    const [refreshBasis,setRefreshBasis]=useState('license');
+    const [refreshEvidence,setRefreshEvidence]=useState('');
+    const [refreshExpiry,setRefreshExpiry]=useState('');
+    const [refreshBusy,setRefreshBusy]=useState(false);
+    const [refreshMessage,setRefreshMessage]=useState('');
+    const [reloadVersion,setReloadVersion]=useState(0);
 
     const [isLinking, setIsLinking] = useState(false);
     const [linkError, setLinkError] = useState<string | null>(null);
@@ -83,7 +91,7 @@ export const CandidateDetailsModal: React.FC<CandidateDetailsModalProps> = ({ ca
         fetchData();
 
         return () => { isMounted = false; };
-    }, [candidateId, t]);
+    }, [candidateId, t, reloadVersion]);
 
     const activeOccurrence = useMemo(() => {
         return occurrences.length > 0 ? occurrences[0].snapshot : null;
@@ -125,7 +133,7 @@ export const CandidateDetailsModal: React.FC<CandidateDetailsModalProps> = ({ ca
         
         try {
             const idempotencyKey = `approve_${candidateId}_${Date.now()}`;
-            await curationService.approveAsNew(candidateId!, activeOccurrenceId, idempotencyKey);
+            await curationService.approveAsNew(candidateId!, activeOccurrenceId, idempotencyKey, occurrences[0]?.discovery?.sourceSnapshotDigest);
             setApproveSuccess(true);
             setDetails(prev => prev ? { ...prev, status: 'approved' } : null);
             if (onApproveSuccess) onApproveSuccess(candidateId!);
@@ -135,6 +143,19 @@ export const CandidateDetailsModal: React.FC<CandidateDetailsModalProps> = ({ ca
             setIsApproving(false);
             setShowConfirm(false);
         }
+    };
+
+    const handleRefresh=async(prepare:boolean)=>{
+        const expectedDigest=occurrences[0]?.discovery?.sourceSnapshotDigest;
+        if(!candidateId||!activeOccurrenceId||!expectedDigest||refreshBusy||(!prepare&&(!refreshPlan||!refreshEvidence.trim())))return;
+        setRefreshBusy(true);setApproveError(null);setRefreshMessage('');
+        try {
+            const result=await curationService.refreshPendingSource(candidateId,{occurrenceId:activeOccurrenceId,expectedDigest,
+                ...(prepare?{}:{...refreshPlan!,basis:refreshBasis,evidenceRef:refreshEvidence.trim(),validUntil:refreshExpiry?Date.parse(refreshExpiry+'T23:59:59Z'):null})},prepare);
+            if(prepare){setRefreshPlan(result);setRefreshEvidence('');setRefreshExpiry('');}
+            else{setRefreshPlan(null);setRefreshEvidence('');setRefreshMessage(t('curation.sourceRefresh.success'));setReloadVersion(v=>v+1);}
+        }catch(e:any){setRefreshPlan(null);setApproveError(t('curation.sourceRefresh.error')+' ('+(e.message||'SOURCE_REFRESH_FAILED')+')');}
+        finally{setRefreshBusy(false);}
     };
 
     const handleLink = async () => {
@@ -235,6 +256,22 @@ export const CandidateDetailsModal: React.FC<CandidateDetailsModalProps> = ({ ca
                     </div>
                 </div>
                 
+                {details?.status==='pending_review' && details.occurrenceCount===1 && occurrences[0]?.discovery?.sourceSnapshotDigest &&
+                    <div className="px-4 py-3 border-b border-slate-200 dark:border-white/10 space-y-2">
+                      <button type="button" onClick={()=>void handleRefresh(true)} disabled={refreshBusy||isApproving||loading}
+                        className="rounded-xl border px-3 py-2 text-sm font-semibold">{t('curation.sourceRefresh.action')}</button>
+                      {refreshPlan && <div className="space-y-3 text-sm">
+                        <p className="text-slate-500">{t('curation.sourceRefresh.explain',{revision:refreshPlan.proposalRevision})}</p>
+                        <label className="block">{t('curation.revisions.basis')}<select value={refreshBasis} onChange={e=>setRefreshBasis(e.target.value)} className="block w-full border rounded-lg bg-transparent p-2">
+                          {['license','public_domain','owned_work','rights_holder_permission'].map(b=><option key={b} value={b}>{t('curation.revisions.basisOptions.'+b)}</option>)}
+                        </select></label>
+                        <label className="block">{t('curation.revisions.evidence')}<input value={refreshEvidence} maxLength={200} onChange={e=>setRefreshEvidence(e.target.value)} className="block w-full border rounded-lg bg-transparent p-2"/></label>
+                        <label className="block">{t('curation.revisions.expiry')}<input type="date" value={refreshExpiry} onChange={e=>setRefreshExpiry(e.target.value)} className="block w-full border rounded-lg bg-transparent p-2"/></label>
+                        <button type="button" disabled={refreshBusy||!refreshEvidence.trim()} onClick={()=>void handleRefresh(false)} className="rounded-xl bg-primary text-white px-4 py-2 disabled:opacity-40">{t('curation.sourceRefresh.confirm')}</button>
+                        <button type="button" disabled={refreshBusy} onClick={()=>setRefreshPlan(null)} className="px-3 py-2">{t('curation.modals.common.cancel')}</button>
+                      </div>}
+                      {refreshMessage && <p role="status" className="text-sm text-emerald-600">{refreshMessage}</p>}
+                    </div>}
                 {approveError && (
                     <div className="mx-6 mt-4 p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex items-center justify-between">
                         <p className="text-red-500 text-sm font-bold">{approveError}</p>
@@ -556,6 +593,10 @@ export const CandidateDetailsModal: React.FC<CandidateDetailsModalProps> = ({ ca
 
                             {activeTab === 'matches' && (
                                 <div className="p-6 space-y-4 animate-fade-in">
+                                    {details?.status==='pending_review' && details.occurrenceCount===1 && activeOccurrenceId && occurrences[0]?.discovery?.sourceSnapshotDigest &&
+                                        <RelatedVersionApproval candidateId={candidateId!} occurrenceId={activeOccurrenceId} reviewedSourceDigest={occurrences[0].discovery.sourceSnapshotDigest}
+                                            matchIds={[...new Set<string>(matches.map(m=>m.globalSongId).filter((v:any)=>typeof v==='string'&&v))]}
+                                            onApproved={()=>{setDetails(prev=>prev?{...prev,status:'approved'}:null);setApproveSuccess(true);onApproveSuccess?.(candidateId!);}} />}
                                     {matches.length === 0 ? (
                                         <div className="text-center py-12 text-slate-400 font-medium">{t('curation.modals.candidate.empty.matches')}</div>
                                     ) : (

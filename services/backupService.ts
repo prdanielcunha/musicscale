@@ -15,10 +15,8 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import { getUserProfileData } from "./firestoreService";
 import { auth } from "./firebase";
 import { createOrgQuery } from "../lib/firestore-utils";
-import { buildGlobalSongSearchFields } from "../utils/searchEngine";
 
 import type { BackupData } from "../utils/backupScope";
 export type { BackupData } from "../utils/backupScope";
@@ -290,6 +288,8 @@ export const analyzeSongsForImport = async (
 
 export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
   validateBackup(options.backupData);
+  // Fail before planning, checkpointing or writing anything to the destination.
+  if (options.saveToGlobalLibrary) throw new Error('GLOBAL_RESTORE_REQUIRES_CURATION');
   const {
     backupData,
     collectionsToRestore,
@@ -300,25 +300,15 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
   if (!currentUser) throw new Error("Usuário não autenticado.");
 
   const currentOrgId = activeOrganization(options.scope);
-  const profile = options.saveToGlobalLibrary ? await getUserProfileData(currentUser.uid) : null;
-  if (options.saveToGlobalLibrary && !profile) throw new Error("INVALID_DESTINATION");
-  const isEcosystemAdmin =
-    profile?.systemRole === "admin" ||
-    profile?.systemRole === "ceo" ||
-    profile?.systemRole === "global_admin" ||
-    currentUser.email === "pastordanielpcunha@gmail.com" ||
-    currentUser.email === "danielcunhapastor@gmail.com";
   const local = options.importToLocalOrganization !== false;
-  if ((!local && !options.saveToGlobalLibrary) || (options.saveToGlobalLibrary && !isEcosystemAdmin)) {
-    throw new Error("INVALID_DESTINATION");
-  }
+  if (!local) throw new Error('INVALID_DESTINATION');
   const scope = JSON.stringify([currentUser.uid, currentOrgId, backupData.metadata.exportDate,
     collectionsToRestore, local, bindToCurrentOrganization, options.saveToGlobalLibrary, options.globalSongStatus]);
   const checkpoint = await prepareCheckpoint(scope, backupData);
   let run = options.runRef?.current;
   if (!run) {
     let writes: RestoreWrite[] = [];
-    let skipped = 0;
+    const skipped = 0;
     if (local) {
       if (!bindToCurrentOrganization && backupData.metadata.organizationId !== currentOrgId) {
         throw new Error("INVALID_DESTINATION");
@@ -335,135 +325,6 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
       }
     }
     const localCount = writes.length;
-    if (options.saveToGlobalLibrary && isEcosystemAdmin) {
-      const allBackupSongIds = new Set<string>();
-      ["songs", "lyrics", "chords"].forEach((col) => {
-        if (
-          collectionsToRestore.includes(col) &&
-          Array.isArray(backupData.collections[col])
-        ) {
-          backupData.collections[col].forEach((item: any) => {
-            if (item.id) allBackupSongIds.add(item.id);
-          });
-        }
-      });
-
-      if (!allBackupSongIds.size) throw new Error("EMPTY_BACKUP");
-      const songsCol = collectionsToRestore.includes("songs") ? backupData.collections["songs"] ?? [] : [];
-      const lyricsCol = collectionsToRestore.includes("lyrics") ? backupData.collections["lyrics"] ?? [] : [];
-      const chordsCol = collectionsToRestore.includes("chords") ? backupData.collections["chords"] ?? [] : [];
-
-      const byId = (rows: any[]) => new Map(rows.map(item => [item.id, item]));
-      const songMap = byId(songsCol);
-      const lyricsMap = byId(lyricsCol);
-      const chordsMap = byId(chordsCol);
-      const globalSongsToMake = Array.from(allBackupSongIds).map((id) => {
-        const songBase = songMap.get(id) || {};
-        const lyricObj = lyricsMap.get(id) || {};
-        const chordObj = chordsMap.get(id) || {};
-
-        const title =
-          songBase.title || lyricObj.title || chordObj.title || "Unknown";
-        const artist =
-          songBase.artist || lyricObj.artist || chordObj.artist || "Unknown";
-        const normalizedTitle = title
-          .toLowerCase()
-          .trim()
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "");
-        const normalizedArtist = artist
-          .toLowerCase()
-          .trim()
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "");
-
-        return {
-          title,
-          normalizedTitle,
-          artist,
-          normalizedArtist,
-          key: songBase.key || "",
-          bpm: Number(songBase.bpm) || 0,
-          lyrics: lyricObj.lyrics || "",
-          chords: chordObj.chords || "",
-          chordsUrl: chordObj.chordsUrl || songBase.chordsUrl || "",
-          videoUrl: songBase.videoUrl || "",
-          language: songBase.language || "unknown",
-          status: options.globalSongStatus || "draft",
-          importCount: 0,
-          createdBy: {
-            uid: currentUser.uid,
-            displayName: currentUser.displayName || "Admin",
-            email: currentUser.email || "",
-          },
-          createdAt: serverTimestamp(),
-          source: "backup_import",
-          sourceOrganizationId: currentOrgId,
-          sourceSongId: id,
-          lastModifiedBy: currentUser.uid,
-          lastModifiedAt: serverTimestamp(),
-        };
-      });
-
-      const existingGlobalSongs = new Map<string, { id: string; data: any }>();
-      const existingSnap = await getDocs(collection(db, "globalSongs"));
-      existingSnap.forEach((document) => {
-        const data = document.data();
-        existingGlobalSongs.set(
-          `${data.normalizedTitle}|${data.normalizedArtist}`,
-          { id: document.id, data },
-        );
-      });
-
-      const processedKeys = new Set<string>();
-
-      globalSongsToMake.forEach((s) => {
-        const key = `${s.normalizedTitle}|${s.normalizedArtist}`;
-        if (processedKeys.has(key)) { skipped++; return; }
-        processedKeys.add(key);
-
-        const existing = existingGlobalSongs.get(key);
-        const index = processedKeys.size;
-        if (!existing && writes.length < checkpoint.applied) throw new Error("RESTORE_CONFLICT");
-        if (existing) {
-          // Partial imports must preserve unrelated content and publication history.
-          const patch: Record<string, unknown> = s;
-          for (const field of ["createdAt", "createdBy", "importCount", "status"]) delete patch[field];
-          if (!songMap.has(s.sourceSongId)) {
-            for (const field of ["key", "bpm", "videoUrl", "language"]) delete patch[field];
-          }
-          if (!lyricsMap.has(s.sourceSongId)) delete patch.lyrics;
-          if (!chordsMap.has(s.sourceSongId)) {
-            delete patch.chords;
-            delete patch.chordsUrl;
-          }
-          const combinedData = { ...existing.data, ...s };
-          writes.push({
-            collection: "globalSongs",
-            id: existing.id,
-            fields: {
-              ...s,
-              ...buildGlobalSongSearchFields(combinedData),
-            },
-          });
-        } else {
-          const id = `${checkpoint.id}_g${index}`;
-          writes.push({
-            collection: "globalSongs", id,
-            fields: { ...s, ...buildGlobalSongSearchFields(s), },
-            audit: {
-              id: `${checkpoint.id}_a${index}`,
-              fields: {
-                action: "global_song_created", userId: currentUser.uid,
-                userEmail: currentUser.email ?? "", systemRole: profile?.systemRole ?? null,
-                sourceOrganizationId: currentOrgId, source: "backup_import",
-                songTitle: s.title, globalSongId: id, timestamp: serverTimestamp(),
-              },
-            },
-          });
-        }
-      });
-    }
     if (!writes.length) throw new Error("EMPTY_BACKUP");
     const save = await checkpoint.verify(writes);
     activeOrganization(options.scope);
@@ -479,6 +340,7 @@ export const restoreBackup = async (options: RestoreOptions): Promise<void> => {
     if (options.runRef) options.runRef.current = run;
   }
   if (run.scope !== checkpoint.key) throw new Error("INVALID_DESTINATION");
+  if (run.writes.some(write=>write.collection==='globalSongs')) throw new Error('GLOBAL_RESTORE_REQUIRES_CURATION');
   const progress = run;
   await applyRestore(run, async chunk => {
     activeOrganization(options.scope);
