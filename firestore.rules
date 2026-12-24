@@ -589,10 +589,10 @@ service cloud.firestore {
       allow create: if canManageMedleyTemplates(incoming().get('organizationId', '')) && isOrgActive(incoming().get('organizationId', '')) &&
         incoming().get('name', '') is string && incoming().get('name', '').size() > 0 && incoming().get('name', '').size() <= 120 &&
         incoming().get('arrangement', null) is map;
-      allow update: if canManageMedleyTemplates(resource.data.get('organizationId', '')) &&
+      allow update: if canManageMedleyTemplates(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', '')) &&
         request.resource.data.get('organizationId', '') == resource.data.get('organizationId', '') &&
         request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() > 0 && request.resource.data.get('name', '').size() <= 120;
-      allow delete: if canManageMedleyTemplates(resource.data.get('organizationId', ''));
+      allow delete: if canManageMedleyTemplates(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', ''));
     }
 
     match /songs/{songId} {
@@ -644,7 +644,7 @@ service cloud.firestore {
       allow read: if isAuthenticated() && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', ''));
       allow create: if hasScaleWriteAuthority(incoming().get('organizationId', '')) && isOrgActive(incoming().get('organizationId', ''));
       allow update: if hasScaleWriteAuthority(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', '')) && (!('organizationId' in request.resource.data) || request.resource.data.get('organizationId', '') == resource.data.get('organizationId', ''));
-      allow delete: if hasScaleWriteAuthority(resource.data.get('organizationId', ''));
+      allow delete: if hasScaleWriteAuthority(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', ''));
     }
 
     match /fixedBandScales/{id} {
