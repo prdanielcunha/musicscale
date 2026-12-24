@@ -113,6 +113,11 @@ test('phone header overlays scrolled content with neutral translucent material a
   const main = page.locator('main.ms-route-scroll');
   const header = page.locator('.ms-v3-header');
   const canvas = page.getByTestId('app-ambient-canvas');
+  // Clicking the theme button can scroll it into view; start from rest.
+  await main.evaluate(el => {
+    el.style.scrollBehavior = 'auto';
+    el.scrollTop = 0;
+  });
   await expect(header).not.toHaveClass(/is-scrolled/);
   const ambient = await canvas.evaluate(el => getComputedStyle(el).backgroundImage);
   // A synthetic spacer guarantees a real scroll range on every viewport.
