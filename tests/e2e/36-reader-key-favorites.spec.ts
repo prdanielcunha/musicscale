@@ -1,6 +1,7 @@
 import { test, expect } from './helpers/base';
 import { loginAsLeaderA } from './helpers/auth';
 import admin from 'firebase-admin';
+import type { Locator } from '@playwright/test';
 
 test('repertoire key save survives next and previous; favorites are shared across workspaces', async ({ page }, testInfo) => {
   test.setTimeout(120_000);
@@ -29,29 +30,35 @@ test('repertoire key save survives next and previous; favorites are shared acros
     const reader = page.locator('[data-performance-mode="true"]');
     const scroll = reader.getByTestId('chord-reader-scroll');
     const key = reader.getByTestId('chords-viewer-transposed-key').locator('[data-musical-note]');
+    // Reader controls auto-hide after a short idle window and unmount. On
+    // slower WebKit runners that can happen while Playwright is still waiting
+    // for the button to become stable, after which a plain click retries a
+    // detached element until the whole test times out. Reveal the controls
+    // with the same tap a musician uses and retry a bounded number of times.
+    const clickReaderControl = async (control: Locator, lyric: string) => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (!(await control.isVisible())) await scroll.getByText(lyric,{exact:true}).click();
+        try { await control.click({timeout:2_500}); return; }
+        catch (error) { if (attempt === 2) throw error; }
+      }
+    };
     await expect(key).toHaveAttribute('data-musical-note','C');
-    await reader.getByRole('button',{name:'Subir 1 semitom',exact:true}).click();
+    await clickReaderControl(reader.getByRole('button',{name:'Subir 1 semitom',exact:true}),'Linha sintética de confirmação');
     await expect(key).toHaveAttribute('data-musical-note',/^(C#|Db)$/);
     await reader.getByTestId('performance-save-actions').getByRole('button',{name:/^Salvar tom /i}).click();
     await page.getByRole('dialog',{name:/Salvar/i}).getByRole('button',{name:/repertório/i}).click();
     await expect.poll(async()=> (await first.get()).data()?.selectedKey).toMatch(/^(C#|Db)$/);
     await expect(key).toHaveAttribute('data-musical-note',/^(C#|Db)$/);
-    const next = reader.getByTestId('performance-next-song');
-    if (!(await next.isVisible())) await scroll.getByText('Linha sintética de confirmação',{exact:true}).click();
-    await next.click();
+    await clickReaderControl(reader.getByTestId('performance-next-song'),'Linha sintética de confirmação');
     await expect(scroll.getByText('Outra linha sintética',{exact:true})).toBeVisible();
     await expect(key).toHaveAttribute('data-musical-note','C');
-    const previous = reader.getByTestId('performance-previous-song');
-    if (!(await previous.isVisible())) await scroll.getByText('Outra linha sintética',{exact:true}).click();
-    await previous.click();
+    await clickReaderControl(reader.getByTestId('performance-previous-song'),'Outra linha sintética');
     await expect(scroll.getByText('Linha sintética de confirmação',{exact:true})).toBeVisible();
     await expect(key).toHaveAttribute('data-musical-note',/^(C#|Db)$/);
     // The repertoire-only command must not modify the explicit shared scale key.
     expect((await scale.get()).data()?.songSettings[first.id].key).toBe('C');
     page.once('dialog', dialog => dialog.accept());
-    const close = reader.getByTestId('close-chords-viewer');
-    if (!(await close.isVisible())) await scroll.getByText('Linha sintética de confirmação',{exact:true}).click();
-    await close.click();
+    await clickReaderControl(reader.getByTestId('close-chords-viewer'),'Linha sintética de confirmação');
     await expect(reader).toBeHidden();
     await page.goto('/songs');
     const favorite = page.getByTestId('favorite-song-'+first.id);
