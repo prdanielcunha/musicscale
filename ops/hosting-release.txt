@@ -1,3 +1,6 @@
+MusicScale 0.14.0-beta.1 — assistente interno integrado à main com P0 ainda não promovidos
+Integra à main o assistente inteligente já publicado em production na 0.14.0-beta.0 somente para administrador global, preservando os P0 #689/#697/#705 e as traduções de favoritos. Esta integração não promove os P0: promoção à production e deploy de Rules continuam separados, exigindo certificação/canary do #421, aceite Safari físico da #689 e aprovação de Daniel. Sem WhatsApp, e-mail, IA paga, NestAI, Connect ou custo novo.
+
 MusicScale 0.13.2-beta.1 — P0 do leitor e do paywall (#689, #697, #705)
 Preserva cifra original e cabeçalho translúcido durante a rolagem (#689), mantém o tom salvo ao navegar e favoritos pessoais em músicas, cifras e letras (#697) e fecha os furos residuais do gate de trial expirado em medleyTemplates update/delete e bandScales delete (#705, Refs #421). QA integral verde nos SHAs das três PRs em 25/12/2026 após a volta da Eclipse Adoptium; paywall provado também no emulador local (81/81). Merge na main aprovado por Daniel em 25/12/2026; promoção à production e deploy de Rules continuam separados, exigindo certificação/canary do #421 e aceite Safari físico da #689 antes de publicar. Sem migração de dados, IAM ou cobrança.
 
