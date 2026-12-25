@@ -195,6 +195,31 @@ const serializeClipboardElement = (root: Element): string => {
   return trimBlankClipboardEdges(chunks.join('').replace(/\n{3,}/g, '\n\n'));
 };
 
+// PRE textContent includes hidden duplicates and ignores BR boundaries.
+// Walk only explicit visible semantic text; aria-hidden alone is not a
+// visual-hidden signal (it can label a visible chord glyph).
+const isExplicitlyHiddenClipboardElement = (element: Element): boolean =>
+  element.hasAttribute('hidden') ||
+  /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(element.getAttribute('style') || '');
+
+const serializeClipboardPre = (root: Element): string => {
+  for (let ancestor: Element | null = root; ancestor; ancestor = ancestor.parentElement) {
+    if (isExplicitlyHiddenClipboardElement(ancestor)) return '';
+  }
+  const chunks: string[] = [];
+  const visit = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) { chunks.push(node.textContent || ''); return; }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const element = node as Element;
+    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'CANVAS'].includes(element.tagName) ||
+        isExplicitlyHiddenClipboardElement(element)) return;
+    if (element.tagName === 'BR') { chunks.push('\n'); return; }
+    for (const child of Array.from(element.childNodes)) visit(child);
+  };
+  visit(root);
+  return trimBlankClipboardEdges(chunks.join(''));
+};
+
 const chordDocumentScore = (value: string): number => {
   const lines = value.split('\n').map((line) => line.trim()).filter(Boolean);
   if (lines.length < 3) return 0;
@@ -236,7 +261,7 @@ export function extractChordDocumentFromClipboardHtml(html: string): string | nu
   const candidates: Array<{ text: string; score: number }> = [];
 
   for (const element of Array.from(doc.querySelectorAll('pre'))) {
-    const text = trimBlankClipboardEdges(element.textContent || '');
+    const text = serializeClipboardPre(element);
     const score = chordDocumentScore(text);
     if (score > 0) candidates.push({ text, score: score + 1000 });
   }

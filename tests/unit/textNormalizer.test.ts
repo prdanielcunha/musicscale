@@ -218,3 +218,21 @@ describe('normalizeSongClipboardPaste', () => {
     expect(result.text).toBe('Toda Terra\nGabriela Rocha\nTom: E\n[Intro] E');
   });
 });
+
+describe('semantic PRE clipboard source fidelity', () => {
+  it('ignores explicitly hidden duplicates and hidden PRE candidates, preserving BR and chord columns', () => {
+    const chart = '[Verso]\nC        G\nLinha de teste\n\nAm       F\nOutra linha';
+    const html = '<div hidden><pre>' + chart + '\n' + chart + '\n' + chart + '</pre></div>' +
+      '<pre>[Verso]<br><b aria-hidden="true">C</b>        G<br>Linha de teste' +
+      '<span hidden>\nLinha de teste</span><span style="display:none">\nLinha de teste</span>' +
+      '<br><br>Am       F<br>Outra linha</pre>';
+    const result = normalizeSongClipboardPaste(chart, html);
+    expect(result.text).toBe(chart);
+    expect(result.transformations).toContain('recovered_chord_layout_from_clipboard_html');
+  });
+  it('preserves actual repeated visible lyric rows and internal blank lines', () => {
+    const chart = '[Verso]\nC    G\nLinha de teste\n\n\nAm   F\nLinha de teste';
+    const result = normalizeSongClipboardPaste(chart, '<pre>' + chart + '</pre>');
+    expect(result.text).toBe(chart);
+  });
+});
