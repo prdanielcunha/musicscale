@@ -20,6 +20,7 @@ import { requestChordRepair } from "../../services/chordRepairClient";
 import { applyScaleSongSettings, getEffectiveKey } from "../../utils/scaleSongSettings";
 import { buildPerformanceSongKeyPatch, resolveReaderPerformanceKey, type ConfirmedReaderKey } from "../../utils/performanceSongKey";
 import { FavoriteSongButton } from "./FavoriteSongControls";
+import { repairChordImportFidelity } from "../../utils/chordImportFidelityRepair";
 import { areKeysEnharmonicallyEquivalent, isValidKey, resolveChordContentSourceKey, transposeChordDocument, validateChordContentKeyConsistency } from "../../utils/chordEngine";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
@@ -1042,9 +1043,15 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
     () => transposeChord(basePerformanceKey, transpose),
     [basePerformanceKey, transpose],
   );
-  const performanceChart = useMemo(() => canonicalPerformanceSong
-    ? applyScaleSongSettings(canonicalPerformanceSong, { key: effectivePerformanceKey })
-    : null, [canonicalPerformanceSong, effectivePerformanceKey]);
+  const performanceChart = useMemo(() => {
+    if (!canonicalPerformanceSong) return null;
+    // Repair only the derived reading projection, before transposition.
+    // The saved chart remains untouched and is still the save/review authority.
+    const source = canonicalPerformanceSong.chords;
+    const repaired = typeof source === 'string' ? repairChordImportFidelity(source) : source;
+    const readable = repaired === source ? canonicalPerformanceSong : { ...canonicalPerformanceSong, chords: repaired };
+    return applyScaleSongSettings(readable, { key: effectivePerformanceKey });
+  }, [canonicalPerformanceSong, effectivePerformanceKey]);
   const editorSourceKey = useMemo(() => {
     const original = librarySongs.find(item => item.id === song?.id) || song;
     return original ? resolveChordContentSourceKey(original.metadata)?.key || getEffectiveKey(original) : '';
