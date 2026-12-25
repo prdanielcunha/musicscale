@@ -1,3 +1,4 @@
+import { FavoriteSongButton } from "../songs/FavoriteSongControls";
 import { getReadableLyrics } from "../../utils/readableLyrics";
 import React, { useState, useRef, useEffect } from "react";
 import type { PopulatedSong } from "../../types";
@@ -137,6 +138,7 @@ const ChordCard: React.FC<ChordCardProps> = ({ song, onClick, showFormatBadge = 
              </div>
         </div>
 
+        <FavoriteSongButton song={song} />
         <div className="relative" ref={menuRef}>
           <button
             onClick={(e) => {

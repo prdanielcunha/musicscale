@@ -23,7 +23,7 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const scrollContainer = document.querySelector("main");
+    const scrollContainer = document.querySelector("main.ms-route-scroll");
     if (!(scrollContainer instanceof HTMLElement)) return;
 
     const handleScroll = () => setScrolled(scrollContainer.scrollTop > 10);

@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { transposeAsciiTab, hasAsciiTabRows, tabSetupKey } from '../../utils/tablatureTranspose';
 import type { TablatureSetup } from '../../types';
 import { isChordOnlyCandidate, normalizeChordDocumentStructure } from '../../utils/chordDocumentNormalizer';
+import { repairChordImportFidelity } from '../../utils/chordImportFidelityRepair';
 import { classifyLine, LineType, isChordToken, transposeChordWithPreference, isValidKey, areKeysEnharmonicallyEquivalent, getSignedSemitones } from '../../utils/chordEngine';
 
 export const getNotesArray = () => [
@@ -247,7 +248,9 @@ export const parseChordsAndLyrics = (
   if (typeof text !== "string" || (!text && !tabs.length)) return [];
 
   const parsed: ParsedSongLine[] = [];
-  const sourceLines = normalizeChordDocumentStructure(text).split("\n");
+  // Reconstruct proven legacy rich-paste corruption before stripping its
+  // marker. Otherwise duplicated lyrics and displaced chord rows survive.
+  const sourceLines = normalizeChordDocumentStructure(repairChordImportFidelity(text)).split("\n");
 
   const technicalLines = new Set<number>();
   const numberedPart = (line: string) => /^\[?(?:parte|part)\s+\d+(?:\s+(?:de|of)\s+\d+)?\]?$/i.test(line.trim());

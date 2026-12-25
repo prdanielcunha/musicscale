@@ -25,3 +25,19 @@ export function buildPerformanceSongKeyPatch(song: Song, targetKey: string): Par
   }
   return patch;
 }
+
+/** Only successful writes override the current reading session. Other scales'
+ * explicit persisted settings remain authoritative; no implicit scale write. */
+export type ConfirmedReaderKey = {
+  key: string;
+  scaleKey?: string;
+  repertoire?: { expectedKey: string; expectedChords: string; patch: Partial<Song> };
+};
+export function resolveReaderPerformanceKey(input: {
+  confirmedKey?: string; scaleKey?: string | null; canonicalKey?: string;
+  snapshotKey?: string; scaleKnown: boolean;
+}): string {
+  if (input.confirmedKey) return input.confirmedKey;
+  if (input.scaleKnown) return input.scaleKey || input.canonicalKey || input.snapshotKey || 'C';
+  return input.snapshotKey || input.canonicalKey || 'C';
+}

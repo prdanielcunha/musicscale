@@ -1,3 +1,5 @@
+import { FavoriteSongsFilter } from "../components/songs/FavoriteSongControls";
+import { useSongFavorites } from "../hooks/useSongFavorites";
 import React, { useState, useMemo, useEffect, useDeferredValue } from "react";
 import { useTranslation } from "react-i18next";
 import { useMusic } from "../contexts/MusicDataContext";
@@ -19,6 +21,9 @@ const LyricsPage: React.FC = () => {
   const { songs, tags, loading, error } = useMusic();
   const [songInModal, setSongInModal] = useState<PopulatedSong | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const { ids: favoriteIds, enabled: favoritesEnabled } = useSongFavorites();
+  const showFavorites = favoritesEnabled && favoritesOnly;
   const [keyFilter, setKeyFilter] = useState("all");
   const [tagFilterIds, setTagFilterIds] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState("title");
@@ -65,6 +70,7 @@ const LyricsPage: React.FC = () => {
       ? searchSongs<PopulatedSong>(songSearchIndex, deferredSearchTerm).map((match) => match.document.song).filter(song => readableIds.has(song.id))
       : readableSongs
     )
+      .filter((song) => !showFavorites || favoriteIds.has(song.id))
       .filter((song) => keyFilter === "all" || song.key === keyFilter)
       .filter((song) => {
         if (tagFilterIds.length === 0) return true;
@@ -90,7 +96,7 @@ const LyricsPage: React.FC = () => {
     }
 
     return processedSongs;
-  }, [readableSongs, readableIds, songSearchIndex, deferredSearchTerm, keyFilter, tagFilterIds, sortBy]);
+  }, [readableSongs, readableIds, songSearchIndex, deferredSearchTerm, keyFilter, tagFilterIds, sortBy, showFavorites, favoriteIds]);
 
   if (loading) return <MusicWorkspaceSkeleton />;
   if (error) {
@@ -104,6 +110,7 @@ const LyricsPage: React.FC = () => {
   return (
     <div className="space-y-5 sm:space-y-6">
       <RepertoireViews />
+      <FavoriteSongsFilter active={showFavorites} onChange={setFavoritesOnly} />
 
       <section className="ms-panel relative overflow-hidden p-4 sm:p-5">
         <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/45 to-transparent" />
@@ -230,10 +237,10 @@ const LyricsPage: React.FC = () => {
             <FileText className="h-7 w-7" />
           </span>
           <h3 className="relative mt-4 text-lg font-semibold tracking-[-0.02em] text-white">
-            {t('premiumV2.musicWorkspace.noLyricsTitle')}
+            {t(showFavorites ? 'songFavorites.empty' : 'premiumV2.musicWorkspace.noLyricsTitle')}
           </h3>
           <p className="relative mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-white/42">
-            {t('premiumV2.musicWorkspace.noLyricsDescription')}
+            {t(showFavorites ? 'songFavorites.emptyHint' : 'premiumV2.musicWorkspace.noLyricsDescription')}
           </p>
         </div>
       )}

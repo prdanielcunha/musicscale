@@ -75,6 +75,7 @@ const AppLayout: React.FC = () => {
         typeof window !== 'undefined' && window.matchMedia('(min-width: 768px) and (max-width: 1180px)').matches
     );
     const mobileSidebarRef = React.useRef<MobileSidebarDrawerHandle>(null);
+    const scrollChromeRef = React.useRef<HTMLDivElement>(null);
     const location = useLocation();
 
     useEffect(() => {
@@ -105,6 +106,24 @@ const AppLayout: React.FC = () => {
 
     const resolution = resolveSubscriptionAccess(isAuthLoading, isSubscriptionLoaded, isEntitlementsLoaded, contextValidation, isGlobalAdmin);
     const isSuspended = resolution.loaded && !resolution.valid && organization;
+
+    // The phone scrollport extends behind the header without moving its initial
+    // content position. Measure real chrome (including notices and safe area).
+    React.useLayoutEffect(() => {
+        const chrome = scrollChromeRef.current;
+        const shell = chrome?.parentElement;
+        if (!chrome || !shell) return;
+        const measure = () => shell.style.setProperty('--ms-scroll-chrome-height', `${chrome.offsetHeight}px`);
+        measure();
+        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : undefined;
+        observer?.observe(chrome);
+        window.addEventListener('resize', measure);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener('resize', measure);
+            shell.style.removeProperty('--ms-scroll-chrome-height');
+        };
+    }, [location.pathname, isSuspended, isAllowedRouteDuringSuspension]);
 
     useEffect(() => {
         if (!isAuthLoading && organization) {
@@ -204,14 +223,16 @@ const AppLayout: React.FC = () => {
                     </div>
                 )}
 
-                {!isNestTunerRoute && <Header onMenuClick={openMobileSidebar} />}
-                <SyncConfidenceLayer />
+                <div ref={scrollChromeRef} className="ms-scroll-chrome relative z-[70] shrink-0">
+                    {!isNestTunerRoute && <Header onMenuClick={openMobileSidebar} />}
+                    <SyncConfidenceLayer />
+                </div>
 
                 <main
                     className={`ms-route-scroll flex-1 overflow-y-auto overflow-x-hidden relative isolate scroll-smooth touch-manipulation ${
                         isNestTunerRoute
                             ? 'p-0 pb-[calc(104px+env(safe-area-inset-bottom))] md:p-0 md:pb-4'
-                            : 'p-4 pb-[calc(140px+env(safe-area-inset-bottom))] md:pb-8 md:p-8'
+                            : 'ms-scroll-under-chrome p-4 pb-[calc(140px+env(safe-area-inset-bottom))] md:pb-8 md:p-8'
                     }`}
                 >
                     <div className={isNestTunerRoute ? 'ms-route-workspace w-full min-w-0' : 'ms-route-workspace max-w-7xl mx-auto space-y-8'}>
