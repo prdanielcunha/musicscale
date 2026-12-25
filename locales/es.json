@@ -1,13 +1,14 @@
 {
-  "ambientAppearance": {
-    "title": "Apariencia del fondo",
-    "description": "Elige el tema y el color ambiente. MusicScale suaviza el tono para facilitar la lectura. Las preferencias se guardan en este dispositivo.",
-    "color": "Color ambiente",
-    "reset": "Restaurar predeterminado de MusicScale",
-    "mode": "Tema",
-    "dark": "Oscuro",
-    "light": "Claro"
+  "songFavorites": {
+    "title": "Favoritos",
+    "add": "Añadir a favoritos",
+    "remove": "Quitar de favoritos",
+    "all": "Todas",
+    "device": "Favoritos personales en este dispositivo",
+    "empty": "No se encontraron favoritos",
+    "emptyHint": "Marca canciones con el corazón o ajusta los filtros."
   },
+  "ambientAppearance": {"title":"Apariencia del fondo","description":"Elige el tema y el color ambiente. MusicScale suaviza el tono para facilitar la lectura. Las preferencias se guardan en este dispositivo.","color":"Color ambiente","reset":"Restaurar predeterminado de MusicScale","mode":"Tema","dark":"Oscuro","light":"Claro"},
   "supportReport": {
     "title": "Resumen para soporte",
     "hint": "Comparte solo este resumen. Los totales cubren hasta 50 eventos de esta sesión.",
@@ -108,46 +109,9 @@
     "download": "Descargar JSON",
     "import": "Importar datos"
   },
-  "stageDock": {
-    "previous": "Canción anterior",
-    "exit": "Salir del repertorio",
-    "order": "Orden del repertorio",
-    "scale": "Repertorio",
-    "next": "Siguiente canción",
-    "finish": "Concluir repertorio",
-    "pause": "Pausar desplazamiento",
-    "play": "Iniciar desplazamiento",
-    "slower": "Reducir velocidad",
-    "faster": "Aumentar velocidad",
-    "key": "Tono",
-    "speed": "Vel."
-  },
-  "readerDesign": {
-    "pinControls": "Fijar controles de escenario",
-    "stageSection": "Escenario",
-    "musicSection": "Música y materiales",
-    "notation": "Notación de acordes",
-    "notationMusical": "Musical ♭ ♯",
-    "notationAscii": "Tradicional b #",
-    "preview": "Vista previa",
-    "previewLyric": "Una nueva canción",
-    "fontSignature": "Signature",
-    "tools": "Herramientas",
-    "fullscreen": "Pantalla completa",
-    "metronome": "Metrónomo",
-    "appearance": "Apariencia",
-    "fontMono": "Mono",
-    "fontModern": "Moderna",
-    "fontEditorial": "Editorial",
-    "lowerKey": "Bajar el tono",
-    "raiseKey": "Subir el tono",
-    "smallerText": "Reducir el texto",
-    "largerText": "Aumentar el texto",
-    "backToTools": "Volver a herramientas",
-    "closeStageTool": "Cerrar herramienta",
-    "chartText": "Texto del cifrado",
-    "continueFlow": "¿Quieres continuar este flujo?"
-  },
+  "stageDock": {"previous": "Canción anterior", "exit": "Salir del repertorio", "order": "Orden del repertorio", "scale": "Repertorio", "next": "Siguiente canción", "finish": "Concluir repertorio", "pause": "Pausar desplazamiento", "play": "Iniciar desplazamiento", "slower": "Reducir velocidad", "faster": "Aumentar velocidad", "key": "Tono", "speed": "Vel."},
+  "readerDesign": {"pinControls": "Fijar controles de escenario", "stageSection": "Escenario", "musicSection": "Música y materiales", "notation": "Notación de acordes", "notationMusical": "Musical ♭ ♯", "notationAscii": "Tradicional b #", "preview": "Vista previa", "previewLyric": "Una nueva canción", "fontSignature": "Signature", "tools": "Herramientas", "fullscreen": "Pantalla completa", "metronome": "Metrónomo", "appearance": "Apariencia", "fontMono": "Mono", "fontModern": "Moderna", "fontEditorial": "Editorial", "lowerKey": "Bajar el tono", "raiseKey": "Subir el tono", "smallerText": "Reducir el texto", "largerText": "Aumentar el texto", "backToTools": "Volver a herramientas", "closeStageTool": "Cerrar herramienta", "chartText": "Texto del cifrado",
+    "continueFlow": "¿Quieres continuar este flujo?"},
   "materials": {
     "noScore": "Sin partitura",
     "addScore": "Añadir partitura",
@@ -1001,8 +965,7 @@
     "import_count": "Importar {{count}} canciones",
     "import_error": "La importación se interrumpió. Las canciones completadas se conservaron y ninguna canción existente fue sobrescrita."
   },
-  "technicalParts": {
-    "harmonic_base": "Base armónica",
+  "technicalParts": {"harmonic_base": "Base armónica", 
     "tab_setup_summary": "Afinación: {{tuning}} · Cejilla: {{capo}} · Trastes: {{frets}}",
     "tab_tuning_auto": "Automática",
     "tab_setup": "Configuración del instrumento (opcional)",
@@ -1152,11 +1115,7 @@
   "auth": {
     "showPassword": "Mostrar contraseña",
     "hidePassword": "Ocultar contraseña",
-    "resetFeedback": {
-      "sent": "Si existe una cuenta para este correo, recibirás las instrucciones de recuperación. Revisa tu bandeja de entrada.",
-      "error": "No se pudo solicitar la recuperación. Inténtalo de nuevo.",
-      "missing": "Introduce un correo válido para recuperar tu contraseña."
-    },
+    "resetFeedback": {"sent": "Si existe una cuenta para este correo, recibirás las instrucciones de recuperación. Revisa tu bandeja de entrada.", "error": "No se pudo solicitar la recuperación. Inténtalo de nuevo.", "missing": "Introduce un correo válido para recuperar tu contraseña."},
     "email": "Dirección de Correo",
     "password": "Contraseña",
     "login_btn": "Iniciar Sesión",

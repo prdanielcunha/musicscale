@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 const form = fs.readFileSync("components/scales/ModernScaleForm.tsx", "utf8");
 const settings = fs.readFileSync("utils/scaleSongSettings.ts", "utf8");
 const viewer = fs.readFileSync("components/songs/ChordsViewerModal.tsx", "utf8");
+const performanceKey = fs.readFileSync("utils/performanceSongKey.ts", "utf8");
 
 describe("MusicScale beta.4 scale stability contract", () => {
   it("distinguishes an actual load failure from a genuinely empty setup", () => {
@@ -55,6 +56,13 @@ describe("MusicScale beta.4 scale stability contract", () => {
   });
 
   it("uses the same selected-key precedence in the chord performance viewer", () => {
-    expect(viewer).toContain('song?.selectedKey || song?.key || song?.originalKey || "C"');
+    // The viewer resolves through getEffectiveKey (selectedKey first, asserted
+    // above) for both the canonical song and the navigation snapshot, and a
+    // confirmed save or an explicit scale key takes precedence over both.
+    expect(viewer).toContain("resolveReaderPerformanceKey({ confirmedKey: confirmed?.key, scaleKey,");
+    expect(viewer).toContain("canonicalKey: canonicalPerformanceSong ? getEffectiveKey(canonicalPerformanceSong) : undefined,");
+    expect(viewer).toContain("snapshotKey: song ? getEffectiveKey(song) : undefined");
+    expect(performanceKey).toContain("if (input.confirmedKey) return input.confirmedKey;");
+    expect(performanceKey).toContain("return input.scaleKey || input.canonicalKey || input.snapshotKey || 'C';");
   });
 });

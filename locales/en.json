@@ -1,13 +1,14 @@
 {
-  "ambientAppearance": {
-    "title": "Background appearance",
-    "description": "Choose your theme and ambient color. MusicScale softens the tint for comfortable reading. Preferences are saved on this device.",
-    "color": "Ambient color",
-    "reset": "Restore MusicScale default",
-    "mode": "Theme",
-    "dark": "Dark",
-    "light": "Light"
+  "songFavorites": {
+    "title": "Favorites",
+    "add": "Add to favorites",
+    "remove": "Remove from favorites",
+    "all": "All",
+    "device": "Personal favorites on this device",
+    "empty": "No favorites found",
+    "emptyHint": "Mark songs with the heart or adjust your filters."
   },
+  "ambientAppearance": {"title":"Background appearance","description":"Choose your theme and ambient color. MusicScale softens the tint for comfortable reading. Preferences are saved on this device.","color":"Ambient color","reset":"Restore MusicScale default","mode":"Theme","dark":"Dark","light":"Light"},
   "supportReport": {
     "title": "Support summary",
     "hint": "Share only this summary. Counts cover up to 50 events in this session.",
@@ -108,46 +109,9 @@
     "download": "Download JSON",
     "import": "Import data"
   },
-  "stageDock": {
-    "previous": "Previous song",
-    "exit": "Exit set",
-    "order": "Set order",
-    "scale": "Set",
-    "next": "Next song",
-    "finish": "Finish set",
-    "pause": "Pause scrolling",
-    "play": "Start scrolling",
-    "slower": "Decrease speed",
-    "faster": "Increase speed",
-    "key": "Key",
-    "speed": "Speed"
-  },
-  "readerDesign": {
-    "pinControls": "Pin stage controls",
-    "stageSection": "Stage",
-    "musicSection": "Music and materials",
-    "notation": "Chord notation",
-    "notationMusical": "Musical ♭ ♯",
-    "notationAscii": "Traditional b #",
-    "preview": "Live preview",
-    "previewLyric": "A new song",
-    "fontSignature": "Signature",
-    "tools": "Tools",
-    "fullscreen": "Full screen",
-    "metronome": "Metronome",
-    "appearance": "Appearance",
-    "fontMono": "Mono",
-    "fontModern": "Modern",
-    "fontEditorial": "Editorial",
-    "lowerKey": "Lower key",
-    "raiseKey": "Raise key",
-    "smallerText": "Decrease text size",
-    "largerText": "Increase text size",
-    "backToTools": "Back to tools",
-    "closeStageTool": "Close tool",
-    "chartText": "Chart text",
-    "continueFlow": "Continue this flow?"
-  },
+  "stageDock": {"previous": "Previous song", "exit": "Exit set", "order": "Set order", "scale": "Set", "next": "Next song", "finish": "Finish set", "pause": "Pause scrolling", "play": "Start scrolling", "slower": "Decrease speed", "faster": "Increase speed", "key": "Key", "speed": "Speed"},
+  "readerDesign": {"pinControls": "Pin stage controls", "stageSection": "Stage", "musicSection": "Music and materials", "notation": "Chord notation", "notationMusical": "Musical ♭ ♯", "notationAscii": "Traditional b #", "preview": "Live preview", "previewLyric": "A new song", "fontSignature": "Signature", "tools": "Tools", "fullscreen": "Full screen", "metronome": "Metronome", "appearance": "Appearance", "fontMono": "Mono", "fontModern": "Modern", "fontEditorial": "Editorial", "lowerKey": "Lower key", "raiseKey": "Raise key", "smallerText": "Decrease text size", "largerText": "Increase text size", "backToTools": "Back to tools", "closeStageTool": "Close tool", "chartText": "Chart text",
+    "continueFlow": "Continue this flow?"},
   "materials": {
     "noScore": "No score",
     "addScore": "Add score",
@@ -1001,8 +965,7 @@
     "import_count": "Import {{count}} songs",
     "import_error": "The import was interrupted. Completed songs were preserved and no existing song was overwritten."
   },
-  "technicalParts": {
-    "harmonic_base": "Harmonic accompaniment",
+  "technicalParts": {"harmonic_base": "Harmonic accompaniment", 
     "tab_setup_summary": "Tuning: {{tuning}} · Capo: {{capo}} · Frets: {{frets}}",
     "tab_tuning_auto": "Automatic",
     "tab_setup": "Instrument setup (optional)",
@@ -1152,11 +1115,7 @@
   "auth": {
     "showPassword": "Show password",
     "hidePassword": "Hide password",
-    "resetFeedback": {
-      "sent": "If an account exists for this email, you will receive password reset instructions. Check your inbox.",
-      "error": "Could not request a reset right now. Please try again.",
-      "missing": "Enter a valid email address to reset your password."
-    },
+    "resetFeedback": {"sent": "If an account exists for this email, you will receive password reset instructions. Check your inbox.", "error": "Could not request a reset right now. Please try again.", "missing": "Enter a valid email address to reset your password."},
     "email": "Email Address",
     "password": "Password",
     "login_btn": "Sign In to System",
