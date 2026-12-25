@@ -61,6 +61,13 @@ export async function setupNetworkMocks(page: Page, orgId: string = 'org_a', rol
 
     const hostname = urlObj.hostname;
 
+    // Object URLs are generated inside the page (for example, the local
+    // screenshot preview in the assistant). They never leave the device and
+    // must not be treated as external network traffic.
+    if (urlObj.protocol === 'blob:' || urlObj.protocol === 'data:') {
+      return route.continue();
+    }
+
     // Deterministic local substitutes for optional third-party UI assets.
     // They must not turn an otherwise valid E2E run red just because CI has no external network.
     if (hostname === 'fonts.googleapis.com') {
