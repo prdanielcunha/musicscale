@@ -60,7 +60,13 @@ test('repertoire key save survives next and previous; favorites are shared acros
     page.once('dialog', dialog => dialog.accept());
     await clickReaderControl(reader.getByTestId('close-chords-viewer'),'Linha sintética de confirmação');
     await expect(reader).toBeHidden();
+    // The full suite shares org_a and the repertoire is title-sorted/paginated;
+    // search for the fixture instead of assuming it is on the first page.
+    const searchFixture = async () => {
+      await page.locator('input[type="search"]').first().fill('Ensaio tom confirmado E2E');
+    };
     await page.goto('/songs');
+    await searchFixture();
     const favorite = page.getByTestId('favorite-song-'+first.id);
     await expect(favorite).toHaveAttribute('aria-pressed','false');
     await favorite.click();
@@ -70,6 +76,7 @@ test('repertoire key save survives next and previous; favorites are shared acros
     await expect(page.getByTestId('song-card-'+second.id)).toHaveCount(0);
     for (const route of ['/chords','/lyrics']) {
       await page.goto(route);
+      await searchFixture();
       await expect(favorite).toHaveAttribute('aria-pressed','true');
       await page.getByTestId('favorite-songs-filter').click();
       await expect(favorite).toBeVisible();
@@ -78,6 +85,7 @@ test('repertoire key save survives next and previous; favorites are shared acros
     await favorite.click();
     await expect(favorite).toHaveCount(0);
     await page.goto('/songs');
+    await searchFixture();
     await expect(favorite).toHaveAttribute('aria-pressed','false');
   } finally {
     const batch = db.batch(); batch.delete(scale); batch.delete(first); batch.delete(second); await batch.commit();
