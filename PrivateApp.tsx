@@ -50,6 +50,7 @@ const UpdatesPage = lazy(() => import('./pages/UpdatesPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 const DebugSessionPage = lazy(() => import('./pages/DebugSessionPage'));
 const FinOpsDiagnosticsPage = lazy(() => import('./pages/FinOpsDiagnosticsPage'));
+const SmartAssistant = lazy(() => import('./components/assistant/SmartAssistant'));
 
 import { PerformanceRecovery } from './components/common/PerformanceRecovery';
 import { SyncConfidenceLayer } from './components/common/SyncConfidenceLayer';
@@ -60,6 +61,7 @@ import { MissingSubscriptionScreen } from './components/premium/MissingSubscript
 import { RepairNeededScreen } from './components/premium/RepairNeededScreen';
 import { getSubscriptionBlockReason } from './utils/subscriptionValidator';
 import { resolveSubscriptionAccess } from './utils/subscriptionAccessResolver';
+import { canAccessSmartAssistantFromEnv } from './lib/smartAssistant/access';
 
 const AppLayout: React.FC = () => {
     const { t } = useTranslation();
@@ -369,6 +371,9 @@ const AppLayout: React.FC = () => {
                     </div>
                 </main>
                 <BottomNav />
+                {canAccessSmartAssistantFromEnv(isGlobalAdmin) && (
+                    <Suspense fallback={null}><SmartAssistant /></Suspense>
+                )}
             </div>
         </div>
     );

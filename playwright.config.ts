@@ -14,6 +14,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: 1, // Deterministic tests in CI
   reporter: [
+    ...(process.env.CI ? [['github'] as const] : []),
     ['list'],
     ['html', { outputFolder: 'playwright-report' }],
     ['json', { outputFile: 'playwright-results.json' }]
@@ -51,6 +52,9 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     env: {
       VITE_E2E_MODE: 'true',
+      // E2E always runs against fictional emulator data. Production access
+      // remains restricted to global administrators by the access gate.
+      VITE_SMART_ASSISTANT_ENABLED: 'true',
       VITE_E2E_FIREBASE_PROJECT_ID: 'demo-musicscale',
       VITE_E2E_AUTH_EMULATOR_HOST: '127.0.0.1',
       VITE_E2E_AUTH_EMULATOR_PORT: '9099',
