@@ -14,6 +14,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: 1, // Deterministic tests in CI
   reporter: [
+    ...(process.env.CI ? [['github'] as const] : []),
     ['list'],
     ['html', { outputFolder: 'playwright-report' }],
     ['json', { outputFile: 'playwright-results.json' }]

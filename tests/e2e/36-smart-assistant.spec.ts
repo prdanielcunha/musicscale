@@ -351,6 +351,26 @@ async function openAssistant(page: Page) {
   return panel;
 }
 
+async function selectAssistantFormationIfNeeded(panel: ReturnType<Page['getByRole']>) {
+  // The full E2E suite runs against shared emulator state: earlier specs
+  // legitimately create other fixed formations in org_a. When that happens,
+  // the assistant correctly asks which formation to use instead of guessing.
+  // Select this spec's own fixture; in an isolated run there is only one
+  // formation and the assistant goes straight to the scope choices.
+  const formation = panel.getByRole('button', { name: /Formação de Domingo Teste/ });
+  const scope = panel.getByRole('button', {
+    name: /Resolver tudo para mim|Só me mostra onde faz/,
+  }).first();
+  await expect.poll(async () => {
+    if (await formation.isVisible().catch(() => false)) return 'formation';
+    if (await scope.isVisible().catch(() => false)) return 'scope';
+    return 'waiting';
+  }, { timeout: 20_000 }).not.toBe('waiting');
+  if (await formation.isVisible().catch(() => false)) {
+    await formation.click();
+  }
+}
+
 async function chooseProblemAndContinue(page: Page, title: string) {
   const panel = page.getByRole('region', { name: 'Assistente do MusicScale' });
   await panel.getByRole('button', { name: new RegExp(title) }).first().click();
@@ -470,6 +490,7 @@ test.describe('motor inteligente logado no emulador', () => {
 
     await panel.getByRole('button', { name: /Maria Silva.*sem especialidade Vocal/ }).click();
     await expect(panel.getByText(/falta marcar a especialidade Vocal/)).toBeVisible();
+    await selectAssistantFormationIfNeeded(panel);
     await panel.getByRole('button', { name: /Resolver tudo para mim/ }).click();
 
     await expect(panel.getByText('Confira antes de eu fazer')).toBeVisible();
@@ -613,6 +634,7 @@ test.describe('motor inteligente logado no emulador', () => {
     await panel.getByRole('button', { name: 'Conferir comigo' }).click();
     await panel.getByRole('button', { name: 'Isso mesmo, continuar' }).click();
     await panel.getByRole('button', { name: /Maria Silva.*sem especialidade Vocal/ }).click();
+    await selectAssistantFormationIfNeeded(panel);
 
     await expect(panel.getByText(/seu acesso atual não permite alterar/)).toBeVisible();
     await expect(panel.getByRole('button', { name: /Resolver tudo para mim/ })).toHaveCount(0);
