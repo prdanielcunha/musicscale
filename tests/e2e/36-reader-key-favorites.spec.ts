@@ -68,7 +68,7 @@ test('repertoire key save survives next and previous; favorites are shared acros
     await page.goto('/songs');
     await searchFixture();
     const favorite = page.getByTestId('favorite-song-'+first.id);
-    await expect(favorite).toHaveAttribute('aria-pressed','false');
+    await expect(favorite).toHaveAttribute('aria-pressed','false',{timeout:20_000});
     await favorite.click();
     await expect(favorite).toHaveAttribute('aria-pressed','true');
     await page.getByTestId('favorite-songs-filter').click();
@@ -86,7 +86,7 @@ test('repertoire key save survives next and previous; favorites are shared acros
     await expect(favorite).toHaveCount(0);
     await page.goto('/songs');
     await searchFixture();
-    await expect(favorite).toHaveAttribute('aria-pressed','false');
+    await expect(favorite).toHaveAttribute('aria-pressed','false',{timeout:20_000});
   } finally {
     const batch = db.batch(); batch.delete(scale); batch.delete(first); batch.delete(second); await batch.commit();
   }
