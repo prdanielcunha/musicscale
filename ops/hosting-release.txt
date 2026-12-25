@@ -1,3 +1,6 @@
+MusicScale 0.14.0-beta.0 — assistente inteligente interno
+Motor inteligente dentro do MusicScale habilitado inicialmente somente para administrador global da plataforma; usuários comuns e líderes de igreja ainda não veem. Entrada por seleção do problema, texto, voz do aparelho, print local e copiar/colar; diagnóstico por organização e permissões, prévia de impacto e gravação somente após confirmação. Sem WhatsApp, e-mail, IA paga, NestAI, Connect ou custo novo; ajuda humana prepara pacote local sem enviar. Exigir QA integral no SHA exato, promoção assistida, deploy Firebase e smoke de Hosting/API/manifesto. Sem migração, alteração de cobrança, Rules, IAM ou dados fora das ações confirmadas pelo administrador.
+
 MusicScale 0.13.2-beta.0 — próximas escalas pessoais autorizadas no Connect
 Corrige faixa petróleo na barra inferior Safari e corte superior: fallback do documento e meta neutros, amostras superior/inferior independentes e gradiente com borda superior uniforme e transição curta. Dock neutro e vidro lateral refinado. Preserva tintas, temas, cards e recursos. Testes de pixels do material e QA integral, prévia visual e homologação física separada. Sem alterações de dados, IAM, billing ou Rules. Publicar apenas após gates e verificar Hosting/API/manifesto/sync.
 
