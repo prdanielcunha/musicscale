@@ -361,6 +361,8 @@ export interface SongTranspositionActions {
   /** Callback real do repertório; deve revalidar organização/RBAC. */
   updateSong: (songId: string, patch: Partial<Song>) => Promise<void>;
   listSongs: () => Promise<Song[]>;
+  /** Leitura direta preferida: evita listar todo o repertório só para conferir. */
+  getSong?: (songId: string) => Promise<Song | null>;
 }
 
 export interface SongTranspositionExecutionResult {
@@ -409,26 +411,31 @@ export async function executeSongTranspositionPlan(params: {
     return { ok: false, verified: false, writeAttempted: true, errorCode: 'action_failed' };
   }
 
-  try {
-    const songs = await actions.listSongs();
-    const saved = songs.find(
-      (item) => item.id === plan.songId && item.organizationId === plan.organizationId,
-    );
-    const verified = !!saved
-      && normalizeKey(saved.key || '') === plan.targetKey
-      && normalizeKey(saved.selectedKey || '') === plan.targetKey
-      && (typeof plan.patch.chords !== 'string' || saved.chords === plan.patch.chords)
-      && (!plan.patch.metadata?.chordContentKey
-        || saved.metadata?.chordContentKey === plan.patch.metadata.chordContentKey);
-    return {
-      ok: verified,
-      verified,
-      writeAttempted: true,
-      errorCode: verified ? undefined : 'verification_failed',
-    };
-  } catch {
-    return { ok: false, verified: false, writeAttempted: true, errorCode: 'verification_failed' };
+  // A gravação já foi confirmada pelo callback; a releitura pode enxergar
+  // um snapshot ainda antigo em repertórios grandes. Conferimos direto no
+  // documento (quando disponível) com poucas tentativas curtas, sem gravar
+  // de novo e sem aceitar dado de outra organização.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      const saved = actions.getSong
+        ? await actions.getSong(plan.songId)
+        : (await actions.listSongs()).find(
+          (item) => item.id === plan.songId && item.organizationId === plan.organizationId,
+        );
+      const verified = !!saved
+        && saved.organizationId === plan.organizationId
+        && normalizeKey(saved.key || '') === plan.targetKey
+        && normalizeKey(saved.selectedKey || '') === plan.targetKey
+        && (typeof plan.patch.chords !== 'string' || saved.chords === plan.patch.chords)
+        && (!plan.patch.metadata?.chordContentKey
+          || saved.metadata?.chordContentKey === plan.patch.metadata.chordContentKey);
+      if (verified) return { ok: true, verified: true, writeAttempted: true };
+    } catch {
+      // Tenta reler; se persistir, cai em verification_failed abaixo.
+    }
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 300));
   }
+  return { ok: false, verified: false, writeAttempted: true, errorCode: 'verification_failed' };
 }
 
 /* ------------------------------------------------------------------ */

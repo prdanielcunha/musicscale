@@ -239,6 +239,32 @@ describe('smart assistant song transposition preview and plan', () => {
     expect(songs[0]).toMatchObject({ key: 'D', selectedKey: 'D', chords: 'D A Bm G D A Bm G' });
   });
 
+  it('verifies directly by id and tolerates a briefly stale read', async () => {
+    const song = makeSong();
+    const built = buildSongTranspositionPlan({ context, song, targetKey: 'D' });
+    if (!built.ok) throw new Error('expected plan');
+    let saved = song;
+    let reads = 0;
+    const actions: SongTranspositionActions = {
+      updateSong: vi.fn(async (_songId, patch) => { saved = { ...saved, ...patch }; }),
+      listSongs: vi.fn(async () => [song]),
+      getSong: vi.fn(async () => {
+        reads += 1;
+        return reads === 1 ? song : saved;
+      }),
+    };
+    const result = await executeSongTranspositionPlan({
+      context,
+      plan: built.plan,
+      confirmationToken: built.plan.confirmationToken,
+      song,
+      actions,
+    });
+    expect(result).toMatchObject({ ok: true, verified: true, writeAttempted: true });
+    expect(actions.getSong).toHaveBeenCalledTimes(2);
+    expect(actions.listSongs).not.toHaveBeenCalled();
+  });
+
   it('refuses a stale plan when the song changed after the preview', async () => {
     const song = makeSong();
     const built = buildSongTranspositionPlan({ context, song, targetKey: 'D' });

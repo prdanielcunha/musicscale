@@ -99,6 +99,7 @@ export interface SmartAssistantExpandedActions {
   respondOwn?: (scaleId: string, status: 'accepted' | 'maybe' | 'declined') => Promise<void>;
   updateSong?: (songId: string, patch: Partial<Song>) => Promise<void>;
   listSongs?: () => Promise<Song[]>;
+  getSong?: (songId: string) => Promise<Song | null>;
   updateBandScaleAssignments?: (bandScaleId: string, assignments: BandScale['assignments']) => Promise<void>;
   listBandScales?: () => Promise<BandScale[]>;
 }
@@ -595,7 +596,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
       plan: songPlan,
       confirmationToken: songPlan.confirmationToken,
       song: selectedSong,
-      actions: { updateSong: expandedActions.updateSong, listSongs: expandedActions.listSongs },
+      actions: { updateSong: expandedActions.updateSong, listSongs: expandedActions.listSongs, getSong: expandedActions.getSong },
     });
     setBusy(false);
     setMessage(result.ok ? t('smartAssistant.songSaved') : t('smartAssistant.failed'));
@@ -1365,6 +1366,7 @@ const SmartAssistant: React.FC = () => {
         } : undefined,
         updateSong: async (songId, patch) => { await api.songs.update(songId, patch); },
         listSongs: () => api.songs.list(),
+        getSong: (songId) => api.songs.getById(songId),
         updateBandScaleAssignments: async (bandScaleId, assignments) => {
           await api.bandScales.update(bandScaleId, { assignments });
         },

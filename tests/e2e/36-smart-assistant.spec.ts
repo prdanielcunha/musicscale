@@ -557,7 +557,8 @@ test.describe('motor inteligente logado no emulador', () => {
     await panel.getByRole('button', { name: 'Começar de novo' }).click();
     panel = await chooseProblemAndContinue(page, 'Alertas calmos');
     await expect(panel.getByText('Notei algumas coisas para conferir')).toBeVisible();
-    await expect(panel.getByText(/Presença ainda pendente|Formação próxima sem vocal|Alguém informou/)).toBeVisible();
+    // O full-e2e compartilha estado: pode haver mais de um alerta calmo ao mesmo tempo.
+    await expect(panel.getByText(/Presença ainda pendente|Formação próxima sem vocal|Alguém informou/).first()).toBeVisible();
     await capture(page, project, 'alertas');
   });
 
