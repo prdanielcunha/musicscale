@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { queueLocalSongRevision, revisionProposalId } from '../src/localSongRevisionQueue.js';
 
 class FakeDb {
-  docs = new Map<string, any>();
+  docs = new Map<string, any>([['globalLibrarySharingPreferences/orgA',{organizationId:'orgA',enabled:true,revision:1,updatedBy:'owner',noticeVersion:'library-sharing-v1'}]]);
   collection(name: string) {
     return { doc: (id: string) => ({ id, path: name + '/' + id }) };
   }
@@ -32,6 +32,10 @@ async function main() {
 
   const changed = { ...base, lyrics: 'Alteração primeira', bandNotes: 'PRIVATE' };
   db.docs.set('songs/s1', changed);
+  db.docs.set('globalLibrarySharingPreferences/orgA',{...db.docs.get('globalLibrarySharingPreferences/orgA'),enabled:false});
+  assert.equal(await capture(base,changed),'ineligible');
+  assert.equal(db.docs.has(path),false);
+  db.docs.set('globalLibrarySharingPreferences/orgA',{...db.docs.get('globalLibrarySharingPreferences/orgA'),enabled:true});
   assert.equal(await capture(base, changed), 'queued');
   const first = db.docs.get(path);
   assert.equal(first.kind, 'published_song_update');

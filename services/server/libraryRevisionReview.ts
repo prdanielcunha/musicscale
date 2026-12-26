@@ -1,3 +1,4 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { assertNoRightsRestriction, isRightsRestricted } from './libraryRightsGuard.js';
 import { prepareGlobalRevisionHistory } from './libraryRevisionHistory.js';
 import { createHash } from 'node:crypto';
@@ -109,6 +110,7 @@ async function readLive(tx: any, db: any, id: string, expectedRevision: number) 
   if (p.proposalRevision !== expectedRevision) fail(409, 'REVISION_CHANGED');
   if (!validId(p.organizationId) || !validId(p.songId) || !validId(p.targetGlobalSongId) ||
       p.kind !== 'published_song_update') fail(409, 'RELATED_VERSION_REQUIRED');
+  if(!await organizationAllowsLibrarySharing(db,p.organizationId,tx))fail(409,'SHARING_NOT_AUTHORIZED');
   const sourceRef = db.collection('songs').doc(p.songId);
   const targetRef = db.collection('globalSongs').doc(p.targetGlobalSongId);
   const sourceSnap = await tx.get(sourceRef);
@@ -183,6 +185,7 @@ export function registerLibraryRevisionReview(app: any, db: any, admin: any, req
       if (!['awaiting_authorization','authorized','target_unavailable'].includes(p.status)) fail(409, 'INVALID_STATUS');
       if (p.kind !== 'published_song_update' || !validId(p.organizationId) || !validId(p.songId) ||
           !validId(p.targetGlobalSongId)) fail(409, 'RELATED_VERSION_REQUIRED');
+      if(!await organizationAllowsLibrarySharing(db,p.organizationId,tx))fail(409,'SHARING_NOT_AUTHORIZED');
       const sourceSnap = await tx.get(db.collection('songs').doc(p.songId));
       const targetSnap = await tx.get(db.collection('globalSongs').doc(p.targetGlobalSongId));
       const source = sourceSnap.exists ? sourceSnap.data() : null;

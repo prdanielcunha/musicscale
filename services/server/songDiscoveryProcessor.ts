@@ -1,3 +1,4 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { pendingSourceQueueId } from '../../utils/songDiscovery/pendingCandidateRefresh.js';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { buildSanitizedSnapshot } from '../../utils/songDiscovery/snapshotSanitizer.js';
@@ -102,6 +103,8 @@ export async function runSongDiscoveryProcessor(
     });
     return { outcome: 'ignored', reasonCode: 'IMPORTED_FROM_GLOBAL' };
   }
+
+  if(songData.organizationId!==organizationId||!await organizationAllowsLibrarySharing(dbInstance,organizationId))return {outcome:'ignored',reasonCode:'SHARING_NOT_AUTHORIZED'};
 
   // 3. Snapshot and Identity Generation
   let sanitizedSnapshot;

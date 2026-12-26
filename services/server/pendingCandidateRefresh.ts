@@ -1,3 +1,4 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { planPendingCandidateRefresh } from '../../utils/songDiscovery/pendingCandidateRefresh.js';
 import { sourceRevisionFingerprint } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { VALID_ECOSYSTEM_ROLES } from './ecosystemAuth.js';
@@ -15,7 +16,7 @@ export function registerPendingCandidateRefresh(app:any,db:any,admin:any,require
     if(!db)return res.status(503).json({error:'DB_UNAVAILABLE'});
     if(process.env.MUSICSCALE_LIBRARY_REVISION_PUBLICATION_ENABLED!=='true')return res.status(503).json({error:'RIGHTS_POLICY_NOT_ACTIVE'});
     try{return await fn(req,res,actor);}catch(err:any){
-      if(['SINGLETON_REVIEW_REQUIRED','REVISION_CHANGED','SOURCE_UNAVAILABLE','NO_CHANGES','INVALID_CONTENT','MATCH_RECONCILIATION_REQUIRED'].includes(err?.message))
+      if(['SINGLETON_REVIEW_REQUIRED','REVISION_CHANGED','SOURCE_UNAVAILABLE','NO_CHANGES','INVALID_CONTENT','MATCH_RECONCILIATION_REQUIRED','SHARING_NOT_AUTHORIZED'].includes(err?.message))
         return res.status(409).json({error:err.message});
       return res.status(500).json({error:'SOURCE_REFRESH_FAILED'});
     }
@@ -27,6 +28,7 @@ export function registerPendingCandidateRefresh(app:any,db:any,admin:any,require
     if(!c.exists||!o.exists||all.docs.length!==1||all.docs[0].id!==occurrenceId)throw new Error('SINGLETON_REVIEW_REQUIRED');
     const candidate=c.data(),occurrence=o.data();
     if(!id(occurrence.source?.organizationId)||!id(occurrence.source?.songId))throw new Error('SOURCE_UNAVAILABLE');
+    if(!await organizationAllowsLibrarySharing(db,occurrence.source.organizationId,tx))throw Error('SHARING_NOT_AUTHORIZED');
     const sourceSnap=await tx.get(db.collection('songs').doc(occurrence.source.songId));
     const source=sourceSnap.exists?sourceSnap.data():null;
     const plan=planPendingCandidateRefresh(candidate,occurrence,source,expectedDigest);

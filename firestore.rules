@@ -786,6 +786,28 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    function librarySharingAuthorized(orgId) {
+      let preference = get(/databases/$(database)/documents/globalLibrarySharingPreferences/$(orgId));
+      return orgId is string && orgId.size() > 0 &&
+        preference.data.get('organizationId','') == orgId &&
+        preference.data.get('enabled',false) == true &&
+        preference.data.get('noticeVersion','') == 'library-sharing-v1' &&
+        preference.data.get('revision',0) is int && preference.data.get('revision',0) > 0 &&
+        preference.data.get('updatedBy','') is string && preference.data.get('updatedBy','').size() > 0;
+    }
+
+    match /globalLibraryContributionOrigins/{globalSongId} {
+      allow read, write: if false;
+    }
+
+    match /globalLibrarySharingAudit/{auditId} {
+      allow read, write: if false;
+    }
+
+    match /globalLibrarySharingPreferences/{orgId} {
+      allow read, write: if false;
+    }
+
     match /globalLibraryDiscoverySources/{sourceId} {
       allow read, write: if false;
     }
@@ -801,7 +823,9 @@ service cloud.firestore {
 
     match /songSubmissions/{id} {
       allow read: if isAuthenticated() && (isSystemAdmin() || resource.data.get('submittedBy', '') == request.auth.uid);
-      allow create: if isAuthenticated() && hasOrgContext(incoming());
+      allow create: if isAuthenticated() && hasOrgContext(incoming()) &&
+        incoming().get('submittedBy', '') == request.auth.uid &&
+        librarySharingAuthorized(incoming().get('organizationId', ''));
       allow update, delete: if isSystemAdmin();
     }
     

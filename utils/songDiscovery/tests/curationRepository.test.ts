@@ -162,7 +162,7 @@ export async function runTests() {
      (repo as any).db = {
        collection: () => collectionMock,
        runTransaction: async (cb: any) => cb({
-         get: async (ref: any) => ref.id === 'cand-resolved'
+         get: async (ref: any) => ref.id === 'org-1'?{exists:true,data:()=>({organizationId:'org-1',enabled:true,noticeVersion:'library-sharing-v1',updatedBy:'owner',revision:1})}:ref.id === 'cand-resolved'
            ? { exists: true, data: () => ({ status }) }
            : { exists: false },
          set: () => { writes++; },
@@ -187,7 +187,7 @@ export async function runTests() {
      (repo as any).db = {
        collection: () => collectionMock,
        runTransaction: async (cb: any) => cb({
-         get: async (ref: any) => ref.id === 'song-2'
+         get: async (ref: any) => ref.id === 'org-1'?{exists:true,data:()=>({organizationId:'org-1',enabled:true,noticeVersion:'library-sharing-v1',updatedBy:'owner',revision:1})}:ref.id === 'song-2'
            ? { exists: source !== null, data: () => source }
            : { exists: false, data: () => undefined },
          set: () => { writes++; },
@@ -210,7 +210,7 @@ export async function runTests() {
    (repo as any).db = {
      collection: () => collectionMock,
      runTransaction: async (cb: any) => cb({
-       get: async (ref: any) => ref.id === reservedId
+       get: async (ref: any) => ref.id === 'org-1'?{exists:true,data:()=>({organizationId:'org-1',enabled:true,noticeVersion:'library-sharing-v1',updatedBy:'owner',revision:1})}:ref.id === reservedId
          ? { exists: true, data: () => sourceDiscoveryReservation('org-1', 'song-2', 'different-candidate', 'original-occurrence') }
          : { exists: false, data: () => undefined },
        set: () => { reservationWrites++; }, update: () => { reservationWrites++; },

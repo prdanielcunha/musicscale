@@ -1,5 +1,8 @@
+import { sourceSnapshotDigest } from './utils/songDiscovery/sourceRevisionFingerprint.js';
 import { prepareGlobalRevisionHistory } from './services/server/libraryRevisionHistory.js';
 import { registerLibraryRelatedPublication } from './services/server/libraryRelatedPublication.js';
+import { registerLibrarySharingPreferences } from './services/server/librarySharingPreferences.js';
+import { organizationAllowsLibrarySharing } from './utils/songDiscovery/librarySharingPolicy.js';
 import { registerLibrarySyncPreview } from './services/server/librarySyncPreview.js';
 import { registerLibraryRightsRestriction } from './services/server/libraryRightsRestriction.js';
 import { assertNoRightsRestriction, isRightsRestricted } from './services/server/libraryRightsGuard.js';
@@ -4762,6 +4765,7 @@ app.post(
   registerPendingCandidateRefresh(app, db, admin, requireEcosystemRole);
   registerLibraryRightsRestriction(app, db, admin, requireEcosystemRole);
   registerLibrarySyncPreview(app, db, auth, resolveOrganizationAuthorization, () => admin.firestore.FieldValue.serverTimestamp());
+  registerLibrarySharingPreferences(app, db, auth, resolveOrganizationAuthorization, () => admin.firestore.FieldValue.serverTimestamp());
   registerLibraryRelatedPublication(app, db, admin, requireEcosystemRole);
 
   app.post("/api/curation/approve", requireEcosystemRole, async (req: any, res: any) => {
@@ -4829,6 +4833,9 @@ app.post(
 
               // Read occurrences in the read phase of the transaction
               const occurrencesSnap = await t.get(candidateRef.collection('occurrences'));
+              for(const orgId of new Set<string>(occurrencesSnap.docs.map((doc:any)=>doc.data()?.source?.organizationId))) {
+                  if(!await organizationAllowsLibrarySharing(db,orgId,t))throw Error('SHARING_NOT_AUTHORIZED');
+              }
 
               // Extract global song canonical identity
               const globalIdentity = {
@@ -4849,6 +4856,23 @@ app.post(
                   throw new Error("ABORT_NEEDS_CONFIRMATION|Correspondência apenas moderada/fraca. Requer confirmação explícita.");
               }
 
+              if(!occurrencesSnap.docs.length)throw Error('SOURCE_OCCURRENCE_CONFLICT');
+              const verifiedSourceRefs:any[]=[];
+              const sourceIds=new Set<string>();
+              for(const occDoc of occurrencesSnap.docs){
+                  const occurrence=occDoc.data();
+                  const oid=occurrence.source?.organizationId,sid=occurrence.source?.songId;
+                  if(typeof sid!=='string'||!sid||sid.includes('/')||sourceIds.has(sid))throw Error('SOURCE_OCCURRENCE_CONFLICT');
+                  sourceIds.add(sid);
+                  const sourceRef=db.collection('songs').doc(sid);
+                  const sourceSnap=await t.get(sourceRef);
+                  const source=sourceSnap.exists?sourceSnap.data():null;
+                  if(!source||source.organizationId!==oid||source.deleted||source.archived||source.isDraft||source.originGlobalSongId||
+                    sourceSnapshotDigest(source)!==occurrence.discovery?.sourceSnapshotDigest)throw Error('SOURCE_REVISION_CHANGED');
+                  verifiedSourceRefs.push(sourceRef);
+              }
+              const logRef = candidateRef.collection('reviewLogs').doc(`link_${idempotencyKey}`);
+              const logSnap = await t.get(logRef);
               t.update(candidateRef, {
                   status: 'linked',
                   resultingGlobalSongId: globalSongId,
@@ -4856,20 +4880,13 @@ app.post(
                   updatedAt: admin.firestore.FieldValue.serverTimestamp()
               });
 
-              // Update the original song documents in organization collections with the linked globalSongId
-              for (const occDoc of occurrencesSnap.docs) {
-                  const oData = occDoc.data() as any;
-                  if (oData.source?.organizationId && oData.source?.songId) {
-                      const songRef = db.collection('songs').doc(oData.source.songId);
-                      t.update(songRef, {
-                          originGlobalSongId: globalSongId,
-                          updatedAt: admin.firestore.FieldValue.serverTimestamp()
-                      });
-                  }
+              for(const sourceRef of verifiedSourceRefs){
+                  t.update(sourceRef,{
+                      ...libraryImportBaseline({...globalSongData,id:globalSongId}),
+                      updatedAt:admin.firestore.FieldValue.serverTimestamp()
+                  });
               }
 
-              const logRef = candidateRef.collection('reviewLogs').doc(`link_${idempotencyKey}`);
-              const logSnap = await t.get(logRef);
               if (!logSnap.exists) {
                   const correlationId = crypto.createHash('sha256').update(idempotencyKey).digest('hex');
                   const serverTimestamp = admin.firestore.FieldValue.serverTimestamp();
@@ -4902,6 +4919,7 @@ app.post(
           if (e.message.startsWith("ABORT_REJECTED|")) {
               return res.status(400).json({ error: e.message.split("|")[1], rejected: true });
           }
+          if(['SHARING_NOT_AUTHORIZED','SOURCE_REVISION_CHANGED','SOURCE_OCCURRENCE_CONFLICT'].includes(e.message))return res.status(409).json({error:e.message});
           res.status(500).json({ error: e.message || "Erro no processo de vinculação." });
       }
   });
@@ -5102,6 +5120,7 @@ app.post(
                   throw new Error("Ocorrencia-base não encontrada para esta candidata.");
               }
               const occurrenceData = occurrenceSnap.data() as any;
+              if(!await organizationAllowsLibrarySharing(db,occurrenceData.source?.organizationId,t))throw Error('SHARING_NOT_AUTHORIZED');
               
               // Ocorrência de outra candidata
               if (occurrenceData.candidateId && occurrenceData.candidateId !== candidateId) {
@@ -5220,6 +5239,7 @@ app.post(
                   }
               }
 
+              if(['chords','key','originalKey'].some(field=>Object.prototype.hasOwnProperty.call(updatesOfGlobalSong,field)))updatesOfGlobalSong.chordContentKey=null;
               await assertNoRightsRestriction(db, t, { ...globalSongData, ...updatesOfGlobalSong });
               const writeHistory = await prepareGlobalRevisionHistory(t,globalSongRef,globalSongData,admin.firestore.FieldValue.serverTimestamp());
               // Aplicar alterações na GlobalSong (sempre atualiza a revision e updatedAt)
@@ -5298,7 +5318,7 @@ app.post(
           let statusCode = 500;
           if (e.message && e.message.includes("IDEMPOTENCY_CONFLICT")) {
               statusCode = 409;
-          } else if (e.message && (e.message.includes("TARGET_CHANGED") || e.message === "RIGHTS_RESTRICTION_REVIEW_REQUIRED" || e.message === "HISTORY_CONFLICT")) {
+          } else if (e.message && (e.message.includes("TARGET_CHANGED") || e.message === "RIGHTS_RESTRICTION_REVIEW_REQUIRED" || e.message === "HISTORY_CONFLICT" || e.message === "SHARING_NOT_AUTHORIZED")) {
               statusCode = 409;
           } else if (e.message && (e.message.includes("Estado da candidata") || e.message.includes("GlobalSong não encontrada") || e.message.includes("inexistente ou inativa") || e.message.includes("não encontrada"))) {
               statusCode = 400;
@@ -5452,6 +5472,7 @@ app.post(
              return res.status(400).json({ error: "organizationId ausente" });
         }
 
+        if(!await organizationAllowsLibrarySharing(db,orgId))return res.status(403).json({error:'SHARING_NOT_AUTHORIZED'});
         const limitMsgs = req.body.limit || 50;
         const lastId = req.body.lastId;
 
@@ -5482,7 +5503,7 @@ app.post(
               try {
                   const inboxOutcome = await inboxService.registerInboxRecord(id, orgId, data);
                   if (inboxOutcome.outcome === 'ignored') {
-                      results.push({ sourceSongId: id, title: data.title, scanOutcome: 'ignored', errorMsg: inboxOutcome.reason, artist: data.artist });
+                      results.push({ sourceSongId: id, scanOutcome: 'ignored', errorMsg: inboxOutcome.reason });
                   } else if (inboxOutcome.outcome === 'already_queued') {
                       results.push({ sourceSongId: id, title: data.title, scanOutcome: 'already_queued', artist: data.artist });
                   } else {
@@ -5491,8 +5512,6 @@ app.post(
               } catch (err: any) {
                   results.push({ 
                       sourceSongId: id, 
-                      title: data.title, 
-                      artist: data.artist,
                       scanOutcome: 'error',
                       errorMsg: err.message || String(err)
                   });
@@ -5601,7 +5620,12 @@ app.post("/api/admin/songs-for-reprocessing", requireEcosystemRole, async (req: 
             const potentialIds = [];
             const localStatuses = new Map();
 
+            const allowedOrganizations=new Set<string>();
+            for(const oid of new Set<string>(batchSongs.map((s:any)=>s.data.organizationId).filter(Boolean))) {
+                if(await organizationAllowsLibrarySharing(db,oid))allowedOrganizations.add(oid);
+            }
             for (const { id: songId, data: songData } of batchSongs) {
+                if(!allowedOrganizations.has(songData.organizationId))continue;
                 let localStatus = 'unprocessed';
 
                 // Ensure legacy logic handles songs without createdAt
@@ -5639,6 +5663,7 @@ app.post("/api/admin/songs-for-reprocessing", requireEcosystemRole, async (req: 
 
             for (const { id: songId, data: songData } of batchSongs) {
                 if (results.length >= limitMsgs) break;
+                if(!allowedOrganizations.has(songData.organizationId))continue;
 
                 let localStatus = localStatuses.get(songId);
                 if (localStatus === 'unprocessed' && processedIds.has(songId)) {

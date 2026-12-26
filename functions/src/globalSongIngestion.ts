@@ -1,3 +1,4 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { SOURCE_DISCOVERY_RESERVATIONS, sourceDiscoveryReservationId, sourceDiscoveryReservation, validSourceDiscoveryReservation } from '../../utils/songDiscovery/sourceDiscoveryReservation.js';
 import { pendingSourceQueueId } from '../../utils/songDiscovery/pendingCandidateRefresh.js';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
@@ -17,6 +18,7 @@ export async function ingestNewLocalSong(
   // Events may be delayed. Analyze the current authoritative source, never a
   // superseded creation payload, and recheck it inside the persistence transaction.
   const db = injectedDb;
+  if(!await organizationAllowsLibrarySharing(db,organizationId))return 'ignored';
   const localRef = db.collection('songs').doc(songId);
   const liveSnap = await localRef.get();
   const live = liveSnap.exists ? liveSnap.data() : null;
@@ -92,6 +94,7 @@ export async function ingestNewLocalSong(
   const now = Date.now();
 
   return db.runTransaction(async (tx: any) => {
+    if(!await organizationAllowsLibrarySharing(db,organizationId,tx))return 'ignored';
     const [localSnap, candidateSnap, occurrenceSnap, orgSnap, alternateOccurrenceSnap] = await Promise.all([
       tx.get(localRef), tx.get(candidateRef), tx.get(occurrenceRef),
       tx.get(orgRef),

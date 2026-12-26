@@ -1,3 +1,4 @@
+import { LibrarySharingPreference } from '../components/songs/LibrarySharingPreference';
 import { groupLibraryResults, isLibrarySongAvailable } from '../utils/libraryWorkGrouping';
 import { logger } from "../lib/logger";
 import React, { useState, useEffect, useMemo, useCallback, useRef, useLayoutEffect } from "react";
@@ -168,7 +169,7 @@ const Popover: React.FC<{
 };
 
 export default function LibraryPage() {
-  const { user, userProfile, organization, effectiveOrganizationId, isSupportMode } = useAuth();
+  const { user, userProfile, organization, effectiveOrganizationId, isSupportMode, isAdmin } = useAuth();
   const { hasCapability } = useCapability();
   const { t } = useTranslation();
   const { canAccessGlobalLibrary } = useFeatures();
@@ -938,6 +939,8 @@ export default function LibraryPage() {
             </div>
           </div>
         </details>
+
+        {isAdmin&&!isSupportMode&&organization?.id&&organization.id===effectiveOrganizationId&&<LibrarySharingPreference key={organization.id} organizationId={organization.id}/>}
 
         {hasAccess && metrics.total > 0 && (
           <dl className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-600 dark:text-slate-400">

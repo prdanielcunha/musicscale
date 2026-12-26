@@ -7,6 +7,7 @@ async function runTriggerTests() {
   let updatedData: any = null;
   let existingDoc: any = null;
   
+  let currentOrg='org1';
   let currentCollectionPath = '';
   let currentDocumentId = '';
   let currentFullPath = '';
@@ -23,7 +24,9 @@ async function runTriggerTests() {
         transactionCalls++;
         const t = {
           get _get() {
-            return async () => {
+            return async (ref:any) => {
+              if(ref.collectionPath==='globalLibrarySharingPreferences')return {exists:true,data:()=>({organizationId:ref.id,enabled:true,noticeVersion:'library-sharing-v1',updatedBy:'owner',revision:1})};
+              if(ref.collectionPath==='songs')return {exists:true,data:()=>({title:'A',organizationId:currentOrg})};
               return {
                 exists: !!existingDoc,
                 data: () => existingDoc
@@ -68,6 +71,7 @@ async function runTriggerTests() {
 
   function resetMocks() {
     mockDb = new MockDb();
+    currentOrg='org1';
     updatedData = null;
     existingDoc = null;
     currentCollectionPath = '';
@@ -95,6 +99,7 @@ async function runTriggerTests() {
 
   // 3. organizações diferentes produzem paths diferentes;
   resetMocks();
+  currentOrg='org2';
   await processLocalSongWritten({ data: () => ({ title: 'A' }) }, 'song1', 'org2', mockDb as any);
   assert.notStrictEqual(path1, currentFullPath);
 
@@ -105,14 +110,14 @@ async function runTriggerTests() {
 
   // 5. segunda execução usa update, não set;
   resetMocks();
-  existingDoc = { status: 'ignored' };
+  existingDoc = { status: 'ignored', sourceOrganizationId:'org1',sourceSongId:'song1' };
   await processLocalSongWritten({ data: () => ({ title: 'A' }) }, 'song1', 'org1', mockDb as any);
   assert.strictEqual(updateCalls, 1);
   assert.strictEqual(setCalls, 0);
 
   // 6. update parcial preserva keepMe no estado final simulado;
   resetMocks();
-  existingDoc = { status: 'ignored', keepMe: 'sim' };
+  existingDoc = { status: 'ignored', keepMe: 'sim',sourceOrganizationId:'org1',sourceSongId:'song1' };
   await processLocalSongWritten({ data: () => ({ title: 'A' }) }, 'song1', 'org1', mockDb as any);
   assert.strictEqual(updatedData.keepMe, 'sim');
 
@@ -142,7 +147,8 @@ async function runTriggerTests() {
     })
   });
   await processLocalSongWritten({ data: () => ({ title: 'A' }) }, 'song1', 'org1', mockDb as any);
-  assert.strictEqual(currentCollectionPath, 'wrongCollection');
+  assert.strictEqual(setCalls,0);
+  assert.strictEqual(updateCalls,0);
   try {
     assert.strictEqual(currentCollectionPath, 'songDiscoveryInbox');
     assert.fail('Deveria ter falhado pois collectionPath e wrongCollection');

@@ -1,3 +1,4 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { createHash } from 'node:crypto';
 import { getFirestore } from 'firebase-admin/firestore';
 import { changedContributionFields } from '../../utils/songDiscovery/revisionComparison.js';
@@ -54,6 +55,7 @@ export async function queueLocalSongRevision(
       tx.update(proposalRef, { status: 'withdrawn', updatedAt: Date.now() });
       return 'withdrawn';
     }
+    if (!await organizationAllowsLibrarySharing(db,organizationId,tx)) return 'ineligible';
     if (!eligible(current)) return 'stale_event';
     const fingerprint = sourceRevisionFingerprint(current);
     if (fingerprint !== sourceRevisionFingerprint(after!)) return 'stale_event';

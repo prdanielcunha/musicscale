@@ -3,7 +3,7 @@ import { SOURCE_DISCOVERY_RESERVATIONS, sourceDiscoveryReservationId, sourceDisc
 import { ingestNewLocalSong } from '../src/globalSongIngestion.js';
 
 class FakeDb {
-  docs = new Map<string, any>();
+  docs = new Map<string, any>(Array.from('ABCDEFGHIJKLM',c=>['globalLibrarySharingPreferences/org'+c,{organizationId:'org'+c,enabled:true,revision:1,updatedBy:'owner',noticeVersion:'library-sharing-v1'}]));
   collection(path: string) { return new FakeCollection(this, path); }
   async runTransaction<T>(fn: (tx: any) => Promise<T>): Promise<T> {
     return fn({
@@ -63,6 +63,13 @@ const entries = (db: FakeDb, path: string) =>
 
 async function main() {
   const db = new FakeDb();
+  db.docs.set('songs/private',{organizationId:'privateOrg',title:'Private song'});
+  assert.equal(await ingestNewLocalSong('private','privateOrg',db.docs.get('songs/private'),db),'ignored');
+  assert.equal(entries(db,'globalLibraryCandidates').length,0);
+  db.docs.set('globalLibrarySharingPreferences/orgA',{...db.docs.get('globalLibrarySharingPreferences/orgA'),enabled:false});
+  db.docs.set('songs/revoked',{organizationId:'orgA',title:'Revoked song'});
+  assert.equal(await ingestNewLocalSong('revoked','orgA',db.docs.get('songs/revoked'),db),'ignored');
+  db.docs.set('globalLibrarySharingPreferences/orgA',{...db.docs.get('globalLibrarySharingPreferences/orgA'),enabled:true});
   db.docs.set('songs/s1', { organizationId: 'orgA', title: 'Canção da Manhã',
     artist: 'Cantora Alfa', lyrics: words, createdBy: { uid: 'ordinary1' } });
   const a = await ingestNewLocalSong('s1', 'orgA', db.docs.get('songs/s1'), db);

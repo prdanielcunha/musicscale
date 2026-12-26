@@ -10,6 +10,7 @@ function setup() {
   const handlers = new Map<string, any>();
   const app = { get: (p: string, _middleware: any, h: any) => handlers.set('GET '+p, h), post: (p: string, _middleware: any, h: any) => handlers.set('POST '+p, h) };
   const docs = new Map<string, any>([
+    ['globalLibrarySharingPreferences/orgA',{organizationId:'orgA',enabled:true,noticeVersion:'library-sharing-v1',updatedBy:'owner',revision:1}],
     ['songs/s1', { ...source }], ['globalSongs/g1', { ...target }],
     ['globalLibraryRevisionProposals/'+id, { organizationId: 'orgA', songId: 's1', targetGlobalSongId: 'g1', kind: 'published_song_update',
       baseGlobalRevision: 2, proposalRevision: 1, status: 'awaiting_authorization', sourceFingerprint: sourceRevisionFingerprint(source), changedFields: ['lyrics'] }]

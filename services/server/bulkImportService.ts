@@ -1,3 +1,4 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { assertNoRightsRestriction, isRightsRestricted } from './libraryRightsGuard.js';
 import { ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
 import { isBulkImportEligibleCandidate } from '../../utils/curation/bulkImportEligibility.js';
@@ -165,6 +166,7 @@ export async function bulkImportCandidates(db: Firestore, candidateIds: string[]
                     return { id: candId, status: 'ignored', reason: 'INDIVIDUAL_REVIEW_REQUIRED' };
                 }
 
+                if(!await organizationAllowsLibrarySharing(db,data.sourceOrganizationId||data.organizationId,transaction))return {id:candId,status:'ignored',reason:'SHARING_NOT_AUTHORIZED'};
                 const identity = buildBulkGlobalSongIdentity(data.title, data.artist);
                 if (!identity) {
                     return { id: candId, status: 'error', reason: 'Missing title or artist' };

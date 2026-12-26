@@ -815,6 +815,30 @@ describe(hasEmulatorHost ? 'Firestore Rules Security Certification (Etapa 10)' :
         await assertFails(db.doc('globalLibraryDiscoverySources/new-reservation').set({ organizationId: 'org-1', songId: 'song-2' }));
       }
     });
+    it('keeps sharing preference and audit server-only and prevents unauthorized submissions',async()=>{
+      await testEnv.withSecurityRulesDisabled(async context=>{
+        const admin=context.firestore();
+        await admin.doc('users/sharing-owner').set({organizationId:'sharing-org'});
+        await admin.doc('organizations/sharing-org').set({status:'active',ownerUid:'sharing-owner'});
+        await admin.doc('organizations/sharing-org/members/sharing-owner').set({status:'active',role:'owner'});
+      });
+      const db=getAuthedFirestore({uid:'sharing-owner'});
+      const preference=db.doc('globalLibrarySharingPreferences/sharing-org');
+      const submission={organizationId:'sharing-org',submittedBy:'sharing-owner',title:'Test song'};
+      await assertFails(db.doc('songSubmissions/unapproved').set(submission));
+      await assertFails(preference.set({organizationId:'sharing-org',enabled:true}));
+      await testEnv.withSecurityRulesDisabled(async context=>{
+        const admin=context.firestore();
+        await admin.doc('globalLibrarySharingPreferences/sharing-org').set({organizationId:'sharing-org',enabled:true,noticeVersion:'library-sharing-v1',revision:1,updatedBy:'sharing-owner'});
+        await admin.doc('globalLibrarySharingAudit/entry').set({organizationId:'sharing-org',enabled:true});
+      });
+      await assertFails(preference.get());
+      await assertFails(db.doc('globalLibrarySharingAudit/entry').update({enabled:false}));
+      await assertSucceeds(db.doc('songSubmissions/approved').set(submission));
+      await assertFails(db.doc('songSubmissions/impersonation').set({...submission,submittedBy:'other'}));
+      await testEnv.withSecurityRulesDisabled(async ctx=>{await ctx.firestore().doc('globalLibrarySharingPreferences/sharing-org').update({enabled:false});});
+      await assertFails(db.doc('songSubmissions/revoked').set(submission));
+    });
     it('rejects client-created or modified global linkage but allows ordinary local edits',async()=>{
       await testEnv.withSecurityRulesDisabled(async context=>{
         const admin=context.firestore();

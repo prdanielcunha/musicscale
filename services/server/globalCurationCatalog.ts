@@ -28,12 +28,14 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
       if (cursor) q = q.startAfter(cursor);
       const snap = await q.get();
       const docs = snap.docs.slice(0, limit);
-      const orgIds = [...new Set(docs.map((d: any) => d.data().contribution?.organizationId).filter(isId))] as string[];
+      const originRecords=await Promise.all(docs.map((d:any)=>db.collection('globalLibraryContributionOrigins').doc(d.id).get()));
+      const origins=new Map(docs.map((d:any,index:number)=>[d.id,originRecords[index].exists?originRecords[index].data():d.data().contribution||{}]));
+      const orgIds = [...new Set(docs.map((d: any) => (origins.get(d.id) as any)?.organizationId).filter(isId))] as string[];
       const orgDocs = await Promise.all(orgIds.map((id: string) => db.collection('organizations').doc(id).get()));
       const names = new Map(orgDocs.filter((d: any) => d.exists).map((d: any) => [d.id, d.data().name || d.id]));
       const rows = docs.map((doc: any) => {
         const data = doc.data();
-        const origin = data.contribution || {};
+        const origin:any = origins.get(doc.id) || {};
         return {
           id: doc.id, title: data.title || '', artist: data.artist || '',
           key: data.key || 'C', bpm: data.bpm ?? null, revision: normalizePublishedRevision(data.revision),
@@ -107,6 +109,7 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
         const writeHistory = changedFields.length ? await prepareGlobalRevisionHistory(tx, ref, prior, admin.firestore.FieldValue.serverTimestamp()) : () => {};
         const patch = {
           ...body,
+          ...(['chords','key','originalKey'].some(field=>prior[field]!==updated[field])?{chordContentKey:null}:{}),
           ...(freshnessStatus !== undefined ? { freshness: { ...(prior.freshness || {}), status: freshnessStatus, source: 'manual', manualResetAt: new Date().toISOString() } } : {}),
           musicIdentity: ensureMusicIdentity(ref.id, updated),
           revision,

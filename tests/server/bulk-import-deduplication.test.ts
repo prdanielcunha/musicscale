@@ -16,6 +16,7 @@ function createDbWithCandidates(
   candidates: Record<string, Record<string, any>>,
   globalSongs: GlobalSongFixture[]
 ) {
+  for(const candidate of Object.values(candidates))candidate.organizationId??='org1';
   const candidateUpdates: any[] = [];
   const globalSets: Array<{ id: string; payload: any }> = [];
   const auditLogs: any[] = [];
@@ -98,6 +99,7 @@ function createDbWithCandidates(
         };
       }
 
+      if(name==='globalLibrarySharingPreferences')return {doc:(id:string)=>({get:async()=>({exists:true,data:()=>({organizationId:id,enabled:true,noticeVersion:'library-sharing-v1',updatedBy:'owner',revision:1})})})};
       if (name === 'globalLibraryRightsBlocks') {
         return { doc: (id: string) => ({ id, get: async () => ({ exists: false }) }) };
       }

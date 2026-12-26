@@ -15,7 +15,7 @@ describe('Related version publication',()=>{
  it('requires permission, a current reviewed plan and preserves the original content and local ID',async()=>{
    const sd=sourceSnapshotDigest(source);
    const target={...base,musicIdentity:ensureMusicIdentity('g1',base)};
-   const docs=new Map<string,any>([['globalSongs/g1',target],['songs/s1',source],['globalLibraryCandidates/c1',{status:'pending_review',occurrenceCount:1,organizationCount:1}],
+   const docs=new Map<string,any>([['globalLibrarySharingPreferences/org1',{organizationId:'org1',enabled:true,noticeVersion:'library-sharing-v1',updatedBy:'owner',revision:1}],['globalSongs/g1',target],['songs/s1',source],['globalLibraryCandidates/c1',{status:'pending_review',occurrenceCount:1,organizationCount:1}],
      ['globalLibraryCandidates/c1/occurrences/o1',{source:{songId:'s1',organizationId:'org1'},discovery:{sourceSnapshotDigest:sd}}]]);
    let count=0;const handlers=new Map<string,any>();
    const ref=(path:string):any=>({path,id:path.split('/').pop(),collection:(name:string)=>coll(path+'/'+name)});
@@ -44,6 +44,10 @@ describe('Related version publication',()=>{
    expect(plan.code).toBe(200);
    expect(JSON.stringify(plan.payload)).not.toContain('private');
    expect((await call('publish',{...request,token:'a'.repeat(64)})).code).toBe(409);
+   const pref=docs.get('globalLibrarySharingPreferences/org1');
+   docs.set('globalLibrarySharingPreferences/org1',{...pref,enabled:false});
+   expect((await call('publish',{...request,token:plan.payload.token})).payload.error).toBe('SHARING_NOT_AUTHORIZED');
+   docs.set('globalLibrarySharingPreferences/org1',pref);
    const approved=await call('publish',{...request,token:plan.payload.token});
    expect(approved.code).toBe(200);
    const gid=approved.payload.globalSongId;

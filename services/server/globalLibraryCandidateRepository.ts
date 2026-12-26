@@ -1,3 +1,4 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { SOURCE_DISCOVERY_RESERVATIONS, sourceDiscoveryReservationId, sourceDiscoveryReservation, validSourceDiscoveryReservation } from '../../utils/songDiscovery/sourceDiscoveryReservation.js';
 import { admin, adminDb } from '../firebaseAdmin.js';
 import * as crypto from 'crypto';
@@ -98,6 +99,7 @@ export class GlobalLibraryCandidateRepository {
       if (!sourceId || sourceId.includes('/') || !orgId || orgId.includes('/')) {
         return { outcome: 'conflict', conflictingCandidateId: candidateId, message: 'Invalid source scope.' };
       }
+      if(!await organizationAllowsLibrarySharing(this.db,orgId,t))return {outcome:'conflict',conflictingCandidateId:candidateId,message:'SHARING_NOT_AUTHORIZED'};
       const reservationRef = this.db.collection(SOURCE_DISCOVERY_RESERVATIONS).doc(sourceDiscoveryReservationId(orgId, sourceId));
       const reservation = await t.get(reservationRef);
       if (reservation.exists) {

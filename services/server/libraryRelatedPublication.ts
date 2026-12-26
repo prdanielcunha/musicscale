@@ -1,3 +1,4 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import {createHash} from 'node:crypto';
 import {ensureMusicIdentity} from '../../utils/songDiscovery/musicIdentity.js';
 import {sourceSnapshotDigest} from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
@@ -59,6 +60,7 @@ async function loadPlan(db:any,tx:any,input:Input){
   const sourceId=occurrence.source?.songId,organizationId=occurrence.source?.organizationId;
   if(!id(sourceId)||!id(organizationId)||occurrence.discovery?.sourceSnapshotDigest!==input.reviewedSourceDigest)
     throw Error('RELATED_SOURCE_CHANGED');
+  if(!await organizationAllowsLibrarySharing(db,organizationId,tx))throw Error('SHARING_NOT_AUTHORIZED');
   const sourceRef=db.collection('songs').doc(sourceId);
   const sourceSnap=await tx.get(sourceRef);
   const source=sourceSnap.exists?sourceSnap.data():null;
@@ -155,7 +157,7 @@ export function registerLibraryRelatedPublication(app:any,db:any,admin:any,requi
       if(err?.message==='INVALID_RELATED_REQUEST')return res.status(400).json({error:err.message});
       if(['RELATED_SOURCE_UNAVAILABLE','SINGLETON_REVIEW_REQUIRED','RELATED_SOURCE_CHANGED','RELATED_TARGET_UNAVAILABLE','CHART_KEY_UNVERIFIED','INVALID_CONTENT',
         'DUPLICATE_RELATED_VERSION','TRANSLATION_EVIDENCE_REQUIRED','INTERPRETATION_EVIDENCE_REQUIRED','ARRANGEMENT_EVIDENCE_REQUIRED','RIGHTS_RESTRICTION_REVIEW_REQUIRED',
-        'RELATED_SEARCH_LIMITED','RELATED_RESERVATION_CONFLICT'].includes(err?.message))return res.status(409).json({error:err.message});
+        'RELATED_SEARCH_LIMITED','RELATED_RESERVATION_CONFLICT','SHARING_NOT_AUTHORIZED'].includes(err?.message))return res.status(409).json({error:err.message});
       return res.status(500).json({error:'RELATED_PUBLICATION_FAILED'});
     }
   };

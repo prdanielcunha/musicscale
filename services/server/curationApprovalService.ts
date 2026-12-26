@@ -1,3 +1,4 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { assertNoRightsRestriction } from './libraryRightsGuard.js';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
@@ -47,6 +48,7 @@ export type CurationErrorCode =
 | "SOURCE_OCCURRENCE_CONFLICT"
 | "SOURCE_REVISION_CHANGED"
 | "RIGHTS_RESTRICTION_REVIEW_REQUIRED"
+| "SHARING_NOT_AUTHORIZED"
 | "TRANSACTION_FAILED"
 
 | "INTERNAL_CURATION_ROUTE_ERROR";
@@ -148,6 +150,9 @@ export class CurationApprovalService {
             }
 
             const occurrencesSnap = await t.get(candidateRef.collection('occurrences'));
+            for(const orgId of new Set<string>(occurrencesSnap.docs.map((doc:any)=>doc.data()?.source?.organizationId))) {
+                if(!await organizationAllowsLibrarySharing(db,orgId,t))throw new CurationError('SHARING_NOT_AUTHORIZED','Compartilhamento não autorizado pela organização.',409);
+            }
             if (refreshProposalRef && (occurrencesSnap.docs.length !== 1 || occurrencesSnap.docs[0].id !== safeOccurrenceId)) throw new CurationError('SOURCE_OCCURRENCE_CONFLICT','A candidata atualizada deve manter uma única ocorrência.',409);
 
             const canonical = candidateData.canonicalIdentity;
@@ -341,12 +346,6 @@ export class CurationApprovalService {
                 createdAt: admin.firestore.FieldValue.serverTimestamp(),
                 createdBy: safeUid,
                 publicationMethod: 'manual_curation',
-                contribution: {
-                    organizationId: occData.source?.organizationId || '',
-                    songId: occData.source?.songId || '',
-                    userId: originalAuthorUid,
-                    userName: originalAuthorName
-                },
                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
                 status: 'active',
                 importCount: 0
@@ -359,6 +358,14 @@ export class CurationApprovalService {
                 ...(refreshRights ? {rightsStatus:'authorized',rightsValidUntil:refreshRights.validUntil} : {}),
             };
             t.set(globalSongRef, indexedGlobalSong);
+            // Public catalog documents are readable by all authenticated tenants.
+            // Preserve provenance for authorized curation in a server-only record.
+            t.set(db.collection('globalLibraryContributionOrigins').doc(globalSongRef.id),{
+                organizationId: occData.source?.organizationId || '',
+                songId: occData.source?.songId || '',
+                userId: originalAuthorUid,
+                userName: originalAuthorName
+            });
             if (refreshProposalRef) t.update(refreshProposalRef,{status:'approved',approvedBy:safeUid,approvedGlobalRevision:1,targetGlobalSongId:globalSongRef.id,updatedAt:Date.now()});
             t.set(uniqueRef, {
                 globalSongId: globalSongRef.id,
