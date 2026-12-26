@@ -2595,7 +2595,7 @@
     "title": "How can I help?",
     "subtitle": "Tell me in your own words. I will organize it and check with you before doing anything.",
     "promptLabel": "Tell me what happened…",
-    "promptPlaceholder": "Tell me what happened…\nE.g.: Maria does not appear as a vocalist",
+    "promptPlaceholder": "Tell me what happened… E.g.: Maria does not appear as a vocalist",
     "start": "Check with me",
     "human": "Talk to a person",
     "humanPrepared": "I prepared a summary for the team in Connect. In this test version it is not sent yet, to avoid any cost. You can copy the summary.",

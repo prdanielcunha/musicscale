@@ -2595,7 +2595,7 @@
     "title": "¿Cómo puedo ayudar?",
     "subtitle": "Cuéntame a tu manera. Yo lo organizo y confirmo contigo antes de hacer cualquier cosa.",
     "promptLabel": "Cuéntame qué pasó…",
-    "promptPlaceholder": "Cuéntame qué pasó…\nEj.: María no aparece como vocal",
+    "promptPlaceholder": "Cuéntame qué pasó… Ej.: María no aparece como vocal",
     "start": "Revisar conmigo",
     "human": "Hablar con una persona",
     "humanPrepared": "Preparé un resumen para el equipo en Connect. En esta versión de prueba aún no se envía, para no generar costo. Puedes copiar el resumen.",

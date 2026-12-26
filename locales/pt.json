@@ -2595,7 +2595,7 @@
     "title": "Como posso ajudar?",
     "subtitle": "Conta do seu jeito. Eu organizo e confirmo com você antes de fazer qualquer coisa.",
     "promptLabel": "Me conta o que aconteceu…",
-    "promptPlaceholder": "Me conta o que aconteceu…\nEx.: a Maria não aparece pra escalar no vocal",
+    "promptPlaceholder": "Me conta o que aconteceu… Ex.: a Maria não aparece pra escalar no vocal",
     "start": "Conferir comigo",
     "human": "Falar com uma pessoa",
     "humanPrepared": "Preparei um resumo para a equipe no Connect. Nesta versão de teste ele ainda não é enviado, para não gerar custo. Você pode copiar o resumo.",
