@@ -202,4 +202,16 @@ describe('SongDetailModal Open Modes', () => {
     expect(screen.getByTestId('reader-chart')).toHaveTextContent('Updated one');
   });
 
+  it('pins a standalone performance reader as well as scale readers', () => {
+    const initial = {...mockSong, chords: 'C G\nSession content'};
+    const props = {onClose: mockOnClose, onEdit: mockOnEdit, onDelete: mockOnDelete,
+      onCreateScale: mockOnCreateScale, onNavigate: mockOnNavigate, openMode: 'performance' as const};
+    const view = render(<SongDetailModal {...props} song={initial as any} scaleContext={null} />);
+    expect(screen.getByTestId('mock-chords-viewer')).toHaveAttribute('data-pinned', 'true');
+    const updated = {...initial, chords: 'C G\nNew content'};
+    vi.mocked(useMusic).mockReturnValue({songs: [updated], populatedScales: []} as any);
+    view.rerender(<SongDetailModal {...props} song={updated as any} scaleContext={null} />);
+    expect(screen.getByTestId('reader-chart')).toHaveTextContent('Session content');
+  });
+
 });

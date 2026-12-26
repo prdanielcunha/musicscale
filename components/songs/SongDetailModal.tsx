@@ -405,9 +405,14 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
     : null;
   // A scale reader is a session, not a live view of a changing repertoire.
   // Capture all upcoming songs at entry, including those not yet opened.
-  const readerSessionScope = user?.uid && effectiveOrganizationId && scaleContext?.scaleId &&
+  const standaloneReaderOpen = startInPerformanceMode || (openMode && openMode !== "detail") ||
+    isChordsViewerOpen || isLyricsViewerOpen || isWebViewerOpen;
+  const readerSessionScope = user?.uid && effectiveOrganizationId &&
     initialSong?.organizationId === effectiveOrganizationId
-    ? JSON.stringify([user.uid, effectiveOrganizationId, scaleContext.scaleId]) : null;
+    ? scaleContext?.scaleId
+      ? JSON.stringify([user.uid, effectiveOrganizationId, "scale", scaleContext.scaleId])
+      : standaloneReaderOpen ? JSON.stringify([user.uid, effectiveOrganizationId, "song", initialSong.id]) : null
+    : null;
   const readerSnapshots = useRef<{ scope: string; songs: Map<string, PopulatedSong> } | null>(null);
   const lastReaderSelection = useRef<string | null>(null);
   const currentReaderScope = useRef(readerSessionScope);
@@ -451,7 +456,13 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         for (const item of scaleContext?.songs || []) {
           if (item.organizationId === effectiveOrganizationId && !snapshots.has(item.id)) snapshots.set(item.id, item);
         }
-        if (!snapshots.has(initialSong.id)) snapshots.set(initialSong.id, initialSong);
+        if (!snapshots.has(initialSong.id)) {
+          const standaloneSource = !scaleContext?.scaleId
+            ? (song?.id === initialSong.id && song.organizationId === effectiveOrganizationId ? song :
+              songs.find(item => item.id === initialSong.id && item.organizationId === effectiveOrganizationId))
+            : null;
+          snapshots.set(initialSong.id, standaloneSource || initialSong);
+        }
         resolvedSong = snapshots.get(initialSong.id)!;
         const selection = JSON.stringify([readerSessionScope, initialSong.id, requestedMode]);
         // Refreshing the library must not reopen the reader or reset its mode.
