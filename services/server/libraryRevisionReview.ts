@@ -96,6 +96,7 @@ export function buildRevisionCorrection(target: any, source: any) {
     if (!key || !isValidKey(key)) fail(409, 'CHART_KEY_UNVERIFIED');
     patch.key = key;
     patch.originalKey = key;
+    patch.chordContentKey = key;
   }
   return { diff, patch };
 }

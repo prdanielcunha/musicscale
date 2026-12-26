@@ -4,6 +4,7 @@ import { resolveOrganizationAuthorization } from './organizationAuthorization.js
 import { isRightsRestricted } from './libraryRightsGuard.js';
 import { normalizePublishedRevision } from '../../utils/songDiscovery/musicIdentity.js';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
+import { resolveChordContentSourceKey } from '../../utils/chordEngine.js';
 import { compareLibraryRevisions } from '../../utils/songDiscovery/librarySyncComparison.js';
 
 const validId=(v:unknown):v is string=>typeof v==='string'&&v.length>0&&v.length<=512&&v!=='.'&&v!=='..'&&!/[\/\x00-\x1f\x7f]/.test(v);
@@ -39,32 +40,46 @@ async function loadSyncState(db:any,tx:any,organizationId:string,songId:string){
     fields:compareLibraryRevisions(base,local,current)}};
 }
 const enabled=()=>process.env.MUSICSCALE_LIBRARY_SYNC_APPLY_ENABLED==='true';
-const writableFields=['title','artist','lyrics'] as const;
+const writableFields=['title','artist','lyrics','chords'] as const;
 type WritableField=typeof writableFields[number];
 const text=(v:unknown)=>typeof v==='string'?v:'';
 type SyncState=Awaited<ReturnType<typeof loadSyncState>>;
 
-/** A first safe write path: only exact, nonconflicting textual updates to an
- * unused local song. Charts and previously scheduled songs need version pinning. */
+const verifiedContentKey=(song:any,global=false)=>{
+  const raw=global?song.chordContentKey:song.metadata?.chordContentKey;
+  const key=typeof raw==='string'?resolveChordContentSourceKey({chordContentKey:raw}):null;
+  return key?.canAutoConfirm?key.key:null;
+};
+
+/** Explicit selection is required even for nonconflicting changes. Never
+ * replace a locally edited chart or reinterpret an unverified source key.
+ * Previously scheduled songs still require immutable performance pinning. */
 async function prepareApply(db:any,tx:any,state:SyncState,organizationId:string,songId:string){
   if(!enabled()||state.preview.status!=='update_available'||!state.local||!state.current||!state.base)
     return null;
   const {local,current,globalId,base}=state;
   // A rights notice alone is not permission to distribute a new revision.
   if(current.rightsStatus!=='authorized'||current.rightsValidUntil!==null||
-    local.sourceType==='medley'||local.lastScheduledAt||local.lastPlayed)return null;
+    local.isDraft||local.sourceType==='medley'||local.lastScheduledAt||local.lastPlayed)return null;
   // No tenant scan; globally unique song IDs and indexed array membership.
   // Fail closed even for a draft, historic scale or an inconsistent tenant record.
   const refs=await tx.get(db.collection('scales').where('songIds','array-contains',songId).limit(1));
   if(!refs.empty)return null;
   await assertNoRightsRestriction(db,tx,current);
-  const changes=state.preview.fields.filter(f=>f.state==='catalog_only'&&writableFields.includes(f.field as WritableField))
-    .filter(f=>typeof current[f.field]==='string'&&current[f.field].trim().length>0&&current[f.field].length<=(f.field==='lyrics'?15000:200))
-    .map(f=>({field:f.field as WritableField,before:text(local[f.field]),after:text(current[f.field])}));
+  const localKey=verifiedContentKey(local),catalogKey=verifiedContentKey(current,true);
+  const chartEligible=!!localKey&&localKey===catalogKey&&
+    text(base.chords)===text(local.chords)&&text(base.chords)!==text(current.chords)&&
+    text(base.key)===text(current.key)&&text(base.originalKey)===text(current.originalKey);
+  const changes=state.preview.fields.filter(f=>writableFields.includes(f.field as WritableField)&&
+    (f.field==='chords'?chartEligible:f.state==='catalog_only'||f.state==='conflict'))
+    .filter(f=>typeof current[f.field]==='string'&&current[f.field].trim().length>0&&
+      current[f.field].length<=(f.field==='chords'?50000:f.field==='lyrics'?15000:200))
+    .map(f=>({field:f.field as WritableField,before:text(local[f.field]),after:text(current[f.field]),
+      ...(f.state==='conflict'?{conflict:true}:{})}));
   if(!changes.length)return null;
-  const token=createHash('sha256').update(JSON.stringify([1,organizationId,songId,globalId,
+  const token=createHash('sha256').update(JSON.stringify([2,organizationId,songId,globalId,
     state.preview.importedRevision,state.preview.latestRevision,sourceSnapshotDigest(base),
-    sourceSnapshotDigest(local),sourceSnapshotDigest(current),changes])).digest('hex');
+    sourceSnapshotDigest(local),sourceSnapshotDigest(current),localKey,catalogKey,changes])).digest('hex');
   return {token,changes};
 }
 
@@ -92,11 +107,16 @@ export async function applyLibrarySync(db:any,tx:any,organizationId:string,songI
   if(selected.length!==fields.length)throw Error('INVALID_SYNC_SELECTION');
   const patch=Object.fromEntries(selected.map(f=>[f.field,f.after]));
   // Advance the import baseline only when every changed global field is
-  // accounted for by the selected or already-converged text fields.
+  // accounted for by the selected or already-converged fields.
   // Otherwise keep the original base for future reconciliation.
   const base=state.base!,current=state.current!,local=state.local!;
   const resolved={...base};
   for(const f of writableFields){
+    if(f==='chords'&&text(base.chords)!==text(current.chords)){
+      // Only a verified chart application can reconcile a changed chart.
+      if(!selected.some(change=>change.field==='chords')&&
+        !(verifiedContentKey(local)&&verifiedContentKey(local)===verifiedContentKey(current,true)&&text(local.chords)===text(current.chords)))continue;
+    }
     if(text(patch[f]??local[f])===text(current[f]))resolved[f]=current[f];
   }
   const baselineAdvanced=sourceSnapshotDigest(resolved)===sourceSnapshotDigest(current);

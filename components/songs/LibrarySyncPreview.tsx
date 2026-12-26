@@ -5,7 +5,7 @@ import type {Song} from '../../types';
 import type {SyncField,SyncFieldState} from '../../utils/songDiscovery/librarySyncComparison';
 import {auth} from '../../services/firebase';
 
-type Preview={status:string;importedRevision?:number;latestRevision?:number;fields:{field:SyncField;state:SyncFieldState}[];applyPlan?:{token:string;changes:{field:SyncField;before:string;after:string}[]}};
+type Preview={status:string;importedRevision?:number;latestRevision?:number;fields:{field:SyncField;state:SyncFieldState}[];applyPlan?:{token:string;changes:{field:SyncField;before:string;after:string;conflict?:boolean}[]}};
 export const LibrarySyncPreview:React.FC<{song:Song}>=({song})=>{
  const {t}=useTranslation();
  const [preview,setPreview]=useState<Preview|null>(null);
@@ -64,6 +64,7 @@ export const LibrarySyncPreview:React.FC<{song:Song}>=({song})=>{
       <p className="text-xs text-slate-300">{t('library.sync_apply_hint')}</p>
       {preview.applyPlan.changes.map(change=><div key={change.field} className="rounded-xl border border-white/10 p-3 space-y-2">
         <label className="flex gap-2 items-center text-sm font-semibold text-white"><input type="checkbox" checked={selected.includes(change.field)} disabled={loading} onChange={e=>setSelected(old=>e.target.checked?[...old,change.field]:old.filter(f=>f!==change.field))}/>{t('library.sync_field_'+change.field)}</label>
+        {change.conflict&&<p className="text-xs text-amber-300" role="note">{t('library.sync_conflict_warning')}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="min-w-0 bg-white/5 p-2 rounded-lg"><p className="text-xs text-slate-400">{t('library.sync_before')}</p><pre className="whitespace-pre-wrap break-words max-h-40 overflow-auto text-xs text-slate-200">{change.before||'—'}</pre></div>
           <div className="min-w-0 bg-white/5 p-2 rounded-lg"><p className="text-xs text-slate-400">{t('library.sync_after')}</p><pre className="whitespace-pre-wrap break-words max-h-40 overflow-auto text-xs text-slate-200">{change.after}</pre></div>

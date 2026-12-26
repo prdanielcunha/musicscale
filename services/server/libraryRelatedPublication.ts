@@ -127,7 +127,7 @@ export function registerLibraryRelatedPublication(app:any,db:any,admin:any,requi
         if(plan.token!==req.body.token)throw Error('RELATED_SOURCE_CHANGED');
         const stamp=admin.firestore.FieldValue.serverTimestamp();
         const musicIdentity={...ensureMusicIdentity(plan.globalSongId,plan.snapshot),workId:plan.work.workId,resolution:'verified'};
-        const song={...plan.snapshot,normalizedTitle:plan.identity.normalizedTitle,normalizedArtist:plan.identity.normalizedArtists[0]||'',
+        const song={...plan.snapshot,...(plan.snapshot.chords.trim()?{chordContentKey:plan.snapshot.key}:{}),normalizedTitle:plan.identity.normalizedTitle,normalizedArtist:plan.identity.normalizedArtists[0]||'',
           normalizedArtists:plan.identity.normalizedArtists,normalizedLyrics:plan.identity.normalizedLyrics,
           lyricsFingerprint:plan.identity.lyricsFingerprint,contentFingerprint:plan.identity.contentFingerprint,
           openingLyrics:plan.identity.openingLyrics,chorusLyrics:plan.identity.chorusLyrics,

@@ -6,7 +6,7 @@ import { assertNoRightsRestriction, isRightsRestricted } from './services/server
 import { registerPendingCandidateRefresh } from './services/server/pendingCandidateRefresh.js';
 import { registerLibraryWorkRelations } from './services/server/libraryWorkRelations.js';
 import { registerLibraryIdentityMigrationDiagnostic } from './services/server/libraryIdentityMigrationDiagnostic.js';
-import { parseLibraryImportIds, readPublishedLibrarySongs, libraryImportBaseline } from './services/server/libraryImportIntegrity.js';
+import { parseLibraryImportIds, readPublishedLibrarySongs, libraryImportBaseline, libraryImportChartProvenance } from './services/server/libraryImportIntegrity.js';
 import { registerLibraryRevisionReview } from './services/server/libraryRevisionReview.js';
 import { operationFromEvent } from './utils/operationTelemetry.js';
 import songScoresRouter from './services/server/songScores.js';
@@ -4134,6 +4134,7 @@ app.post(
                 photoURL: null,
               },
               ...libraryImportBaseline(globalSong),
+              ...libraryImportChartProvenance(globalSong),
               importedBy: verifiedUid,
               importedBySystemRole: isGlobalAdmin ? (systemRole || 'admin') : null,
               usageConsumed: shouldConsumeLimit,
@@ -4350,6 +4351,7 @@ app.post(
             photoURL: userData?.photoURL || null,
           },
           ...libraryImportBaseline(globalSong),
+          ...libraryImportChartProvenance(globalSong),
           importedBy: verifiedUid,
           importedBySystemRole: userData?.systemRole || 'admin',
           importedByAdminCrossOrg: true,

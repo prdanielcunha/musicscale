@@ -1,3 +1,4 @@
+import { resolveChordContentSourceKey } from '../../utils/chordEngine.js';
 import { normalizePublishedRevision } from '../../utils/songDiscovery/musicIdentity.js';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 
@@ -32,4 +33,12 @@ export function libraryImportBaseline(song: any) {
     originGlobalRevision: normalizePublishedRevision(song.revision),
     originGlobalSnapshotDigest: sourceSnapshotDigest(song),
   };
+}
+
+/** Carry only verified public chart provenance, never another tenant's metadata. */
+export function libraryImportChartProvenance(song: any) {
+  if(typeof song.chordContentKey!=='string'||typeof song.chords!=='string'||!song.chords.trim())return {};
+  const verified=resolveChordContentSourceKey({chordContentKey:song.chordContentKey});
+  if(!verified?.canAutoConfirm||verified.key!==song.key||verified.key!==song.originalKey)return {};
+  return {originalKey:verified.key,metadata:{chordContentKey:verified.key}};
 }

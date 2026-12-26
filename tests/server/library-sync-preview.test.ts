@@ -103,6 +103,34 @@ describe('Selective sync application',()=>{
   await expect(applyLibrarySync(db,tx,'org1','s1','owner',preview.applyPlan.token,['lyrics'],'stamp')).rejects.toThrow('SYNC_PLAN_CHANGED');
   expect(writes).toEqual({});
  });
+ it('requires an explicit choice before replacing a local text conflict',async()=>{
+  vi.stubEnv('MUSICSCALE_LIBRARY_SYNC_APPLY_ENABLED','true');
+  const {db,tx,docs,writes}=writable();
+  docs.set('songs/s1',{...docs.get('songs/s1'),lyrics:'Local edit'});
+  const preview:any=await readLibrarySyncPreview(db,tx,'org1','s1');
+  expect(preview.applyPlan.changes).toEqual([{field:'lyrics',before:'Local edit',after:'Corrigida',conflict:true}]);
+  await expect(applyLibrarySync(db,tx,'org1','s1','owner',preview.applyPlan.token,[],'stamp')).rejects.toThrow('INVALID_SYNC_SELECTION');
+  expect(writes).toEqual({});
+  await applyLibrarySync(db,tx,'org1','s1','owner',preview.applyPlan.token,['lyrics'],'stamp');
+  expect(writes['songs/s1'].lyrics).toBe('Corrigida');
+ });
+ it('applies only verified unedited same-content-key charts without changing performance settings',async()=>{
+  vi.stubEnv('MUSICSCALE_LIBRARY_SYNC_APPLY_ENABLED','true');
+  const {db,tx,docs,writes}=writable();
+  const verified={chordContentKey:'C'};
+  docs.set('songs/s1',{...docs.get('songs/s1'),metadata:verified});
+  docs.set('globalSongs/g1',{...current,chordContentKey:verified.chordContentKey,rightsStatus:'authorized',rightsValidUntil:null});
+  const preview:any=await readLibrarySyncPreview(db,tx,'org1','s1');
+  expect(preview.applyPlan.changes).toContainEqual({field:'chords',before:'C G',after:'C F'});
+  docs.set('songs/s1',{...docs.get('songs/s1'),metadata:{chordContentKey:'D'}});
+  await expect(applyLibrarySync(db,tx,'org1','s1','owner',preview.applyPlan.token,['chords'],'stamp')).rejects.toThrow('SYNC_PLAN_CHANGED');
+  docs.set('songs/s1',{...docs.get('songs/s1'),metadata:verified,chords:'C D'});
+  expect((await readLibrarySyncPreview(db,tx,'org1','s1') as any).applyPlan.changes.map((f:any)=>f.field)).not.toContain('chords');
+  docs.set('songs/s1',{...docs.get('songs/s1'),chords:base.chords});
+  expect((await applyLibrarySync(db,tx,'org1','s1','owner',preview.applyPlan.token,['chords','lyrics'],'stamp')).baselineAdvanced).toBe(true);
+  expect(writes['songs/s1']).toMatchObject({chords:'C F',originGlobalRevision:2});
+  for(const key of ['key','originalKey','selectedKey','metadata','bpm','bandNotes'])expect(writes['songs/s1']).not.toHaveProperty(key);
+ });
  it('keeps the old baseline when chart or other global changes remain unresolved',async()=>{
   vi.stubEnv('MUSICSCALE_LIBRARY_SYNC_APPLY_ENABLED','true');
   const {db,tx,docs,writes}=writable();

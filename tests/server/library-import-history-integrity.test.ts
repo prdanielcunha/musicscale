@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseLibraryImportIds, readPublishedLibrarySongs, libraryImportBaseline } from '../../services/server/libraryImportIntegrity';
+import { parseLibraryImportIds, readPublishedLibrarySongs, libraryImportBaseline, libraryImportChartProvenance } from '../../services/server/libraryImportIntegrity';
 import { globalRevisionSnapshot, prepareGlobalRevisionHistory } from '../../services/server/libraryRevisionHistory';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint';
 
@@ -43,4 +43,11 @@ describe('Global revision history', () => {
     expect(existing.create).not.toHaveBeenCalled();
     await expect(prepareGlobalRevisionHistory({...existing, get:async()=>({exists:true,data:()=>({digest:'different'})})}, ref, song, 'stamp')).rejects.toThrow('HISTORY_CONFLICT');
   });
+});
+
+it('imports only explicit consistent public chart provenance, never private metadata',()=>{
+  expect(libraryImportChartProvenance({chords:'C G',key:'C',originalKey:'C',chordContentKey:'C',metadata:{private:'secret'}}))
+    .toEqual({originalKey:'C',metadata:{chordContentKey:'C'}});
+  expect(libraryImportChartProvenance({chords:'C G',key:'D',originalKey:'C',chordContentKey:'C'})).toEqual({});
+  expect(libraryImportChartProvenance({chords:'C G',key:'C',originalKey:'C'})).toEqual({});
 });
