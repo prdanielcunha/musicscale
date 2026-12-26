@@ -65,7 +65,7 @@ import { canAccessSmartAssistantFromEnv } from './lib/smartAssistant/access';
 
 const AppLayout: React.FC = () => {
     const { t } = useTranslation();
-    const { user, userProfile, userRole, organization, subscription, isAdmin, isOwner, isGlobalAdmin, isCurationAdmin, entitlements, isSupportMode, effectiveOrganizationName, loading: isAuthLoading, supportTargetType, isSubscriptionLoaded, isEntitlementsLoaded } = useAuth();
+    const { user, userProfile, userRole, organization, subscription, isAdmin, isOwner, isGlobalAdmin, isCurationAdmin, entitlements, isSupportMode, effectiveOrganizationId, effectiveOrganizationName, loading: isAuthLoading, supportTargetType, isSubscriptionLoaded, isEntitlementsLoaded } = useAuth();
     const { isDegraded, publishEvent } = useEcosystem();
     const [isSidebarCollapsed, setSidebarCollapsed] = React.useState(true);
     const [isMobileViewport, setIsMobileViewport] = React.useState(() =>
@@ -371,7 +371,7 @@ const AppLayout: React.FC = () => {
                     </div>
                 </main>
                 <BottomNav />
-                {canAccessSmartAssistantFromEnv(isGlobalAdmin) && (
+                {canAccessSmartAssistantFromEnv({ isAuthenticated: !!user, hasOrganization: !!effectiveOrganizationId }) && (
                     <Suspense fallback={null}><SmartAssistant /></Suspense>
                 )}
             </div>

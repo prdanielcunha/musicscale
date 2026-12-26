@@ -9,7 +9,7 @@ import type { BandScale, EventAssignmentResponse, FixedBandScale, Instrument, Sc
 import { addDoc, collection, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, where } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useFeatureFlag } from '../../hooks/useFeatureFlag';
-import { canAccessSmartAssistantFromEnv } from '../../lib/smartAssistant/access';
+import { canAccessSmartAssistantFromEnv, canViewSmartAssistantMetrics } from '../../lib/smartAssistant/access';
 import {
   appendLearningRecordLocally,
   buildActionPlan,
@@ -88,8 +88,10 @@ interface BrowserSpeechRecognition {
   stop: () => void;
 }
 
-export const isSmartAssistantEnabled = (isGlobalAdmin?: boolean): boolean =>
-  canAccessSmartAssistantFromEnv(isGlobalAdmin);
+export const isSmartAssistantEnabled = (input: {
+  isAuthenticated?: boolean;
+  hasOrganization?: boolean;
+}): boolean => canAccessSmartAssistantFromEnv(input);
 
 type Step =
   | 'ask'
@@ -144,6 +146,8 @@ export interface SmartAssistantShellProps {
   expandedActions?: SmartAssistantExpandedActions;
   onNavigate: (path: string) => void;
   onAfterAction?: () => void;
+  /** Métricas, fila de aprendizado e exportação: só administrador global/CEO. */
+  canViewMetrics?: boolean;
   initialOpen?: boolean;
 }
 
@@ -164,6 +168,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   expandedActions,
   onNavigate,
   onAfterAction,
+  canViewMetrics = false,
   initialOpen = false,
 }) => {
   const { t } = useTranslation();
@@ -370,6 +375,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   };
 
   const openMetrics = async () => {
+    if (!canViewMetrics) return;
     setStep('metrics');
     setMetricsError(false);
     setMetricsEvents(null);
@@ -387,6 +393,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   };
 
   const downloadMetrics = (kind: 'csv' | 'json') => {
+    if (!canViewMetrics) return;
     const events = metricsEvents || [];
     const content = kind === 'csv'
       ? assistantCasesToCsv(events)
@@ -505,6 +512,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   };
 
   const openLearning = () => {
+    if (!canViewMetrics) return;
     setLearningRecords(readLearningRecordsLocally(context.organizationId));
     setStep('learning');
   };
@@ -649,7 +657,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
     if (problem === 'invite') { setStep('invite'); return; }
     if (problem === 'plan') { setStep('plan'); return; }
     if (problem === 'alerts') { setStep('alerts'); return; }
-    if (problem === 'learning') { openLearning(); return; }
+    if (problem === 'learning') { if (canViewMetrics) openLearning(); return; }
     if (helpTopicById(problem)) { setStep('guideTopic'); return; }
     if (problem === 'songs') {
       setSongQuery(text.replace(/.*?(musica|repertorio|cifra|tom|transpor|song|repertoire|chart|key|transpose|cancion|tono)\s*/i, '').trim());
@@ -1102,6 +1110,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                 <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{t('smartAssistant.moreHelpsHint')}</span>
               </span>
             </button>
+            {canViewMetrics && (
             <button
               type="button"
               onClick={() => { void openMetrics(); }}
@@ -1113,6 +1122,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                 <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{t('smartAssistant.metricsHint')}</span>
               </span>
             </button>
+            )}
             {showMoreHelps && HELP_GROUPS.map((group) => (
               <div key={group} className="space-y-2">
                 <p className="pt-1 text-xs font-black uppercase tracking-wide text-cyan-600 dark:text-cyan-300">
@@ -1164,9 +1174,11 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
               <button type="button" onClick={() => { setSelectedProblem('plan'); setStep('plan'); }} className="rounded-full border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">
                 {t('smartAssistant.topicPlan')}
               </button>
+              {canViewMetrics && (
               <button type="button" onClick={() => { setSelectedProblem('learning'); openLearning(); }} className="rounded-full border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">
                 {t('smartAssistant.topicLearning')}
               </button>
+              )}
             </div>
             <button
               type="button"
@@ -1420,7 +1432,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
           </>
         )}
 
-        {step === 'learning' && (
+        {step === 'learning' && canViewMetrics && (
           <>
             <p className="text-sm font-black">{t('smartAssistant.learningTitle')}</p>
             {learningRecords.length === 0 ? (
@@ -1628,7 +1640,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
           </>
         )}
 
-        {step === 'metrics' && (
+        {step === 'metrics' && canViewMetrics && (
           <>
             <div className="flex gap-2">
               {([7, 30] as const).map((days) => (
@@ -1820,7 +1832,7 @@ const SmartAssistant: React.FC = () => {
     }, () => setResponsesByScaleId({}));
   }, [responsesEnabled, user?.uid, nextScale?.id, permissions?.manageScales]);
 
-  if (!isSmartAssistantEnabled(isGlobalAdmin) || !user || !effectiveOrganizationId || !api) return null;
+  if (!isSmartAssistantEnabled({ isAuthenticated: !!user, hasOrganization: !!effectiveOrganizationId }) || !user || !effectiveOrganizationId || !api) return null;
 
   const actions: AssistantActions = {
     updateUserSpecialties: async (uid, specialtyIds) => {
@@ -1885,6 +1897,7 @@ const SmartAssistant: React.FC = () => {
       }}
       onNavigate={(path) => navigate(path)}
       onAfterAction={() => { void refreshData(); }}
+      canViewMetrics={canViewSmartAssistantMetrics({ isGlobalAdmin })}
     />
   );
 };
