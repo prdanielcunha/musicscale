@@ -702,4 +702,78 @@ test.describe('motor inteligente logado no emulador', () => {
     await expect(panel).not.toContainText('Equipe Fictícia A');
     await capture(page, project, 'isolamento-org-b');
   });
+
+  test('beta.5: porta de criação acha a fixa da pessoa, prévia e salva rascunho sem publicar', async ({ page }, testInfo) => {
+    const project = testInfo.project.name;
+    const id = await seedAssistantFixtures(project);
+    const db = getDb();
+    // Maria Souza já está numa fixa como vocal (regra central da beta.5).
+    await db.doc(`fixedBandScales/fixed_create_${id.suffix}`).set({
+      organizationId: 'org_a',
+      name: 'Equipe Criação Teste',
+      assignments: [
+        { userId: id.mariaSouza, instrumentId: 'instrument_vocal' },
+        { userId: 'user_musician_a2', instrumentId: 'instrument_guitar' },
+      ],
+      createdBy: { uid: 'user_leader_a', displayName: 'Líder A', photoURL: null },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    const before = await db.collection('scales')
+      .where('organizationId', '==', 'org_a').get();
+
+    await loginAsLeaderA(page);
+    const panel = await openAssistant(page);
+    await expect(panel.getByText('O que vamos criar?')).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Criar uma escala/ })).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Adicionar uma música/ })).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Me sugere músicas/ })).toBeVisible();
+    // Métricas continuam invisíveis para líder (só administrador global).
+    await expect(panel.getByRole('button', { name: /Métricas do assistente/ })).toHaveCount(0);
+    await capture(page, project, 'beta5-porta-criacao');
+
+    await panel.locator('#smart-assistant-request')
+      .fill('monta a escala de domingo com a Maria Souza no vocal');
+    await panel.getByRole('button', { name: 'Conferir comigo' }).click();
+    await panel.getByRole('button', { name: 'Isso mesmo, continuar' }).click();
+
+    await expect(panel.getByText('Achei nas escalas fixas')).toBeVisible({ timeout: 20_000 });
+    await expect(panel.getByText(/Equipe Criação Teste/)).toBeVisible();
+    await capture(page, project, 'beta5-fixa-encontrada');
+    await panel.getByRole('button', { name: 'Usar esta formação' }).click();
+
+    await expect(panel.getByText('Qual culto é esse?')).toBeVisible();
+    await panel.getByRole('button', { name: 'Escolher as músicas' }).click();
+    await expect(panel.getByText('Quais músicas vão entrar?')).toBeVisible();
+    await panel.getByRole('button', { name: /Canção do Assistente Teste/ }).first().click();
+    await panel.getByRole('button', { name: /Confira antes de salvar/ }).click();
+
+    await expect(panel.getByText('Confira antes de salvar')).toBeVisible();
+    await expect(panel.getByText(/salvar como rascunho\. Ninguém é avisado/)).toBeVisible();
+    await capture(page, project, 'beta5-previa');
+    await panel.getByRole('button', { name: 'Salvar assim' }).click();
+
+    await expect(panel.getByText(/Pronto, salvei como rascunho/)).toBeVisible({ timeout: 20_000 });
+    await expect(panel.getByRole('button', { name: /Publicar e avisar a equipe/ })).toBeVisible();
+    await capture(page, project, 'beta5-rascunho-salvo');
+
+    const after = await db.collection('scales')
+      .where('organizationId', '==', 'org_a').get();
+    const created = after.docs.filter((doc) => !before.docs.some((old) => old.id === doc.id));
+    expect(created).toHaveLength(1);
+    expect(created[0].data()?.status).toBe('draft');
+    expect(created[0].data()?.songIds).toContain(id.song);
+    const band = await db.doc(`bandScales/${created[0].data()?.bandScaleId}`).get();
+    expect(band.data()?.assignments).toContainEqual({
+      userId: id.mariaSouza,
+      instrumentId: 'instrument_vocal',
+    });
+    // Caso de criação registrado sem nome de pessoa no resumo.
+    const cases = await db.collection('assistant_cases')
+      .where('problemId', '==', 'create_scale_event').get();
+    expect(cases.docs.length).toBeGreaterThan(0);
+    for (const item of cases.docs) {
+      expect(String(item.data()?.summary || '')).not.toContain('Maria');
+    }
+  });
 });
