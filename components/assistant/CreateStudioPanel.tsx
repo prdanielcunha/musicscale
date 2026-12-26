@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   CalendarPlus, CheckCircle2, Music2, Plus, Sparkles, Trash2, UserPlus,
@@ -228,6 +228,18 @@ export const CreateStudioPanel: React.FC<Props> = (props) => {
     }
     setNotice(t('smartAssistant.createPersonNotMember', { name: first.personName }));
   };
+
+  // Pedido já contado na porta de criação: entende direto, sem pedir de novo.
+  const autoUnderstoodRef = useRef(false);
+  useEffect(() => {
+    if (autoUnderstoodRef.current) return;
+    if (props.mode !== 'scale' || !props.initialText?.trim()) return;
+    if (!users.length || !instruments.length) return;
+    if (!parseCreateScaleRequest(props.initialText).assignments.length) return;
+    autoUnderstoodRef.current = true;
+    understandWho();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [users.length, instruments.length, formations.length]);
 
   const chooseReuseSunday = () => {
     if (!primary || !sundayBase) return;
