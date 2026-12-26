@@ -58,7 +58,7 @@ export class SongDiscoveryInboxService {
             return { outcome: 'ignored', reason: 'Invalid or missing title' };
         }
 
-        if (songData.deleted || songData.archived || songData.isDraft || songData.originGlobalSongId) {
+        if (songData.deleted || songData.archived || songData.isDraft || songData.originGlobalSongId || songData.sourceType === 'medley') {
             return { outcome: 'ignored', reason: 'Not eligible (draft, deleted, archived, or already linked)' };
         }
 

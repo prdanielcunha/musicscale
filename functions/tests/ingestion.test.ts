@@ -157,6 +157,20 @@ async function main() {
   assert.equal(await ingestNewLocalSong('next', 'orgK', next, concurrentDb), 'pending');
   assert.equal(entries(concurrentDb, 'globalLibraryCandidates').length, 2);
   assert.equal(entries(concurrentDb, resolvedPath + '/occurrences').length, 1);
+  // Eligibility can change without changing the musical digest (archive, draft,
+  // deletion or conversion to a medley). Recheck it inside the transaction.
+  for (const patch of [{ archived: true }, { deleted: true }, { isDraft: true }, { sourceType: 'medley' }]) {
+    const withdrawn = new FakeDb();
+    const source = { organizationId: 'orgL', title: 'Canto privado', lyrics: words };
+    withdrawn.docs.set('songs/withdrawn', source);
+    const tx = withdrawn.runTransaction.bind(withdrawn);
+    withdrawn.runTransaction = async (fn) => {
+      withdrawn.docs.set('songs/withdrawn', { ...source, ...patch });
+      return tx(fn);
+    };
+    assert.equal(await ingestNewLocalSong('withdrawn', 'orgL', source, withdrawn), 'ignored');
+    assert.equal(entries(withdrawn, 'globalLibraryCandidates').length, 0);
+  }
   console.log('Universal global song ingestion tests passed');
 }
 main().catch(error => { console.error(error); process.exit(1); });

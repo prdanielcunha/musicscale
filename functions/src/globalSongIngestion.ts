@@ -98,7 +98,9 @@ export async function ingestNewLocalSong(
     const currentPointer=await tx.get(refreshPointerRef);
     if(currentPointer.exists&&currentPointer.data()?.refreshedCandidateId)return 'already_processed';
     if (!localSnap.exists || localSnap.data()?.organizationId !== organizationId) return 'ignored';
-    if (localSnap.data()?.originGlobalSongId) return 'already_processed';
+    const current = localSnap.data();
+    if (current?.originGlobalSongId) return 'already_processed';
+    if (!current?.title || current.deleted || current.archived || current.isDraft || current.sourceType === 'medley') return 'ignored';
     if (occurrenceSnap.exists || alternateOccurrenceSnap.exists) return 'already_processed';
     if (sourceSnapshotDigest(localSnap.data()) !== exactSourceDigest) {
       throw new Error('SOURCE_REVISION_CHANGED_RETRY');

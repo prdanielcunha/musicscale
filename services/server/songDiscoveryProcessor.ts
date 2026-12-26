@@ -85,7 +85,7 @@ export async function runSongDiscoveryProcessor(
     return { outcome: 'ignored', reasonCode: 'MISSING_TITLE' };
   }
 
-  if (songData.deleted || songData.archived || songData.isDraft) {
+  if (songData.deleted || songData.archived || songData.isDraft || songData.sourceType === 'medley') {
     console.log('[Discovery] Ignored: Song is inactive or draft', {
       songId,
       correlationId: correlationIdPart,
