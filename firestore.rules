@@ -863,6 +863,60 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Banco de dúvidas/métricas do assistente: eventos create-only.
+    // Escrita só do próprio usuário autenticado, envelope estrito e
+    // mascarado no cliente; leitura só administrador global (isSystemAdmin).
+    // Usuário comum e líder de igreja nunca leem esta coleção.
+    function hasValidAssistantCaseEnvelope() {
+      return request.resource.data.keys().hasOnly([
+        'app', 'sessionId', 'organizationId', 'organizationName', 'userId',
+        'userRole', 'eventType', 'problemId', 'entryChannel', 'summary',
+        'diagnosisCode', 'actionExecuted', 'route', 'createdAt', 'createdAtMs'
+      ]) &&
+      request.resource.data.keys().hasAll([
+        'app', 'sessionId', 'organizationId', 'organizationName', 'userId',
+        'userRole', 'eventType', 'problemId', 'entryChannel', 'summary',
+        'diagnosisCode', 'actionExecuted', 'route', 'createdAt', 'createdAtMs'
+      ]) &&
+      request.resource.data.app == 'musicscale' &&
+      request.resource.data.userId == request.auth.uid &&
+      request.resource.data.sessionId is string &&
+      request.resource.data.sessionId.size() > 0 &&
+      request.resource.data.sessionId.size() <= 80 &&
+      request.resource.data.organizationId is string &&
+      request.resource.data.organizationId.size() > 0 &&
+      request.resource.data.organizationId.size() <= 128 &&
+      request.resource.data.organizationName is string &&
+      request.resource.data.organizationName.size() <= 120 &&
+      request.resource.data.userRole is string &&
+      request.resource.data.userRole.size() <= 60 &&
+      request.resource.data.eventType in [
+        'case_started', 'resolved', 'unresolved', 'whatsapp_handoff',
+        'feedback_positive', 'feedback_negative', 'not_understood', 'error'
+      ] &&
+      request.resource.data.problemId is string &&
+      request.resource.data.problemId.size() <= 40 &&
+      request.resource.data.entryChannel in [
+        'problem_phrase', 'text', 'voice', 'screenshot', 'paste', 'discover'
+      ] &&
+      request.resource.data.summary is string &&
+      request.resource.data.summary.size() <= 300 &&
+      request.resource.data.diagnosisCode is string &&
+      request.resource.data.diagnosisCode.size() <= 80 &&
+      request.resource.data.actionExecuted is string &&
+      request.resource.data.actionExecuted.size() <= 80 &&
+      request.resource.data.route is string &&
+      request.resource.data.route.size() <= 120 &&
+      request.resource.data.createdAt is timestamp &&
+      request.resource.data.createdAtMs is int;
+    }
+
+    match /assistant_cases/{caseId} {
+      allow create: if isAuthenticated() && hasValidAssistantCaseEnvelope();
+      allow read: if isSystemAdmin();
+      allow update, delete: if false;
+    }
+
     match /system_audit_logs/{logId} {
       allow create: if isAuthenticated(); 
       allow read: if isSystemAdmin();

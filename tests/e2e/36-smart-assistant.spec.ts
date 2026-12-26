@@ -575,7 +575,7 @@ test.describe('motor inteligente logado no emulador', () => {
     await capture(page, project, 'alertas');
   });
 
-  test('convite guia com destaque e ajuda humana não envia nada', async ({ page }, testInfo) => {
+  test('convite guia com destaque e ajuda humana abre WhatsApp com mensagem pronta, sem enviar nada', async ({ page }, testInfo) => {
     const project = testInfo.project.name;
     await seedAssistantFixtures(project);
     const externalRequests: string[] = [];
@@ -604,11 +604,27 @@ test.describe('motor inteligente logado no emulador', () => {
     await capture(page, project, 'guia-destaque');
 
     panel = await openAssistant(page);
+    await capture(page, project, 'primeira-tela-beta3');
+    await panel.getByRole('button', { name: /Ver outras ajudas/ }).click();
+    await expect(panel.getByText('Escala e equipe')).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Não consigo entrar na minha conta/ })).toBeVisible();
+    await capture(page, project, 'outras-ajudas');
+    await panel.getByRole('button', { name: /Métricas do assistente/ }).click();
+    await expect(panel.getByRole('button', { name: '30 dias' })).toBeVisible();
+    await expect(panel.getByText(/Atendimentos|Nenhum atendimento|Não consegui ler as métricas/)).toBeVisible({ timeout: 20_000 });
+    await capture(page, project, 'metricas');
+    await panel.getByRole('button', { name: 'Voltar' }).click();
     await panel.getByRole('button', { name: 'Falar com uma pessoa' }).click();
-    await expect(panel.getByText(/ainda não é enviado/)).toBeVisible();
-    await expect(panel.locator('pre')).toContainText('not_sent_adapter_disabled');
+    await expect(panel.getByText(/Vamos abrir seu WhatsApp com essa mensagem pronta/)).toBeVisible();
+    await expect(panel.locator('pre')).toContainText('Olá! Preciso de ajuda no MusicScale.');
     await expect(panel.locator('pre')).not.toContainText('print-ficticio.png');
+    const whatsAppLink = panel.getByRole('link', { name: 'Abrir meu WhatsApp' });
+    await expect(whatsAppLink).toBeVisible();
+    const href = await whatsAppLink.getAttribute('href');
+    expect(href).toContain('https://wa.me/5543999907071?text=');
+    expect(decodeURIComponent(href!.split('?text=')[1])).toContain('Preciso de ajuda no MusicScale');
     await capture(page, project, 'ajuda-humana');
+    // Nada é enviado pelo aplicativo: sem clique no link, nenhuma chamada externa.
     expect(externalRequests.filter((url) => /whatsapp|millionsnest-connect|nestai/i.test(url))).toEqual([]);
   });
 
