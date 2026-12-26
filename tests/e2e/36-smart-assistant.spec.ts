@@ -347,6 +347,10 @@ async function openAssistant(page: Page) {
   const panel = page.getByRole('region', { name: 'Como posso ajudar?' });
   await expect(panel).toBeVisible();
   await expect(panel.getByText('Como posso ajudar?')).toBeVisible();
+  // Reabrir após navegar mantém o passo anterior; voltar ao início para
+  // conferir a primeira tela redesenhada.
+  const startOver = panel.getByRole('button', { name: 'Começar de novo' });
+  if (await startOver.isVisible().catch(() => false)) await startOver.click();
   await expect(panel.getByPlaceholder(/Me conta o que aconteceu/)).toBeVisible();
   await expect(panel.getByRole('button', { name: /Não sei o que está acontecendo/ })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Falar com uma pessoa' })).toBeVisible();
@@ -577,7 +581,7 @@ test.describe('motor inteligente logado no emulador', () => {
 
     await loginAsLeaderA(page);
     let panel = await openAssistant(page);
-    panel = await chooseProblemAndContinue(page, 'Convite e primeiros passos');
+    panel = await chooseProblemAndContinue(page, 'Quero convidar alguém da equipe');
     await expect(panel.getByText(/Configurações → Usuários → Convidar integrante/)).toBeVisible();
     await expect(panel.getByText(/não lista convites pendentes/)).toBeVisible();
     await capture(page, project, 'convite');
