@@ -154,5 +154,30 @@ export async function runTests() {
 
    assert.strictEqual(result.outcome, 'idempotency_conflict');
 
+   // A previously selected candidate may be approved while the processor waits
+   // for Firestore. Its transaction must reject any fresh occurrence without writes.
+   for (const status of ['approved', 'rejected']) {
+     let writes = 0;
+     (repo as any).db = {
+       collection: () => collectionMock,
+       runTransaction: async (cb: any) => cb({
+         get: async (ref: any) => ref.id === 'cand-resolved'
+           ? { exists: true, data: () => ({ status }) }
+           : { exists: false },
+         set: () => { writes++; },
+         update: () => { writes++; },
+       }),
+     };
+     const resolved = await repo.addOccurrenceIdempotently('cand-resolved', {
+       source: { organizationId: 'org-1', songId: 'song-2' },
+       snapshot: {} as any,
+       normalizedIdentity: { normalizedTitle: 'Normal', normalizedArtists: [], contentFingerprint: '123', titleFingerprint: 'abc', originalTitle: '' },
+       discovery: { discoveredAt: 123, sourceContentFingerprint: 'x' },
+       processing: { algorithmVersion: '1.0', reasonCodes: [], warningCodes: [] },
+       idempotencyKey: 'other-key'
+     } as unknown as any);
+     assert.strictEqual(resolved.outcome, 'conflict');
+     assert.strictEqual(writes, 0);
+   }
    console.log('curation repository limits and logic tests passed!');
 }

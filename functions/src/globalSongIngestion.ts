@@ -104,7 +104,11 @@ export async function ingestNewLocalSong(
       throw new Error('SOURCE_REVISION_CHANGED_RETRY');
     }
 
-    if(candidateSnap.exists&&candidateSnap.data()?.isolatedRefreshedCandidate)throw new Error('SOURCE_REVISION_CHANGED_RETRY');
+    // The classification queries precede this transaction: a curator may have
+    // resolved the candidate in the meantime. Retry selection instead of adding
+    // occurrences to an approved/rejected candidate or changing its counters.
+    if (candidateSnap.exists && (candidateSnap.data()?.status !== 'pending_review' ||
+        candidateSnap.data()?.isolatedRefreshedCandidate)) throw new Error('SOURCE_REVISION_CHANGED_RETRY');
     const newCandidate = {
       id: candidateId, title: snapshot.title, artist: snapshot.artist,
       normalizedTitle: identity.normalizedTitle, status: 'pending_review',

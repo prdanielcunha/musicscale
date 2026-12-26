@@ -133,6 +133,30 @@ async function main() {
   assert.equal(await ingestNewLocalSong('new','orgI',another,isolatedDb),'pending');
   assert.equal(entries(isolatedDb,'globalLibraryCandidates').length,2);
   assert.equal(entries(isolatedDb,oldPath+'/occurrences').length,1);
+  // Simulate a curator approving the original candidate after discovery queries
+  // but immediately before the transaction starts. No resolved record may change.
+  const concurrentDb = new FakeDb();
+  const first = { organizationId: 'orgJ', title: 'Canto de teste', artist: 'Autor Teste', lyrics: words };
+  concurrentDb.docs.set('songs/first', first);
+  assert.equal(await ingestNewLocalSong('first', 'orgJ', first, concurrentDb), 'pending');
+  const [resolvedPath, resolvedCandidate] = entries(concurrentDb, 'globalLibraryCandidates')[0];
+  const next = { ...first, organizationId: 'orgK' };
+  concurrentDb.docs.set('songs/next', next);
+  const run = concurrentDb.runTransaction.bind(concurrentDb);
+  let simulateReview = true;
+  concurrentDb.runTransaction = async (fn) => {
+    if (simulateReview) {
+      simulateReview = false;
+      concurrentDb.docs.set(resolvedPath, { ...resolvedCandidate, status: 'approved' });
+    }
+    return run(fn);
+  };
+  await assert.rejects(ingestNewLocalSong('next', 'orgK', next, concurrentDb), /SOURCE_REVISION_CHANGED_RETRY/);
+  assert.equal(entries(concurrentDb, resolvedPath + '/occurrences').length, 1);
+  assert.equal(concurrentDb.docs.get(resolvedPath).occurrenceCount, resolvedCandidate.occurrenceCount);
+  assert.equal(await ingestNewLocalSong('next', 'orgK', next, concurrentDb), 'pending');
+  assert.equal(entries(concurrentDb, 'globalLibraryCandidates').length, 2);
+  assert.equal(entries(concurrentDb, resolvedPath + '/occurrences').length, 1);
   console.log('Universal global song ingestion tests passed');
 }
 main().catch(error => { console.error(error); process.exit(1); });

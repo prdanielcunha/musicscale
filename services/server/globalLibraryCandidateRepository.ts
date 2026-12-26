@@ -162,7 +162,9 @@ export class GlobalLibraryCandidateRepository {
       } else {
         const cData = candidateDoc.data() as GlobalLibraryCandidate;
         
-        if ((cData as any).isolatedRefreshedCandidate) return {outcome:'conflict',conflictingCandidateId:candidateId,message:'Refreshed candidate requires isolated review.'};
+        if (cData.status !== 'pending_review' || (cData as any).isolatedRefreshedCandidate) {
+          return {outcome:'conflict', conflictingCandidateId:candidateId, message:'Candidate no longer accepts new occurrences; reconcile before retry.'};
+        }
         if (cData.canonicalIdentity.normalizedTitle !== occurrenceInput.normalizedIdentity.normalizedTitle && cData.canonicalIdentity.contentFingerprint === occurrenceInput.normalizedIdentity.contentFingerprint) {
           // This is a fingerprint collision! Same hash, different title!
           return {
