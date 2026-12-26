@@ -28,6 +28,11 @@ describe('live setlist reconciliation', () => {
     expect(result?.assignmentNames).toEqual(['Vocal']);
     expect(current.songs).toEqual([old, playing]);
   });
+  it('preserves upcoming content even when the library publishes a new revision', () => {
+    const result = reconcileLiveSetlist({ ...input, library: [{...old, lyrics: 'New content'}, playing, extra, concurrent] });
+    expect(result?.songs[0].lyrics).toBe(old.lyrics);
+    expect(result?.songs[3].id).toBe(extra.id);
+  });
   it('rejects another organization, missing song or stale/deleted scale', () => {
     expect(reconcileLiveSetlist({ ...input, savedScale: { ...savedScale, organizationId: 'org_b' } })).toBeNull();
     expect(reconcileLiveSetlist({ ...input, library: [old, playing, song('extra', 'org_b'), concurrent] })).toBeNull();

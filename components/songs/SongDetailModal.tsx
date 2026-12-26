@@ -403,6 +403,23 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   const preferenceKey = userProfile?.uid && initialSong?.organizationId && scaleContext?.scaleId
     ? JSON.stringify(["musicScale.reader", userProfile.uid, initialSong.organizationId, scaleContext.scaleId])
     : null;
+  // A scale reader is a session, not a live view of a changing repertoire.
+  // Capture all upcoming songs at entry, including those not yet opened.
+  const readerSessionScope = user?.uid && effectiveOrganizationId && scaleContext?.scaleId &&
+    initialSong?.organizationId === effectiveOrganizationId
+    ? JSON.stringify([user.uid, effectiveOrganizationId, scaleContext.scaleId]) : null;
+  const readerSnapshots = useRef<{ scope: string; songs: Map<string, PopulatedSong> } | null>(null);
+  const lastReaderSelection = useRef<string | null>(null);
+  const currentReaderScope = useRef(readerSessionScope);
+  currentReaderScope.current = readerSessionScope;
+  const updateReaderSong = (updatedSong: PopulatedSong) => {
+    if (currentReaderScope.current !== readerSessionScope || updatedSong.id !== initialSong?.id ||
+        (readerSessionScope && updatedSong.organizationId !== effectiveOrganizationId)) return;
+    if (readerSessionScope && readerSnapshots.current?.scope === readerSessionScope) {
+      readerSnapshots.current.songs.set(updatedSong.id, updatedSong);
+    }
+    setSong(previous => previous?.id === updatedSong.id ? updatedSong : previous);
+  };
   const preferredReader = useRef<"lyrics" | "chords" | null>(null);
   useEffect(() => {
     preferredReader.current = null;
@@ -424,16 +441,32 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
 
   useEffect(() => {
     if (initialSong) {
-      // If we are in the context of a scale, we MUST use the initialSong because
-      // it already has the transposed chords and local settings applied.
-      // Otherwise, we can refresh from the global songs array.
-      const canonicalSong = songs.find((s) => s.id === initialSong.id) || initialSong;
-      const resolvedSong = scaleContext
-        ? applyScaleSongSettings(canonicalSong, { key: getEffectiveKey(initialSong), bpm: initialSong.bpm })
-        : canonicalSong;
+      const requestedMode = openMode || (startInPerformanceMode ? "performance" : "detail");
+      let resolvedSong: PopulatedSong;
+      if (readerSessionScope) {
+        if (readerSnapshots.current?.scope !== readerSessionScope) {
+          readerSnapshots.current = { scope: readerSessionScope, songs: new Map() };
+        }
+        const snapshots = readerSnapshots.current.songs;
+        for (const item of scaleContext?.songs || []) {
+          if (item.organizationId === effectiveOrganizationId && !snapshots.has(item.id)) snapshots.set(item.id, item);
+        }
+        if (!snapshots.has(initialSong.id)) snapshots.set(initialSong.id, initialSong);
+        resolvedSong = snapshots.get(initialSong.id)!;
+        const selection = JSON.stringify([readerSessionScope, initialSong.id, requestedMode]);
+        // Refreshing the library must not reopen the reader or reset its mode.
+        if (lastReaderSelection.current === selection) return;
+        lastReaderSelection.current = selection;
+      } else {
+        readerSnapshots.current = null;
+        lastReaderSelection.current = null;
+        const canonicalSong = songs.find(s => s.id === initialSong.id && s.organizationId === initialSong.organizationId) || initialSong;
+        resolvedSong = scaleContext
+          ? applyScaleSongSettings(canonicalSong, { key: getEffectiveKey(initialSong), bpm: initialSong.bpm })
+          : canonicalSong;
+      }
       setSong(resolvedSong);
 
-      const requestedMode = openMode || (startInPerformanceMode ? "performance" : "detail");
       const preferred = scaleContext?.personalPreparation ? preferredReader.current : null;
       const canUsePreference = preferred === "lyrics" ? !!getReadableLyrics(resolvedSong) : preferred === "chords" && !!resolvedSong.chords;
       const effectiveMode = (requestedMode === "chords" || requestedMode === "lyrics") && canUsePreference ? preferred : requestedMode;
@@ -463,6 +496,8 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         setIsLyricsViewerOpen(true);
       }
     } else {
+      readerSnapshots.current = null;
+      lastReaderSelection.current = null;
       setMaterialsOpen(false);
       setSong(null);
       setIsChordsViewerOpen(false);
@@ -470,7 +505,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
       setIsLyricsViewerOpen(false);
       setIsTechnicalPartsOpen(false);
     }
-  }, [initialSong, songs, startInPerformanceMode, openMode, scaleContext, preferenceKey]);
+  }, [initialSong, songs, startInPerformanceMode, openMode, scaleContext, preferenceKey, readerSessionScope, effectiveOrganizationId]);
 
   const handleClosePerformance = () => {
     setIsChordsViewerOpen(false);
@@ -922,7 +957,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
       {createPortal(renderContent(), document.body)}
       {song && materialsOpen && <SongMaterials key={song.id} song={song} offlineScope={!isSupportMode&&user?.uid&&effectiveOrganizationId===song.organizationId?{userId:user.uid,organizationId:song.organizationId,songId:song.id}:undefined} performanceKey={getEffectiveKey(song)}
         canEdit={canManageSongs || hasCapability('musicscale.chords.edit')} close={() => setMaterialsOpen(false)}
-        onTab={tab => setSong(prev => prev?.id === song.id ? {...prev, tabs: mergeTabDescriptors(prev.tabs || [], tab)} : prev)} />}
+        onTab={tab => updateReaderSong({...song, tabs: mergeTabDescriptors(song.tabs || [], tab)})} />}
 
 
       <ChordsViewerModal
@@ -931,7 +966,8 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         song={song}
         onShowLyrics={readableLyrics ? () => switchReader("lyrics") : undefined}
         onSave={saveChord}
-        onSongUpdate={(updatedSong) => setSong(updatedSong)}
+        onSongUpdate={updateReaderSong}
+        pinContent={!!readerSessionScope}
         isSubmitting={isSubmitting}
         scaleContext={scaleContext}
         onNavigate={onNavigate}
@@ -944,7 +980,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
           song={song}
           onClose={() => setIsGenerateLyricsOpen(false)}
           onSaved={async (songId, lyrics) => {
-            setSong(previous => previous?.id === songId ? { ...previous, lyrics } : previous);
+            if (song.id === songId) updateReaderSong({ ...song, lyrics });
             await refreshData();
           }}
         />
