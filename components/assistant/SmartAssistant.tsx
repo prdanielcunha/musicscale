@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUp, CalendarSearch, CheckCircle2, ClipboardPaste, HelpCircle, ImagePlus, LifeBuoy, Mic, Music2, Sparkles, Square, Trash2, UserPlus, UserSearch, UserCheck, X } from 'lucide-react';
+import { ArrowUp, Bell, CalendarPlus, CalendarSearch, CheckCircle2, ClipboardPaste, Copy, Gauge, HelpCircle, ImagePlus, KeyRound, LifeBuoy, MessageCircle, Mic, Music2, Radio, ShieldCheck, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2, Upload, UserPlus, UserSearch, UserCheck, WifiOff, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMusic } from '../../contexts/MusicDataContext';
 import { useOptionalApi } from '../../contexts/ApiContext';
 import type { BandScale, EventAssignmentResponse, FixedBandScale, Instrument, Scale, Song, UserProfile } from '../../types';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { addDoc, collection, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, where } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useFeatureFlag } from '../../hooks/useFeatureFlag';
 import { canAccessSmartAssistantFromEnv } from '../../lib/smartAssistant/access';
@@ -55,6 +55,25 @@ import {
   type CombinedInputSummary,
   type ScreenshotAttachmentMeta,
 } from '../../lib/smartAssistant/easyInput';
+import {
+  buildWhatsAppHandoffMessage,
+  buildWhatsAppHandoffUrl,
+} from '../../lib/smartAssistant/humanHandoff';
+import {
+  rankProblemsByUsage,
+  readUsageSignalsLocally,
+  recordUsageSignalLocally,
+  type AssistantUsageSignals,
+} from '../../lib/smartAssistant/learningSignals';
+import { HELP_GROUPS, HELP_TOPICS, helpTopicById } from '../../lib/smartAssistant/helpCatalog';
+import {
+  aggregateAssistantMetrics,
+  assistantCasesToCsv,
+  buildAssistantCaseEvent,
+  type AssistantCaseEvent,
+  type AssistantCaseEventType,
+  type AssistantEntryChannel,
+} from '../../lib/smartAssistant/caseLog';
 
 interface BrowserSpeechRecognition {
   lang: string;
@@ -94,6 +113,8 @@ type Step =
   | 'done'
   | 'human'
   | 'discover'
+  | 'guideTopic'
+  | 'metrics'
   | 'message';
 
 export interface SmartAssistantExpandedActions {
@@ -107,6 +128,10 @@ export interface SmartAssistantExpandedActions {
 
 export interface SmartAssistantShellProps {
   context: AssistantContext;
+  /** Identidade para a mensagem de ajuda humana (só o que a pessoa já vê na tela). */
+  organizationName?: string;
+  actorName?: string;
+  actorRoleLabel?: string;
   users: UserProfile[];
   instruments: Instrument[];
   formations: FixedBandScale[];
@@ -124,6 +149,9 @@ export interface SmartAssistantShellProps {
 
 export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   context,
+  organizationName,
+  actorName,
+  actorRoleLabel,
   users,
   instruments,
   formations,
@@ -172,6 +200,15 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   const [inputNotice, setInputNotice] = useState('');
   const [inputSummary, setInputSummary] = useState<CombinedInputSummary | undefined>();
   const [discoverStage, setDiscoverStage] = useState(0);
+  const [usageSignals, setUsageSignals] = useState<AssistantUsageSignals>(() =>
+    readUsageSignalsLocally(context.organizationId));
+  const [feedbackGiven, setFeedbackGiven] = useState<boolean | undefined>();
+  const [whatsAppMessage, setWhatsAppMessage] = useState('');
+  const [showMoreHelps, setShowMoreHelps] = useState(false);
+  const [metricsDays, setMetricsDays] = useState<7 | 30>(30);
+  const [metricsEvents, setMetricsEvents] = useState<AssistantCaseEvent[] | null>(null);
+  const [metricsError, setMetricsError] = useState(false);
+  const sessionIdRef = useRef(`assistant-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
   const [fabExpanded, setFabExpanded] = useState(false);
   useEffect(() => {
     try {
@@ -228,6 +265,78 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
     }));
   };
 
+  const signal = (event: Parameters<typeof recordUsageSignalLocally>[1]) => {
+    setUsageSignals(recordUsageSignalLocally(context.organizationId, event));
+  };
+
+  const logCase = (
+    eventType: AssistantCaseEventType,
+    options: {
+      problemId?: AssistantProblemId;
+      entryChannel?: AssistantEntryChannel;
+      summary?: string;
+      diagnosisCode?: string;
+      actionExecuted?: string;
+    } = {},
+  ) => {
+    // Banco de dúvidas: evento mascarado, create-only; falha nunca bloqueia
+    // a ajuda. Leitura só administrador global (firestore.rules).
+    const event = buildAssistantCaseEvent({
+      sessionId: sessionIdRef.current,
+      organizationId: context.organizationId,
+      organizationName,
+      userId: context.actorUid,
+      userRole: actorRoleLabel,
+      eventType,
+      problemId: options.problemId || selectedProblem,
+      entryChannel: options.entryChannel
+        || (usedVoice ? 'voice' : screenshot ? 'screenshot' : usedPaste ? 'paste' : selectedProblem ? 'problem_phrase' : 'text'),
+      summary: options.summary || (requestText || text).trim() || undefined,
+      diagnosisCode: options.diagnosisCode || diagnosis?.code,
+      actionExecuted: options.actionExecuted,
+      route: window.location.pathname,
+    });
+    addDoc(collection(db, 'assistant_cases'), { ...event, createdAt: serverTimestamp() })
+      .catch(() => undefined);
+  };
+
+  const giveFeedback = (resolved: boolean) => {
+    setFeedbackGiven(resolved);
+    if (selectedProblem) signal({ kind: 'feedback', problem: selectedProblem, resolved });
+    logCase(resolved ? 'feedback_positive' : 'feedback_negative');
+    logCase(resolved ? 'resolved' : 'unresolved');
+    if (!resolved) {
+      // Não resolveu entra na fila de aprendizado: nenhuma resposta muda sem aprovação humana.
+      appendLearningRecordLocally(buildLearningRecord({
+        organizationId: context.organizationId,
+        diagnosisCode: diagnosis?.code || `feedback_unresolved:${selectedProblem || 'unknown'}`,
+        outcome: 'failed',
+      }));
+    }
+  };
+
+  const feedbackBlock = (
+    <div className="rounded-2xl border border-slate-200 p-4 dark:border-white/10">
+      {feedbackGiven === undefined ? (
+        <>
+          <p className="text-sm font-bold">{t('smartAssistant.feedbackQuestion')}</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={() => giveFeedback(true)} className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-black text-white">
+              <ThumbsUp className="h-4 w-4" aria-hidden /> {t('smartAssistant.feedbackYes')}
+            </button>
+            <button type="button" onClick={() => giveFeedback(false)} className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-black dark:border-white/15">
+              <ThumbsDown className="h-4 w-4" aria-hidden /> {t('smartAssistant.feedbackNo')}
+            </button>
+          </div>
+        </>
+      ) : (
+        <p role="status" className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          {t(feedbackGiven ? 'smartAssistant.feedbackThanks' : 'smartAssistant.feedbackQueued')}
+        </p>
+      )}
+    </div>
+  );
+
   const resetAssistant = () => {
     recognitionRef.current?.stop();
     if (screenshot?.url) URL.revokeObjectURL(screenshot.url);
@@ -254,7 +363,42 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
     setScreenshot(undefined);
     setInputNotice('');
     setInputSummary(undefined);
+    setFeedbackGiven(undefined);
+    setWhatsAppMessage('');
+    setShowMoreHelps(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const openMetrics = async () => {
+    setStep('metrics');
+    setMetricsError(false);
+    setMetricsEvents(null);
+    try {
+      const snapshot = await getDocs(query(
+        collection(db, 'assistant_cases'),
+        orderBy('createdAtMs', 'desc'),
+        limit(1000),
+      ));
+      setMetricsEvents(snapshot.docs.map((item) => item.data() as unknown as AssistantCaseEvent));
+    } catch {
+      setMetricsError(true);
+      setMetricsEvents([]);
+    }
+  };
+
+  const downloadMetrics = (kind: 'csv' | 'json') => {
+    const events = metricsEvents || [];
+    const content = kind === 'csv'
+      ? assistantCasesToCsv(events)
+      : JSON.stringify(events, null, 2);
+    const url = URL.createObjectURL(new Blob([content], {
+      type: kind === 'csv' ? 'text/csv' : 'application/json',
+    }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `musicscale-assistente-casos.${kind}`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   const prepareHuman = () => {
@@ -278,9 +422,32 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
       screenshot: screenshot?.meta,
     });
     setPacket(nextPacket);
+    const problemText = (requestText || text).trim()
+      || (selectedProblem ? problemLabel(selectedProblem).title : '');
+    const attemptedText = diagnosis
+      ? t('smartAssistant.waTriedDiagnosis', { diagnosis: diagnosisMessage() })
+      : selectedProblem
+        ? t('smartAssistant.waTriedProblem', { problem: problemLabel(selectedProblem).title })
+        : '';
+    setWhatsAppMessage(buildWhatsAppHandoffMessage({
+      organizationName,
+      actorName,
+      actorRoleLabel,
+      problemSummary: problemText || undefined,
+      attemptedSummary: attemptedText || undefined,
+      labels: {
+        greeting: t('smartAssistant.waGreeting'),
+        church: t('smartAssistant.waChurch'),
+        iAm: t('smartAssistant.waIAm'),
+        whatHappened: t('smartAssistant.waWhatHappened'),
+        alreadyTried: t('smartAssistant.waAlreadyTried'),
+        closing: t('smartAssistant.waClosing'),
+      },
+    }));
     setCopied(false);
     setStep('human');
     record('human_handoff');
+    logCase('whatsapp_handoff', { summary: problemText || undefined });
   };
 
   const continueWithPerson = (selected: UserProfile, selectedFormationId?: string) => {
@@ -351,6 +518,19 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
       case 'alerts': return { title: t('smartAssistant.topicAlerts'), hint: alerts.length ? `${alerts.length}` : t('smartAssistant.topicAlertsHint') };
       case 'plan': return { title: t('smartAssistant.topicPlan'), hint: t('smartAssistant.topicPlanHint') };
       case 'learning': return { title: t('smartAssistant.topicLearning'), hint: t('smartAssistant.topicLearningHint') };
+      case 'create_scale':
+      case 'permissions_roles':
+      case 'import_chart':
+      case 'duplicate_song':
+      case 'login_access':
+      case 'notifications':
+      case 'offline':
+      case 'stage_tools':
+      case 'live_direction':
+        return {
+          title: t(`smartAssistant.help_${problem}_title`),
+          hint: t(`smartAssistant.help_${problem}_hint`),
+        };
       default: return { title: t('smartAssistant.problemOther'), hint: t('smartAssistant.problemOtherHint') };
     }
   };
@@ -464,17 +644,21 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
     });
     const problem = summary.selectedProblem;
     setRequestText(text);
+    logCase('case_started', { problemId: problem === 'other' ? undefined : problem, summary: text.trim() || undefined });
     if (problem === 'presence') { setStep('presence'); return; }
     if (problem === 'invite') { setStep('invite'); return; }
     if (problem === 'plan') { setStep('plan'); return; }
     if (problem === 'alerts') { setStep('alerts'); return; }
     if (problem === 'learning') { openLearning(); return; }
+    if (helpTopicById(problem)) { setStep('guideTopic'); return; }
     if (problem === 'songs') {
       setSongQuery(text.replace(/.*?(musica|repertorio|cifra|tom|transpor|song|repertoire|chart|key|transpose|cancion|tono)\s*/i, '').trim());
       setStep('songs');
       return;
     }
     if (problem === 'other') {
+      signal({ kind: 'not_understood', text });
+      logCase('not_understood', { summary: text });
       setMessage(t('smartAssistant.unsupported'));
       setStep('message');
       return;
@@ -488,6 +672,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
     setPerson(undefined);
     setFormationId(undefined);
     if (!request) {
+      if (text.trim()) { signal({ kind: 'not_understood', text }); logCase('not_understood', { summary: text }); }
       setMessage(t('smartAssistant.missingPerson'));
       setStep('message');
       return;
@@ -758,7 +943,12 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
         </div>
         <button
           type="button"
-          onClick={() => setOpen(false)}
+          onClick={() => {
+            if (selectedProblem && !['ask', 'done', 'human'].includes(step)) {
+              signal({ kind: 'abandoned', problem: selectedProblem });
+            }
+            setOpen(false);
+          }}
           className="rounded-full p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
           aria-label={t('smartAssistant.close')}
         >
@@ -857,8 +1047,11 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
             )}
             <p className="pt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{t('smartAssistant.easyTitle')}</p>
             <div className="grid grid-cols-1 gap-2" role="group" aria-label={t('smartAssistant.easyTitle')}>
-              {problemOptionsForRoute(context.route)
-                .filter((problem) => ['vocal_missing', 'songs', 'presence', 'invite', 'alerts'].includes(problem))
+              {rankProblemsByUsage(
+                problemOptionsForRoute(context.route)
+                  .filter((problem) => ['vocal_missing', 'songs', 'presence', 'invite', 'alerts'].includes(problem)),
+                usageSignals,
+              )
                 .map((problem) => {
                   const label = problemLabel(problem);
                   const selected = selectedProblem === problem;
@@ -872,7 +1065,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                       key={problem}
                       type="button"
                       aria-pressed={selected}
-                      onClick={() => setSelectedProblem(selected ? undefined : problem)}
+                      onClick={() => { if (!selected) signal({ kind: 'tap', problem }); setSelectedProblem(selected ? undefined : problem); }}
                       className={`flex min-h-[56px] items-center gap-3 rounded-2xl border px-4 py-3 text-left transition ${selected
                         ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20 dark:bg-indigo-500/15'
                         : 'border-slate-200 bg-slate-50 hover:border-cyan-400/50 dark:border-white/10 dark:bg-white/[0.04]'}`}
@@ -897,6 +1090,71 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                 </span>
               </button>
             </div>
+            <button
+              type="button"
+              aria-expanded={showMoreHelps}
+              onClick={() => setShowMoreHelps((current) => !current)}
+              className="flex min-h-[52px] w-full items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-left transition hover:border-cyan-400/50 dark:border-white/10 dark:bg-white/[0.04]"
+            >
+              <Sparkles className="h-5 w-5 flex-none text-cyan-500" aria-hidden />
+              <span>
+                <span className="block text-sm font-bold text-slate-900 dark:text-white">{t('smartAssistant.moreHelps')}</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{t('smartAssistant.moreHelpsHint')}</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { void openMetrics(); }}
+              className="flex min-h-[52px] w-full items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-left transition hover:border-cyan-400/50 dark:border-white/10 dark:bg-white/[0.04]"
+            >
+              <Gauge className="h-5 w-5 flex-none text-cyan-500" aria-hidden />
+              <span>
+                <span className="block text-sm font-bold text-slate-900 dark:text-white">{t('smartAssistant.metricsTitle')}</span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{t('smartAssistant.metricsHint')}</span>
+              </span>
+            </button>
+            {showMoreHelps && HELP_GROUPS.map((group) => (
+              <div key={group} className="space-y-2">
+                <p className="pt-1 text-xs font-black uppercase tracking-wide text-cyan-600 dark:text-cyan-300">
+                  {t(`smartAssistant.group_${group}`)}
+                </p>
+                {rankProblemsByUsage(
+                  HELP_TOPICS.filter((topic) => topic.group === group).map((topic) => topic.id),
+                  usageSignals,
+                ).map((problem) => {
+                  const label = problemLabel(problem);
+                  const Icon = problem === 'create_scale' ? CalendarPlus
+                    : problem === 'permissions_roles' ? ShieldCheck
+                    : problem === 'import_chart' ? Upload
+                    : problem === 'duplicate_song' ? Copy
+                    : problem === 'login_access' ? KeyRound
+                    : problem === 'notifications' ? Bell
+                    : problem === 'offline' ? WifiOff
+                    : problem === 'stage_tools' ? Gauge
+                    : Radio;
+                  return (
+                    <button
+                      key={problem}
+                      type="button"
+                      onClick={() => {
+                        signal({ kind: 'tap', problem });
+                        logCase('case_started', { problemId: problem, entryChannel: 'problem_phrase', summary: label.title });
+                        setSelectedProblem(problem);
+                        setFeedbackGiven(undefined);
+                        setStep('guideTopic');
+                      }}
+                      className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-left transition hover:border-cyan-400/50 dark:border-white/10 dark:bg-white/[0.04]"
+                    >
+                      <Icon className="h-5 w-5 flex-none text-cyan-500" aria-hidden />
+                      <span>
+                        <span className="block text-sm font-bold text-slate-900 dark:text-white">{label.title}</span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{label.hint}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
             {selectedProblem && (
               <button type="button" onClick={() => setSelectedProblem(undefined)} className="text-left text-xs font-bold text-indigo-600 dark:text-indigo-300">
                 {t('smartAssistant.clearSelection')}
@@ -918,6 +1176,28 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
             >
               {t('smartAssistant.start')}
             </button>
+          </>
+        )}
+
+        {step === 'guideTopic' && selectedProblem && helpTopicById(selectedProblem) && (
+          <>
+            <p className="text-sm font-black text-slate-950 dark:text-white">
+              {problemLabel(selectedProblem).title}
+            </p>
+            <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+              {Array.from({ length: helpTopicById(selectedProblem)!.steps }, (_, index) => (
+                <li key={index}>{t(`smartAssistant.help_${selectedProblem}_step${index + 1}`)}</li>
+              ))}
+            </ol>
+            <button
+              type="button"
+              onClick={() => onNavigate(helpTopicById(selectedProblem)!.route)}
+              className="w-full rounded-2xl bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-600 px-4 py-3.5 text-sm font-black text-white"
+            >
+              {t('smartAssistant.helpOpen')}
+            </button>
+            {feedbackBlock}
+            <button type="button" onClick={() => setStep('ask')} className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm font-bold dark:border-white/10">{t('smartAssistant.back')}</button>
           </>
         )}
 
@@ -1320,6 +1600,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
             >
               {t('smartAssistant.reviewScale')}
             </button>
+            {feedbackBlock}
           </>
         )}
 
@@ -1336,6 +1617,111 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                 </button>
               </>
             )}
+            {feedbackBlock}
+            <button
+              type="button"
+              onClick={() => setStep('ask')}
+              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm font-bold dark:border-white/10"
+            >
+              {t('smartAssistant.back')}
+            </button>
+          </>
+        )}
+
+        {step === 'metrics' && (
+          <>
+            <div className="flex gap-2">
+              {([7, 30] as const).map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  onClick={() => setMetricsDays(days)}
+                  className={`min-h-[44px] flex-1 rounded-xl px-3 py-2.5 text-sm font-black ${metricsDays === days ? 'bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-500 text-white' : 'border border-slate-300 dark:border-white/15'}`}
+                >
+                  {t(days === 7 ? 'smartAssistant.metricsPeriod7' : 'smartAssistant.metricsPeriod30')}
+                </button>
+              ))}
+            </div>
+            {metricsEvents === null ? (
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t('smartAssistant.metricsLoading')}</p>
+            ) : metricsError ? (
+              <p className="text-sm leading-relaxed text-amber-600 dark:text-amber-300">{t('smartAssistant.metricsError')}</p>
+            ) : (() => {
+              const metrics = aggregateAssistantMetrics(metricsEvents, {
+                sinceMs: Date.now() - metricsDays * 86400000,
+              });
+              const cards: Array<[string, string]> = [
+                [t('smartAssistant.metricsCases'), String(metrics.totalCases)],
+                [t('smartAssistant.metricsResolved'), String(metrics.resolved)],
+                [t('smartAssistant.metricsUnresolved'), String(metrics.unresolved)],
+                [t('smartAssistant.metricsWhatsApp'), String(metrics.whatsapp)],
+                [t('smartAssistant.metricsRate'), `${Math.round(metrics.resolutionRate * 100)}%`],
+                [t('smartAssistant.metricsFeedback'), `👍 ${metrics.feedbackPositive} · 👎 ${metrics.feedbackNegative}`],
+                [t('smartAssistant.metricsNotUnderstood'), String(metrics.notUnderstood)],
+                [t('smartAssistant.metricsErrors'), String(metrics.errors)],
+              ];
+              return (
+                <>
+                  {metrics.totalCases === 0 && (
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{t('smartAssistant.metricsEmpty')}</p>
+                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    {cards.map(([label, value]) => (
+                      <div key={label} className="rounded-2xl border border-slate-200 p-3 dark:border-white/10">
+                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{label}</p>
+                        <p className="mt-1 text-xl font-black text-slate-900 dark:text-white">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-sm font-bold">
+                    {t('smartAssistant.metricsLearningQueue', {
+                      count: learningRecords.filter((item) => item.outcome === 'failed').length,
+                    })}
+                  </p>
+                  {metrics.topProblems.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-sm font-black text-cyan-600 dark:text-cyan-300">{t('smartAssistant.metricsTopProblems')}</p>
+                      {metrics.topProblems.map((item) => (
+                        <p key={item.problemId} className="flex justify-between text-sm">
+                          <span>{item.problemId === 'unknown' ? '—' : problemLabel(item.problemId as AssistantProblemId).title}</span>
+                          <strong>{item.count}</strong>
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  {metrics.topNotUnderstood.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-sm font-black text-cyan-600 dark:text-cyan-300">{t('smartAssistant.metricsTopNotUnderstood')}</p>
+                      {metrics.topNotUnderstood.map((item) => (
+                        <p key={item.summary} className="flex justify-between gap-3 text-sm">
+                          <span className="min-w-0 truncate">{item.summary}</span>
+                          <strong>{item.count}</strong>
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  {metrics.byOrganization.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-sm font-black text-cyan-600 dark:text-cyan-300">{t('smartAssistant.metricsByOrg')}</p>
+                      {metrics.byOrganization.map((item) => (
+                        <p key={item.organizationName} className="flex justify-between gap-3 text-sm">
+                          <span className="min-w-0 truncate">{item.organizationName}</span>
+                          <strong>{item.cases} · ✅ {item.resolved} · 💬 {item.whatsapp}</strong>
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => downloadMetrics('csv')} className="min-h-[44px] flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-black dark:border-white/15">
+                      {t('smartAssistant.metricsExportCsv')}
+                    </button>
+                    <button type="button" onClick={() => downloadMetrics('json')} className="min-h-[44px] flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-black dark:border-white/15">
+                      {t('smartAssistant.metricsExportJson')}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
             <button
               type="button"
               onClick={() => setStep('ask')}
@@ -1351,19 +1737,31 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
             <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
               {t('smartAssistant.humanPrepared')}
             </p>
-            <pre className="max-h-44 overflow-auto whitespace-pre-wrap rounded-2xl bg-slate-50 p-4 text-xs leading-relaxed text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">
-              {JSON.stringify(packet, null, 2)}
+            <pre className="max-h-52 overflow-auto whitespace-pre-wrap rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-700 dark:bg-white/[0.04] dark:text-slate-200">
+              {whatsAppMessage}
             </pre>
+            <a
+              href={buildWhatsAppHandoffUrl(whatsAppMessage)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3.5 text-sm font-black text-white"
+            >
+              <MessageCircle className="h-5 w-5" aria-hidden />
+              {t('smartAssistant.humanOpenWhatsApp')}
+            </a>
             <button
               type="button"
               onClick={async () => {
-                await navigator.clipboard?.writeText(JSON.stringify(packet, null, 2));
+                await navigator.clipboard?.writeText(whatsAppMessage);
                 setCopied(true);
               }}
-              className="w-full rounded-2xl bg-indigo-600 px-4 py-3.5 text-sm font-black text-white"
+              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm font-bold dark:border-white/10"
             >
-              {copied ? t('smartAssistant.copied') : t('smartAssistant.copySummary')}
+              {copied ? t('smartAssistant.humanCopiedMessage') : t('smartAssistant.humanCopyMessage')}
             </button>
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              {t('smartAssistant.humanFallback')}
+            </p>
           </>
         )}
 
@@ -1395,7 +1793,8 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
 const SmartAssistant: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, permissions, effectiveOrganizationId, entitlements, subscription, isGlobalAdmin } = useAuth();
+  const { user, userProfile, permissions, effectiveOrganizationId, effectiveOrganizationName, entitlements, subscription, isGlobalAdmin } = useAuth();
+  const { t } = useTranslation();
   const { allUsers, instruments, fixedBandScales, scales, bandScales, songs, refreshData } = useMusic();
   const api = useOptionalApi();
   const responsesEnabled = useFeatureFlag('musicscale.scaleResponsesV1');
@@ -1446,6 +1845,15 @@ const SmartAssistant: React.FC = () => {
         canManageChords: !!permissions?.manageChords,
         canManageOrganization: !!permissions?.manageOrganization,
       }}
+      organizationName={effectiveOrganizationName}
+      actorName={userProfile?.displayName || user.displayName || undefined}
+      actorRoleLabel={t(isGlobalAdmin
+        ? 'smartAssistant.roleGlobalAdmin'
+        : permissions?.manageOrganization
+          ? 'smartAssistant.roleAdmin'
+          : permissions?.manageScales
+            ? 'smartAssistant.roleLeader'
+            : 'smartAssistant.roleMember')}
       users={allUsers}
       instruments={instruments}
       formations={fixedBandScales}

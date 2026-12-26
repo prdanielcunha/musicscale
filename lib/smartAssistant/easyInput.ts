@@ -14,6 +14,15 @@ export type AssistantProblemId =
   | 'alerts'
   | 'plan'
   | 'learning'
+  | 'create_scale'
+  | 'permissions_roles'
+  | 'import_chart'
+  | 'duplicate_song'
+  | 'login_access'
+  | 'notifications'
+  | 'offline'
+  | 'stage_tools'
+  | 'live_direction'
   | 'other';
 
 export type PastedContentKind =
@@ -80,6 +89,15 @@ const ALL_PROBLEMS: AssistantProblemId[] = [
   'alerts',
   'plan',
   'learning',
+  'create_scale',
+  'permissions_roles',
+  'import_chart',
+  'duplicate_song',
+  'login_access',
+  'notifications',
+  'offline',
+  'stage_tools',
+  'live_direction',
   'other',
 ];
 
@@ -146,7 +164,16 @@ export function analyzePastedText(raw: string): PastedContentAnalysis {
   else if (/(presenca|confirmou|confirmar|respondeu|nao podera)/.test(normalized)) suggestedProblem = 'presence';
   else if (kind === 'chord_chart' || /(musica|repertorio|cifra|tom|transpor|letra)/.test(normalized)) suggestedProblem = 'songs';
   else if (/(convite|convidar|primeiros passos|comecar|join|invite)/.test(normalized)) suggestedProblem = 'invite';
-  else if (/(plano|trial|teste gratis|assinatura)/.test(normalized)) suggestedProblem = 'plan';
+  else if (/(plano|trial|teste gratis|assinatura|pagamento|venceu)/.test(normalized)) suggestedProblem = 'plan';
+  else if (/(nao consigo entrar|login|senha|acesso a conta|entrar na conta)/.test(normalized)) suggestedProblem = 'login_access';
+  else if (/(criar escala|nova escala|publicar escala|proxima escala)/.test(normalized)) suggestedProblem = 'create_scale';
+  else if (/(importar|colar cifra|colar a cifra)/.test(normalized)) suggestedProblem = 'import_chart';
+  else if (/(duplicada|duplicado|mesma musica duas)/.test(normalized)) suggestedProblem = 'duplicate_song';
+  else if (/(notificacao|notificacoes|nao recebo aviso)/.test(normalized)) suggestedProblem = 'notifications';
+  else if (/(offline|sem internet|nao abre o app)/.test(normalized)) suggestedProblem = 'offline';
+  else if (/(metronomo|pad|afinador|nesttuner)/.test(normalized)) suggestedProblem = 'stage_tools';
+  else if (/(direcao ao vivo|dirigir o culto|setlist vivo)/.test(normalized)) suggestedProblem = 'live_direction';
+  else if (/(permissao|permissoes|papel|papeis|cargo)/.test(normalized)) suggestedProblem = 'permissions_roles';
 
   return {
     kind,
