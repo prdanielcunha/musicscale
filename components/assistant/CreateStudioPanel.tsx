@@ -36,6 +36,8 @@ export type CreateMode = 'scale' | 'song' | 'suggest' | 'guide';
 
 export interface CreateStudioActions extends CreateScaleActions {
   createSong: (draft: SongDraft) => Promise<string>;
+  updateSong?: (songId: string, patch: Partial<Song>) => Promise<void>;
+  getSong?: (songId: string) => Promise<Song | null>;
   publishScale: (scaleId: string, bandScaleId: string) => Promise<void>;
 }
 
@@ -60,6 +62,9 @@ interface Props {
   onLog: (problemId: AssistantProblemId, actionExecuted?: string) => void;
   onBack: () => void;
   onAfterAction?: () => void;
+  /** Abre o importador por IA que já existe no app (gate Pro/cota dele). */
+  onOpenAiImport?: () => void;
+  aiImportAllowed?: boolean;
 }
 
 type PanelStep =
@@ -126,6 +131,7 @@ export const CreateStudioPanel: React.FC<Props> = (props) => {
   const [songText, setSongText] = useState(props.mode === 'song' ? (props.initialText || '') : '');
   const [songDraft, setSongDraft] = useState<SongDraft | undefined>();
   const [savedSongTitle, setSavedSongTitle] = useState('');
+  const [confirmUpdateSongId, setConfirmUpdateSongId] = useState('');
   const loggedRef = useRef<Set<string>>(new Set());
 
   const catalog = useMemo(() => composeSpecialtyCatalog(instruments), [instruments]);
@@ -424,6 +430,27 @@ export const CreateStudioPanel: React.FC<Props> = (props) => {
       await actions.createSong(songDraft);
       setSavedSongTitle(songDraft.title);
       logOnce('create_song', 'song_created');
+      props.onAfterAction?.();
+      setStep('songDone');
+    } catch {
+      setNotice(t('smartAssistant.createFailed'));
+    } finally { setBusy(false); }
+  };
+
+  const updateExistingSong = async (existing: Song) => {
+    if (!songDraft || !actions?.updateSong || busy) return;
+    setBusy(true);
+    try {
+      await actions.updateSong(existing.id, {
+        title: songDraft.title,
+        artist: songDraft.artist || existing.artist,
+        key: songDraft.key || existing.key,
+        lyrics: songDraft.lyrics || existing.lyrics,
+        chords: songDraft.chords || existing.chords,
+      });
+      if (actions.getSong) await actions.getSong(existing.id);
+      setSavedSongTitle(songDraft.title);
+      logOnce('create_song', 'song_updated');
       props.onAfterAction?.();
       setStep('songDone');
     } catch {
@@ -869,6 +896,31 @@ export const CreateStudioPanel: React.FC<Props> = (props) => {
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             {t('smartAssistant.createSongHint')}
           </p>
+          {props.onOpenAiImport && (
+            <button
+              type="button"
+              className={`${ghostBtn} text-left`}
+              onClick={() => { logOnce('create_song', 'ai_import_opened'); props.onOpenAiImport?.(); }}
+            >
+              <span className="block font-black">
+                <Sparkles className="mr-2 inline h-4 w-4 text-cyan-500" aria-hidden />
+                {t('smartAssistant.createSongAiPath')}
+                {!props.aiImportAllowed && (
+                  <span className="ml-2 rounded-full bg-gradient-to-r from-fuchsia-500 to-cyan-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-white">
+                    Pro
+                  </span>
+                )}
+              </span>
+              <span className="mt-0.5 block text-xs font-normal text-slate-500 dark:text-slate-400">
+                {props.aiImportAllowed
+                  ? t('smartAssistant.createSongAiPathHint')
+                  : t('smartAssistant.createSongAiProHint')}
+              </span>
+            </button>
+          )}
+          <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+            {t('smartAssistant.createSongManualPath')}
+          </p>
           <textarea
             value={songText}
             onChange={(event) => setSongText(event.target.value)}
@@ -929,9 +981,43 @@ export const CreateStudioPanel: React.FC<Props> = (props) => {
             </pre>
           )}
           {duplicates.length > 0 && (
-            <p role="status" className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
-              {t('smartAssistant.createSongDuplicate', { title: duplicates[0].title })}
-            </p>
+            <div className="space-y-2 rounded-2xl bg-amber-50 p-3 dark:bg-amber-500/10">
+              <p role="status" className="text-sm text-amber-900 dark:text-amber-100">
+                {t('smartAssistant.createSongDuplicate', { title: duplicates[0].title })}
+              </p>
+              {actions?.updateSong && props.canManageSongs && (
+                confirmUpdateSongId === duplicates[0].id ? (
+                  <>
+                    <p className="text-xs leading-relaxed text-amber-900 dark:text-amber-100">
+                      {t('smartAssistant.createSongUpdatePreview', {
+                        title: duplicates[0].title,
+                        key: songDraft.key || duplicates[0].selectedKey || duplicates[0].key || '—',
+                        lines: (songDraft.chords || songDraft.lyrics || '').split('\n').filter(Boolean).length,
+                      })}
+                    </p>
+                    <button
+                      type="button"
+                      className={primaryBtn}
+                      disabled={busy}
+                      onClick={() => void updateExistingSong(duplicates[0])}
+                    >
+                      {t('smartAssistant.createSongUpdateConfirm')}
+                    </button>
+                    <button type="button" className={ghostBtn} onClick={() => setConfirmUpdateSongId('')}>
+                      {t('smartAssistant.back')}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className={ghostBtn}
+                    onClick={() => setConfirmUpdateSongId(duplicates[0].id)}
+                  >
+                    {t('smartAssistant.createSongUpdateExisting', { title: duplicates[0].title })}
+                  </button>
+                )
+              )}
+            </div>
           )}
           <button
             type="button"

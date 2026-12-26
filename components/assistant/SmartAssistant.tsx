@@ -7,7 +7,9 @@ import { useMusic } from '../../contexts/MusicDataContext';
 import { useOptionalApi } from '../../contexts/ApiContext';
 import type { BandScale, EventAssignmentResponse, EventType, FixedBandScale, Instrument, Location, Scale, Song, UserProfile } from '../../types';
 import { CreateStudioPanel, type CreateMode, type CreateStudioActions } from './CreateStudioPanel';
-import { parseCreateScaleRequest } from '../../lib/smartAssistant/createStudio';
+import { detectPastedSongIntent, parseCreateScaleRequest } from '../../lib/smartAssistant/createStudio';
+import { useModals } from '../../contexts/ModalContext';
+import { useMusicScaleFeature } from '../../hooks/useMusicScaleEntitlements';
 import { addDoc, collection, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, where } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useFeatureFlag } from '../../hooks/useFeatureFlag';
@@ -155,6 +157,9 @@ export interface SmartAssistantShellProps {
   /** Métricas, fila de aprendizado e exportação: só administrador global/CEO. */
   canViewMetrics?: boolean;
   initialOpen?: boolean;
+  /** Importador por IA já existente no app (gate Pro/cota dele). */
+  onOpenAiImport?: () => void;
+  aiImportAllowed?: boolean;
 }
 
 export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
@@ -179,6 +184,8 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   onAfterAction,
   canViewMetrics = false,
   initialOpen = false,
+  onOpenAiImport,
+  aiImportAllowed = false,
 }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(initialOpen);
@@ -1080,6 +1087,48 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                 </button>
               </div>
             )}
+            {(() => {
+              const intent = text.trim() ? detectPastedSongIntent(text, songs) : null;
+              if (!intent) return null;
+              const existing = intent.existing[0];
+              return (
+                <div className="rounded-2xl border border-cyan-400/40 bg-cyan-500/[0.06] p-3">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    {t('smartAssistant.pastedChordAsk')}
+                  </p>
+                  {existing && (
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      {t('smartAssistant.pastedChordExisting', { title: existing.title })}
+                    </p>
+                  )}
+                  <div className="mt-2 grid grid-cols-1 gap-2">
+                    <button
+                      type="button"
+                      className="w-full rounded-2xl bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-600 px-4 py-3 text-sm font-black text-white"
+                      onClick={() => {
+                        setSelectedProblem('create_song');
+                        setCreateMode('song');
+                        setCreateInitialText(text);
+                        setFeedbackGiven(undefined);
+                        logCase('case_started', { problemId: 'create_song', entryChannel: 'paste', summary: 'create_song' });
+                        setStep('create');
+                      }}
+                    >
+                      {existing
+                        ? t('smartAssistant.pastedChordCreateOrUpdate')
+                        : t('smartAssistant.pastedChordCreate')}
+                    </button>
+                    <button
+                      type="button"
+                      className="w-full rounded-2xl border border-slate-200 px-4 py-2.5 text-sm font-bold dark:border-white/10"
+                      onClick={() => setText('')}
+                    >
+                      {t('smartAssistant.pastedChordDismiss')}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
             {inputNotice && (
               <p role="status" aria-live="polite" className="rounded-2xl bg-indigo-50 p-3 text-sm leading-relaxed text-indigo-900 dark:bg-indigo-500/10 dark:text-indigo-100">
                 {inputNotice}
@@ -1281,6 +1330,8 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
               )}
               onBack={() => setStep('ask')}
               onAfterAction={onAfterAction}
+              onOpenAiImport={onOpenAiImport}
+              aiImportAllowed={aiImportAllowed}
             />
             {feedbackBlock}
           </>
@@ -1905,6 +1956,8 @@ const SmartAssistant: React.FC = () => {
   const { allUsers, instruments, fixedBandScales, scales, bandScales, songs, eventTypes, locations, refreshData } = useMusic();
   const api = useOptionalApi();
   const responsesEnabled = useFeatureFlag('musicscale.scaleResponsesV1');
+  const { openAiSongImport } = useModals();
+  const aiImportAllowed = useMusicScaleFeature('aiImport');
   const [responsesByScaleId, setResponsesByScaleId] = useState<Record<string, EventAssignmentResponse[]>>({});
 
   const nextScale = useMemo(() => scales
@@ -2039,6 +2092,8 @@ const SmartAssistant: React.FC = () => {
           await api.users.update(uid, { specialtyIds });
         },
         listUsers: () => api.users.list(),
+        updateSong: async (songId, patch) => { await api.songs.update(songId, patch); },
+        getSong: (songId) => api.songs.getById(songId),
         createSong: async (draft) => api.songs.create({
           title: draft.title,
           artist: draft.artist,
@@ -2072,6 +2127,8 @@ const SmartAssistant: React.FC = () => {
       onNavigate={(path) => navigate(path)}
       onAfterAction={() => { void refreshData(); }}
       canViewMetrics={canViewSmartAssistantMetrics({ isGlobalAdmin })}
+      onOpenAiImport={openAiSongImport}
+      aiImportAllowed={aiImportAllowed}
     />
   );
 };

@@ -580,6 +580,36 @@ export function parseSongDraft(rawText: string, teamKeyForTitle?: string): SongD
   };
 }
 
+/**
+ * Reconhece texto colado que parece cifra/letra de música (intenção de criar
+ * música), sem processar nada: só decide se vale perguntar para a pessoa.
+ */
+export function looksLikeChordSheet(rawText: string): boolean {
+  const text = organizeChordText(rawText || '');
+  if (text.length < 60) return false;
+  const lines = text.split('\n').filter((line) => line.trim());
+  if (lines.length < 4) return false;
+  const chordLines = lines.filter((line) => looksLikeChordLine(line)).length;
+  const bracketChords = text.match(/\[[A-G][^\]]*\]/g)?.length || 0;
+  const sectionMarks = lines.filter((line) =>
+    /^\s*(\[)?(intro|verso|refr[aã]o|coro|ponte|bridge|chorus|verse|pr[eé][- ]?refr[aã]o)\b/i.test(line)).length;
+  return chordLines >= 2 || bracketChords >= 4 || (chordLines >= 1 && sectionMarks >= 1);
+}
+
+export interface PastedSongIntent {
+  draft: SongDraft;
+  /** Músicas já existentes com o mesmo título/artista (oferecer atualizar). */
+  existing: Song[];
+}
+
+/** Intenção de música a partir de texto colado, com contexto do repertório. */
+export function detectPastedSongIntent(rawText: string, songs: Song[]): PastedSongIntent | null {
+  if (!looksLikeChordSheet(rawText)) return null;
+  const draft = parseSongDraft(rawText);
+  const withTeamKey = draft.key ? draft : { ...draft, key: teamKeyForTitle(draft.title, songs) || '' };
+  return { draft: withTeamKey, existing: findDuplicateSongs(withTeamKey, songs) };
+}
+
 export function findDuplicateSongs(draft: SongDraft, songs: Song[]): Song[] {
   const wantedTitle = normalizeText(draft.title);
   if (!wantedTitle) return [];

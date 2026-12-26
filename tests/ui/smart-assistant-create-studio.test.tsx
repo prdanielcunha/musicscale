@@ -135,4 +135,45 @@ describe('assistente de criação (UI)', () => {
     expect(screen.getByRole('button', { name: /do zero/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Só este culto/ })).toBeTruthy();
   });
+
+  it('adicionar música oferece IA existente (Pro) e atualizar sem sobrescrever', async () => {
+    const actions = makeActions();
+    actions.updateSong = vi.fn(async () => undefined);
+    actions.getSong = vi.fn(async () => songs[0]);
+    const onOpenAiImport = vi.fn();
+    render(
+      <CreateStudioPanel
+        mode="song"
+        initialText={'Santo Santo\nG              D\nSanto, santo, santo é o Senhor\nEm             C\nDeus todo-poderoso\nG              D\nQue era, é e há de vir'}
+        organizationId="org-1"
+        canManageScales
+        canManageMembers
+        canManageSongs
+        users={users}
+        instruments={instruments}
+        formations={formations}
+        scales={[]}
+        bandScales={[]}
+        songs={songs}
+        eventTypes={[{ id: 'culto', name: 'Culto de Domingo' }]}
+        locations={[{ id: 'igreja', name: 'Igreja Central' }]}
+        actions={actions}
+        onLog={vi.fn()}
+        onBack={vi.fn()}
+        onOpenAiImport={onOpenAiImport}
+        aiImportAllowed={false}
+      />,
+    );
+    const aiButton = screen.getByRole('button', { name: /Cola aqui a cifra\/letra que eu organizo/ });
+    expect(aiButton.textContent).toContain('Pro');
+    fireEvent.click(aiButton);
+    expect(onOpenAiImport).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /Organizar/ }));
+    expect(await screen.findByText(/Já existe “Santo Santo” no repertório/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Atualizar “Santo Santo” com essa cifra/ }));
+    expect(actions.updateSong).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar atualização' }));
+    await waitFor(() => expect(actions.updateSong).toHaveBeenCalledTimes(1));
+    expect(actions.createSong).not.toHaveBeenCalled();
+  });
 });

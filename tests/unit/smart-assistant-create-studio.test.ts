@@ -5,6 +5,8 @@ import type {
 import {
   buildCreateScalePlan,
   buildSongTips,
+  detectPastedSongIntent,
+  looksLikeChordSheet,
   executeCreateScalePlan,
   executePublishCreatedScale,
   findDuplicateSongs,
@@ -342,5 +344,36 @@ describe('casos, métricas e NestAI', () => {
     expect(NESTAI_CREATE_ENABLED).toBe(false);
     expect(nestAiCreateGate('starter').reason).toBe('pro_plan_required');
     expect(nestAiCreateGate('pro').reason).toBe('nestai_quota_cap_not_approved');
+  });
+});
+
+describe('cifra colada direto no assistente', () => {
+  const chordSheet = [
+    'Grandes Coisas',
+    'G              D/F#',
+    'Grandes coisas fez o Senhor por nós',
+    'Em             C',
+    'Por isso estamos alegres',
+    'G              D',
+    'Grandes coisas fez o Senhor',
+  ].join('\n');
+
+  it('reconhece cifra e oferece criar música', () => {
+    const intent = detectPastedSongIntent(chordSheet, []);
+    expect(intent?.draft.title).toBe('Grandes Coisas');
+    expect(intent?.draft.chords).toContain('Grandes coisas fez o Senhor');
+    expect(intent?.existing).toEqual([]);
+  });
+
+  it('cifra de música existente oferece atualizar sem sobrescrever', () => {
+    const existing = song('song-gc', 'Grandes Coisas', { key: 'A' });
+    const intent = detectPastedSongIntent(chordSheet, [existing]);
+    expect(intent?.existing.map((item) => item.id)).toEqual(['song-gc']);
+    expect(intent?.draft.key).toBe('A');
+  });
+
+  it('texto comum não vira música', () => {
+    expect(detectPastedSongIntent('Oi, a Maria não aparece para escalar no vocal de domingo, pode me ajudar?', [])).toBeNull();
+    expect(looksLikeChordSheet('G D Em C')).toBe(false);
   });
 });
