@@ -1,3 +1,6 @@
+MusicScale 0.14.0-beta.4 — assistente de ajuda liberado para todos os logados; métricas só administrador global/CEO
+Promoção aprovada por Daniel em 26/12/2026. O botão e a ajuda do assistente passam a aparecer para todo usuário autenticado com organização efetiva, em qualquer papel; visitante deslogado continua sem assistente e sem dado de organização. Métricas, leitura do banco de dúvidas (assistant_cases), fila de aprendizado e exportação continuam somente para administrador global/CEO, na tela e nas Rules. Nenhuma permissão nova é concedida pelo assistente; custo novo zero; Connect/NestAI sem alteração. Rollback: reverter a promoção e redeployar a 0.14.0-beta.3, sem perda de dados.
+
 MusicScale 0.14.0-beta.3 — assistente com WhatsApp, aprendizado seguro e métricas (só administrador global)
 Promoção aprovada por Daniel em 26/12/2026 para julgar em produção, com rollback pronto. "Falar com uma pessoa" abre o WhatsApp da pessoa no número oficial do MusicScale/MillionsNest cadastrado no Connect, com mensagem inteligente pré-preenchida (dúvida + caminho percorrido no assistente, prévia e mascaramento; nada é enviado pelo app). Mais 9 tipos de ajuda agrupados, aprendizado seguro (sinais de uso, "Resolveu?", fila aguardando aprovação — nenhuma resposta muda sozinha), dúvidas salvas na coleção assistant_cases com leitura só de administrador global e painel de métricas exportável (maiores dúvidas, resolvidos/não resolvidos/WhatsApp). Adaptadores Connect inbox e NestAI nomeados e desligados, custo novo zero; Connect não é alterado. Rollback: reverter a promoção e redeployar a 0.14.0-beta.2, sem perda de dados.
 
@@ -287,3 +290,4 @@ Connect: entrada de suporte manual com origem assinada, transporte autenticado e
 
 2026-10-26: alinhar contrato NestTuner com módulo oficial 0.6.7-beta.2, verificado HTTP 200; preservar suporte, permissões e demais funcionalidades.
 Consulta pessoal de próximas escalas limitada e ordenada; nenhuma mudança de cobrança, IAM ou regras compartilhadas.
+
