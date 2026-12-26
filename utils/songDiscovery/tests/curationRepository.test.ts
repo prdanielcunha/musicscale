@@ -179,5 +179,30 @@ export async function runTests() {
      assert.strictEqual(resolved.outcome, 'conflict');
      assert.strictEqual(writes, 0);
    }
+   // A source that became private/ineligible between analysis and write cannot
+   // create a candidate, even when the selected candidate doesn't exist.
+   for (const source of [null, { organizationId: 'foreign', title: 'Normal' }, { organizationId: 'org-1', title: 'Normal', archived: true }, { organizationId: 'org-1', title: 'Changed' }]) {
+     let writes = 0;
+     (repo as any).db = {
+       collection: () => collectionMock,
+       runTransaction: async (cb: any) => cb({
+         get: async (ref: any) => ref.id === 'song-2'
+           ? { exists: source !== null, data: () => source }
+           : { exists: false, data: () => undefined },
+         set: () => { writes++; },
+         update: () => { writes++; },
+       }),
+     };
+     const invalid = await repo.addOccurrenceIdempotently('new-cand', {
+       source: { organizationId: 'org-1', songId: 'song-2' },
+       snapshot: {} as any,
+       normalizedIdentity: { normalizedTitle: 'Normal', normalizedArtists: [], contentFingerprint: '123', titleFingerprint: 'abc', originalTitle: '' },
+       discovery: { discoveredAt: 123, sourceContentFingerprint: 'x', sourceSnapshotDigest: 'stale' },
+       processing: { algorithmVersion: '1.0', reasonCodes: [], warningCodes: [] },
+       idempotencyKey: 'fresh-key'
+     } as unknown as any);
+     assert.strictEqual(invalid.outcome, 'conflict');
+     assert.strictEqual(writes, 0);
+   }
    console.log('curation repository limits and logic tests passed!');
 }

@@ -1,5 +1,6 @@
 import { admin, adminDb } from '../firebaseAdmin.js';
 import * as crypto from 'crypto';
+import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { sanitizeFirestoreData } from './firestoreSanitizer.js';
 import { 
 
@@ -87,8 +88,27 @@ export class GlobalLibraryCandidateRepository {
       const candidateRef = this.candidatesCol.doc(candidateId);
       const candidateDoc = await t.get(candidateRef);
 
-      const timestamp = Date.now();
+      // Verify authoritative source in the same transaction as the candidate
+      // write. The previously computed digest excludes lifecycle flags.
+      const sourceId = occurrenceInput.source.songId;
       const orgId = occurrenceInput.source.organizationId;
+      if (!sourceId || sourceId.includes('/') || !orgId || orgId.includes('/')) {
+        return { outcome: 'conflict', conflictingCandidateId: candidateId, message: 'Invalid source scope.' };
+      }
+      // Reject an already-resolved candidate before loading private source data.
+      if (candidateDoc.exists && (candidateDoc.data()?.status !== 'pending_review' || candidateDoc.data()?.isolatedRefreshedCandidate)) {
+        return { outcome: 'conflict', conflictingCandidateId: candidateId, message: 'Candidate no longer accepts new occurrences; reconcile before retry.' };
+      }
+      const sourceDoc = await t.get(this.db.collection('songs').doc(sourceId));
+      const currentSource = sourceDoc.data();
+      if (!sourceDoc.exists || !currentSource || currentSource.organizationId !== orgId ||
+          !currentSource.title || currentSource.deleted || currentSource.archived || currentSource.isDraft ||
+          currentSource.originGlobalSongId || currentSource.sourceType === 'medley' ||
+          occurrenceInput.discovery.sourceSnapshotDigest !== sourceSnapshotDigest(currentSource)) {
+        return { outcome: 'conflict', conflictingCandidateId: candidateId, message: 'Source no longer eligible or changed; re-evaluate current source.' };
+      }
+
+      const timestamp = Date.now();
       const orgRef = this.organizationsCol(candidateId).doc(orgId);
       const orgDoc = await t.get(orgRef);
       const isNewOrg = !orgDoc.exists;
@@ -162,9 +182,6 @@ export class GlobalLibraryCandidateRepository {
       } else {
         const cData = candidateDoc.data() as GlobalLibraryCandidate;
         
-        if (cData.status !== 'pending_review' || (cData as any).isolatedRefreshedCandidate) {
-          return {outcome:'conflict', conflictingCandidateId:candidateId, message:'Candidate no longer accepts new occurrences; reconcile before retry.'};
-        }
         if (cData.canonicalIdentity.normalizedTitle !== occurrenceInput.normalizedIdentity.normalizedTitle && cData.canonicalIdentity.contentFingerprint === occurrenceInput.normalizedIdentity.contentFingerprint) {
           // This is a fingerprint collision! Same hash, different title!
           return {
