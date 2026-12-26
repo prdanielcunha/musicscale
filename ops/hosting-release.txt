@@ -290,3 +290,4 @@ Connect: entrada de suporte manual com origem assinada, transporte autenticado e
 
 2026-10-26: alinhar contrato NestTuner com módulo oficial 0.6.7-beta.2, verificado HTTP 200; preservar suporte, permissões e demais funcionalidades.
 Consulta pessoal de próximas escalas limitada e ordenada; nenhuma mudança de cobrança, IAM ou regras compartilhadas.
+
