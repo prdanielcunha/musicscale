@@ -1,3 +1,4 @@
+import { SOURCE_DISCOVERY_RESERVATIONS, sourceDiscoveryReservationId, sourceDiscoveryReservation, validSourceDiscoveryReservation } from '../../utils/songDiscovery/sourceDiscoveryReservation.js';
 import { pendingSourceQueueId } from '../../utils/songDiscovery/pendingCandidateRefresh.js';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { createHash } from 'node:crypto';
@@ -77,6 +78,7 @@ export async function ingestNewLocalSong(
     ? hash('duplicate:' + organizationId + ':' + songId) : fingerprint;
   const candidateRef = db.collection('globalLibraryCandidates').doc(candidateId);
   const occurrenceId = hash(organizationId + ':' + songId);
+  const reservationRef = db.collection(SOURCE_DISCOVERY_RESERVATIONS).doc(sourceDiscoveryReservationId(organizationId, songId));
   const occurrenceRef = candidateRef.collection('occurrences').doc(occurrenceId);
   // A replay can select a different candidate after a reviewer resolves the
   // original. Check both possible locations before creating another occurrence.
@@ -101,7 +103,27 @@ export async function ingestNewLocalSong(
     const current = localSnap.data();
     if (current?.originGlobalSongId) return 'already_processed';
     if (!current?.title || current.deleted || current.archived || current.isDraft || current.sourceType === 'medley') return 'ignored';
-    if (occurrenceSnap.exists || alternateOccurrenceSnap.exists) return 'already_processed';
+    const reservation = await tx.get(reservationRef);
+    if (reservation.exists) {
+      if (!validSourceDiscoveryReservation(reservation.data(), organizationId, songId)) throw new Error('SOURCE_DISCOVERY_RESERVATION_CONFLICT');
+      return 'already_processed';
+    }
+    // Legacy Cloud Run occurrences used a different document hash. Preserve
+    // existing IDs and detect both known paths instead of creating a duplicate.
+    const legacyId = hash(organizationId + '_' + songId);
+    const knownOccurrences = [
+      { snap: occurrenceSnap, candidate: candidateId, id: occurrenceId },
+      { snap: alternateOccurrenceSnap, candidate: alternateCandidateId, id: occurrenceId },
+      { snap: await tx.get(candidateRef.collection('occurrences').doc(legacyId)), candidate: candidateId, id: legacyId },
+      { snap: await tx.get(db.collection('globalLibraryCandidates').doc(alternateCandidateId).collection('occurrences').doc(legacyId)), candidate: alternateCandidateId, id: legacyId },
+    ].filter(entry => entry.snap.exists);
+    if (knownOccurrences.length) {
+      if (knownOccurrences.length !== 1 || knownOccurrences.some(({ snap }) => snap.data()?.source?.organizationId !== organizationId || snap.data()?.source?.songId !== songId)) {
+        throw new Error('SOURCE_DISCOVERY_RESERVATION_CONFLICT');
+      }
+      // Do not mutate already-confirmed legacy occurrences or counters.
+      return 'already_processed';
+    }
     if (sourceSnapshotDigest(localSnap.data()) !== exactSourceDigest) {
       throw new Error('SOURCE_REVISION_CHANGED_RETRY');
     }
@@ -150,6 +172,7 @@ export async function ingestNewLocalSong(
       idempotencyKey: organizationId + '_' + songId, schemaVersion: 1,
       createdAt: now, updatedAt: now
     });
+    tx.set(reservationRef, sourceDiscoveryReservation(organizationId, songId, candidateId, occurrenceId));
     tx.set(orgRef, { addedAt: now }, { merge: true });
     const logRef = candidateRef.collection('reviewLogs').doc();
     tx.set(logRef, {

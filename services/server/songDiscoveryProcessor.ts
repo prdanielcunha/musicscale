@@ -279,7 +279,7 @@ export async function runSongDiscoveryProcessor(
           correlationId,
           outcome: 'already_processed'
         });
-        return { outcome: 'already_processed', candidateId: targetCandidateId, occurrenceId: safeOccurrenceId };
+        return { outcome: 'already_processed', candidateId: result.candidateId, occurrenceId: safeOccurrenceId };
       }
 
       console.log('[Discovery] Document processed successfully: appended', {
@@ -309,7 +309,7 @@ export async function runSongDiscoveryProcessor(
           correlationId,
           outcome: 'already_processed'
         });
-        return { outcome: 'already_processed', candidateId: newCandidateId, occurrenceId: safeOccurrenceId, candidateCreated: false };
+        return { outcome: 'already_processed', candidateId: result.candidateId, occurrenceId: safeOccurrenceId, candidateCreated: false };
       }
 
       if (globalMatches.length > 0) {

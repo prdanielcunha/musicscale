@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { SOURCE_DISCOVERY_RESERVATIONS, sourceDiscoveryReservationId, sourceDiscoveryReservation } from '../../utils/songDiscovery/sourceDiscoveryReservation.js';
 import { ingestNewLocalSong } from '../src/globalSongIngestion.js';
 
 class FakeDb {
@@ -171,6 +172,16 @@ async function main() {
     assert.equal(await ingestNewLocalSong('withdrawn', 'orgL', source, withdrawn), 'ignored');
     assert.equal(entries(withdrawn, 'globalLibraryCandidates').length, 0);
   }
+  // Cloud Run may reserve the source under a different candidate before the
+  // Functions event arrives. The shared key prevents cross-pipeline duplication.
+  const sharedDb = new FakeDb();
+  const sharedSong = { organizationId: 'orgM', title: 'Canto compartilhado', lyrics: words };
+  sharedDb.docs.set('songs/shared', sharedSong);
+  const reservationPath = SOURCE_DISCOVERY_RESERVATIONS + '/' + sourceDiscoveryReservationId('orgM', 'shared');
+  sharedDb.docs.set(reservationPath, sourceDiscoveryReservation('orgM', 'shared', 'different-candidate', 'existing-occurrence'));
+  assert.equal(await ingestNewLocalSong('shared', 'orgM', sharedSong, sharedDb), 'already_processed');
+  assert.equal(entries(sharedDb, 'globalLibraryCandidates').length, 0);
+  assert.notEqual(sourceDiscoveryReservationId('a_b', 'c'), sourceDiscoveryReservationId('a', 'b_c'));
   console.log('Universal global song ingestion tests passed');
 }
 main().catch(error => { console.error(error); process.exit(1); });

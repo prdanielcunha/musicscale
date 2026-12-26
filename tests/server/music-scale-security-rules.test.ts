@@ -800,6 +800,21 @@ describe(hasEmulatorHost ? 'Firestore Rules Security Certification (Etapa 10)' :
       await assertFails(db.doc('globalSongs/archived').update({importCount:1}));
       await assertFails(db.doc('globalSongs/active').delete());
     });
+    it('keeps cross-pipeline source reservations server-only even for global admins', async () => {
+      await testEnv.withSecurityRulesDisabled(async context => {
+        const admin = context.firestore();
+        await admin.doc('users/reservation-admin').set({ systemRole: 'ceo' });
+        await admin.doc('globalLibraryDiscoverySources/reservation').set({ organizationId: 'org-1', songId: 'song-1', candidateId: 'candidate-1', occurrenceId: 'occurrence-1' });
+      });
+      for (const uid of ['reservation-admin', 'user-1']) {
+        const db = getAuthedFirestore({ uid });
+        const ref = db.doc('globalLibraryDiscoverySources/reservation');
+        await assertFails(ref.get());
+        await assertFails(ref.update({ candidateId: 'forged' }));
+        await assertFails(ref.delete());
+        await assertFails(db.doc('globalLibraryDiscoverySources/new-reservation').set({ organizationId: 'org-1', songId: 'song-2' }));
+      }
+    });
     it('rejects client-created or modified global linkage but allows ordinary local edits',async()=>{
       await testEnv.withSecurityRulesDisabled(async context=>{
         const admin=context.firestore();

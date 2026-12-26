@@ -786,6 +786,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /globalLibraryDiscoverySources/{sourceId} {
+      allow read, write: if false;
+    }
+
     match /globalLibraryRevisionProposals/{proposalId} {
       allow read, write: if false;
     }
