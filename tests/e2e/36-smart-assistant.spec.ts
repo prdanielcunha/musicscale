@@ -609,11 +609,11 @@ test.describe('motor inteligente logado no emulador', () => {
     await expect(panel.getByText('Escala e equipe')).toBeVisible();
     await expect(panel.getByRole('button', { name: /Não consigo entrar na minha conta/ })).toBeVisible();
     await capture(page, project, 'outras-ajudas');
-    await panel.getByRole('button', { name: /Métricas do assistente/ }).click();
-    await expect(panel.getByRole('button', { name: '30 dias' })).toBeVisible();
-    await expect(panel.getByText(/Atendimentos|Nenhum atendimento|Não consegui ler as métricas/)).toBeVisible({ timeout: 20_000 });
-    await capture(page, project, 'metricas');
-    await panel.getByRole('button', { name: 'Voltar' }).click();
+    // Beta.4: assistente liberado para todos os logados, mas métricas e fila
+    // de aprendizado são só do administrador global/CEO — líder não vê.
+    await expect(panel.getByRole('button', { name: /Métricas do assistente/ })).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: /Aprendizado/ })).toHaveCount(0);
+    await capture(page, project, 'sem-metricas-nao-admin');
     await panel.getByRole('button', { name: 'Falar com uma pessoa' }).click();
     await expect(panel.getByText(/Vamos abrir seu WhatsApp com essa mensagem pronta/)).toBeVisible();
     await expect(panel.locator('pre')).toContainText('Olá! Preciso de ajuda no MusicScale.');
