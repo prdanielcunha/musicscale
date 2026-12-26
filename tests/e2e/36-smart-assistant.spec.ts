@@ -341,9 +341,16 @@ async function capture(page: Page, project: string, name: string) {
 }
 
 async function openAssistant(page: Page) {
-  const open = page.getByRole('button', { name: 'Assistente', exact: true });
+  const open = page.getByRole('button', { name: 'Assistente — ajuda', exact: true });
   await expect(open).toBeVisible({ timeout: 20_000 });
   await open.click();
+  // Botão recolhido: o primeiro toque expande, o segundo abre. Na primeira
+  // vez ele já aparece expandido e um toque abre direto.
+  const panelEarly = page.getByRole('region', { name: 'Como posso ajudar?' });
+  if (!(await panelEarly.isVisible().catch(() => false))) {
+    await page.waitForTimeout(400);
+    if (!(await panelEarly.isVisible().catch(() => false))) await open.click();
+  }
   const panel = page.getByRole('region', { name: 'Como posso ajudar?' });
   await expect(panel).toBeVisible();
   await expect(panel.getByText('Como posso ajudar?')).toBeVisible();

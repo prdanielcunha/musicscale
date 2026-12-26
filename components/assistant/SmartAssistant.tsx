@@ -172,6 +172,18 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   const [inputNotice, setInputNotice] = useState('');
   const [inputSummary, setInputSummary] = useState<CombinedInputSummary | undefined>();
   const [discoverStage, setDiscoverStage] = useState(0);
+  const [fabExpanded, setFabExpanded] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('smart-assistant-fab-seen') === '1') return;
+      setFabExpanded(true);
+      const timer = window.setTimeout(() => {
+        setFabExpanded(false);
+        try { window.localStorage.setItem('smart-assistant-fab-seen', '1'); } catch { /* ignore */ }
+      }, 4000);
+      return () => window.clearTimeout(timer);
+    } catch { return undefined; }
+  }, []);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -701,12 +713,31 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        className="fixed bottom-[104px] right-4 z-[95] flex min-h-[44px] items-center gap-2 rounded-full border border-cyan-300/30 bg-[#0a1218]/85 px-4 py-2.5 text-[13px] font-bold text-white shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl transition hover:border-cyan-300/50 md:bottom-6"
-        aria-label={t('smartAssistant.open')}
+        onClick={() => {
+          if (!fabExpanded) { setFabExpanded(true); return; }
+          setOpen(true);
+        }}
+        onMouseEnter={() => setFabExpanded(true)}
+        onMouseLeave={() => setFabExpanded(false)}
+        className={`fixed bottom-[104px] right-4 z-[95] flex h-11 min-h-[44px] items-center justify-center gap-2 overflow-hidden rounded-full border border-cyan-300/30 bg-[#0a1218]/85 text-[13px] font-bold text-white shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-all duration-300 hover:border-cyan-300/50 md:bottom-6 ${fabExpanded ? 'w-auto px-4' : 'w-11 px-0'}`}
+        aria-label={`${t('smartAssistant.open')} — ${t('smartAssistant.help')}`}
+        aria-expanded={fabExpanded}
       >
-        <Sparkles className="h-[18px] w-[18px] text-fuchsia-400" aria-hidden />
-        {t('smartAssistant.open')}
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden className="flex-none">
+          <defs>
+            <linearGradient id="assistant-fab-gradient" x1="2" y1="3" x2="22" y2="21" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#e879f9" />
+              <stop offset="45%" stopColor="#8b5cf6" />
+              <stop offset="75%" stopColor="#38bdf8" />
+              <stop offset="100%" stopColor="#22d3ee" />
+            </linearGradient>
+          </defs>
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" stroke="url(#assistant-fab-gradient)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <text x="12" y="15.5" textAnchor="middle" fontSize="10" fontWeight="800" fill="#22d3ee">?</text>
+        </svg>
+        <span className={`whitespace-nowrap transition-all duration-300 ${fabExpanded ? 'max-w-[120px] opacity-100' : 'max-w-0 opacity-0'}`}>
+          {t('smartAssistant.open')}
+        </span>
       </button>
     );
   }

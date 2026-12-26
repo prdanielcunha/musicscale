@@ -2718,6 +2718,7 @@
     "eventOnlyUnavailable": "“Solo en este culto” solo es seguro en una escala en borrador con formación del evento vinculada. En una escala publicada no lo cambio desde fuera, para no divergir del equipo avisado.",
     "guideHighlight": "Abriré la pantalla y destacaré dónde tocar. Si no encuentro el botón, vuelvo al camino escrito.",
     "draftBadge": "Prueba interna · costo cero",
+    "help": "ayuda",
     "send": "Enviar",
     "discoverStillLost": "Aún no sé — hablar con una persona",
     "discoverCheckScale": "Revisa la próxima escala por mí",

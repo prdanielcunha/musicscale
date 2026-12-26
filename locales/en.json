@@ -2718,6 +2718,7 @@
     "eventOnlyUnavailable": "“Only in this service” is only safe in a draft scale with a linked event formation. In a published scale I do not change it from outside, to avoid diverging from the notified team.",
     "guideHighlight": "I will open the screen and highlight where to tap. If I cannot find the button, I will return to the written path.",
     "draftBadge": "Internal test · zero cost",
+    "help": "help",
     "send": "Send",
     "discoverStillLost": "Still not sure — talk to a person",
     "discoverCheckScale": "Check the next roster for me",
