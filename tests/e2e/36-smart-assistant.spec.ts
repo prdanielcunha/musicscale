@@ -341,12 +341,25 @@ async function capture(page: Page, project: string, name: string) {
 }
 
 async function openAssistant(page: Page) {
-  const open = page.getByRole('button', { name: 'Assistente', exact: true });
+  const open = page.getByRole('button', { name: 'Assistente — ajuda', exact: true });
   await expect(open).toBeVisible({ timeout: 20_000 });
   await open.click();
-  const panel = page.getByRole('region', { name: 'Assistente do MusicScale' });
+  // Botão recolhido: o primeiro toque expande, o segundo abre. Na primeira
+  // vez ele já aparece expandido e um toque abre direto.
+  const panelEarly = page.getByRole('region', { name: 'Como posso ajudar?' });
+  if (!(await panelEarly.isVisible().catch(() => false))) {
+    await page.waitForTimeout(400);
+    if (!(await panelEarly.isVisible().catch(() => false))) await open.click();
+  }
+  const panel = page.getByRole('region', { name: 'Como posso ajudar?' });
   await expect(panel).toBeVisible();
-  await expect(panel.getByText('Teste interno · custo zero')).toBeVisible();
+  await expect(panel.getByText('Como posso ajudar?')).toBeVisible();
+  // Reabrir após navegar mantém o passo anterior; voltar ao início para
+  // conferir a primeira tela redesenhada.
+  const startOver = panel.getByRole('button', { name: 'Começar de novo' });
+  if (await startOver.isVisible().catch(() => false)) await startOver.click();
+  await expect(panel.getByPlaceholder(/Me conta o que aconteceu/)).toBeVisible();
+  await expect(panel.getByRole('button', { name: /Não sei o que está acontecendo/ })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Falar com uma pessoa' })).toBeVisible();
   return panel;
 }
@@ -372,7 +385,7 @@ async function selectAssistantFormationIfNeeded(panel: ReturnType<Page['getByRol
 }
 
 async function chooseProblemAndContinue(page: Page, title: string) {
-  const panel = page.getByRole('region', { name: 'Assistente do MusicScale' });
+  const panel = page.getByRole('region', { name: 'Como posso ajudar?' });
   await panel.getByRole('button', { name: new RegExp(title) }).first().click();
   await panel.getByRole('button', { name: 'Conferir comigo' }).click();
   await expect(panel.getByText('Entendi assim')).toBeVisible();
@@ -465,7 +478,7 @@ test.describe('motor inteligente logado no emulador', () => {
     });
     await expect(panel.getByText(/Print anexado neste aparelho/)).toBeVisible();
 
-    await panel.getByRole('button', { name: 'Falar agora' }).click();
+    await panel.getByRole('button', { name: 'Falar', exact: true }).click();
     await expect(panel.locator('#smart-assistant-request')).toHaveValue(
       'A Maria não aparece como vocal',
     );
@@ -524,7 +537,7 @@ test.describe('motor inteligente logado no emulador', () => {
     await loginAsLeaderA(page);
     let panel = await openAssistant(page);
 
-    panel = await chooseProblemAndContinue(page, 'Presença da equipe');
+    panel = await chooseProblemAndContinue(page, 'Quem ainda não confirmou presença');
     await expect(panel.getByText('Presença da próxima escala')).toBeVisible();
     await expect(panel.getByText(/1 confirmado\(s\) · 1 aguardando · 1 ainda não sabe\(m\) · 0 não poderá/)).toBeVisible();
     await expect(panel.getByText(/Funções que merecem atenção: Vocal/)).toBeVisible();
@@ -532,7 +545,7 @@ test.describe('motor inteligente logado no emulador', () => {
     await capture(page, project, 'presenca');
 
     await panel.getByRole('button', { name: 'Começar de novo' }).click();
-    await panel.getByRole('button', { name: /Repertório e tom/ }).click();
+    await panel.getByRole('button', { name: /Não consigo mudar o tom da música/ }).click();
     await panel.locator('#smart-assistant-request').fill('Canção do Assistente Teste');
     await panel.getByRole('button', { name: 'Conferir comigo' }).click();
     await expect(panel.getByText('Entendi assim')).toBeVisible();
@@ -555,7 +568,7 @@ test.describe('motor inteligente logado no emulador', () => {
     expect(String(song.data()?.chords || '')).not.toContain('Am');
 
     await panel.getByRole('button', { name: 'Começar de novo' }).click();
-    panel = await chooseProblemAndContinue(page, 'Alertas calmos');
+    panel = await chooseProblemAndContinue(page, 'Algo está errado na próxima escala');
     await expect(panel.getByText('Notei algumas coisas para conferir')).toBeVisible();
     // O full-e2e compartilha estado: pode haver mais de um alerta calmo ao mesmo tempo.
     await expect(panel.getByText(/Presença ainda pendente|Formação próxima sem vocal|Alguém informou/).first()).toBeVisible();
@@ -575,7 +588,7 @@ test.describe('motor inteligente logado no emulador', () => {
 
     await loginAsLeaderA(page);
     let panel = await openAssistant(page);
-    panel = await chooseProblemAndContinue(page, 'Convite e primeiros passos');
+    panel = await chooseProblemAndContinue(page, 'Quero convidar alguém da equipe');
     await expect(panel.getByText(/Configurações → Usuários → Convidar integrante/)).toBeVisible();
     await expect(panel.getByText(/não lista convites pendentes/)).toBeVisible();
     await capture(page, project, 'convite');
@@ -606,11 +619,11 @@ test.describe('motor inteligente logado no emulador', () => {
     await loginAsMusicianA(page);
     const panel = await openAssistant(page);
 
-    await panel.getByRole('button', { name: 'Falar agora' }).click();
+    await panel.getByRole('button', { name: 'Falar', exact: true }).click();
     await expect(panel.getByText(/microfone do navegador não está disponível/)).toBeVisible();
     await capture(page, project, 'voz-fallback');
 
-    await chooseProblemAndContinue(page, 'Presença da equipe');
+    await chooseProblemAndContinue(page, 'Quem ainda não confirmou presença');
     await expect(panel.getByText(/Sua resposta atual: aguardando resposta/)).toBeVisible();
     await panel.getByRole('button', { name: 'Confirmo minha presença' }).click();
     await expect(panel.getByText(/somente para você/)).toBeVisible();
@@ -665,7 +678,7 @@ test.describe('motor inteligente logado no emulador', () => {
     await expect(panel).not.toContainText('Encontrei mais de uma pessoa');
 
     await panel.getByRole('button', { name: 'Começar de novo' }).click();
-    await panel.getByRole('button', { name: /Repertório e tom/ }).click();
+    await panel.getByRole('button', { name: /Não consigo mudar o tom da música/ }).click();
     await panel.locator('#smart-assistant-request').fill('Canção do Assistente Teste');
     await panel.getByRole('button', { name: 'Conferir comigo' }).click();
     await panel.getByRole('button', { name: 'Isso mesmo, continuar' }).click();
