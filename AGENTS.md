@@ -2,6 +2,8 @@
 
 Este documento contém regras fundamentais, inegociáveis e serve como manual operacional permanente para qualquer agente de inteligência artificial (como OpenAI Codex, Gemini ou equivalentes) operando no repositório **MusicScale**. O não cumprimento destas regras resultará em bloqueio da tarefa ou falha na integração.
 
+Para retomar o projeto, consulte também o [guia de continuidade](docs/HANDOFF.md). O guia registra evidências e não substitui as regras deste arquivo.
+
 ## 1. Project Purpose
 O **MusicScale (music-scale-manager)** é uma aplicação PWA offline-first focada em gestão de ministérios de louvor, parte do ecossistema e hub central de usuários chamado **MillionsNest**. Fornece interfaces para escalas musicais, biblioteca de repertórios, visualizador ao vivo de cifras, além de gestão de presença e integrações de IA musical.
 

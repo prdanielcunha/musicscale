@@ -299,7 +299,12 @@ vi.mock('firebase-admin/firestore', () => ({
 const dbState = globalThis.dbState;
 const txStats = globalThis.txStats;
 
-function setupMockScale(orgId: string, scaleId: string, assignments: Array<Record<string, unknown>>, date = '2026-12-25', time = '19:00', timeZone = 'America/Sao_Paulo') {
+// Default event date must stay in the future: a fixed calendar date makes the
+// response-deadline rule (5 minutes before the event) fail every test once
+// that date passes, as happened on 2026-12-25 evening.
+const futureEventDate = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+function setupMockScale(orgId: string, scaleId: string, assignments: Array<Record<string, unknown>>, date = futureEventDate(), time = '19:00', timeZone = 'America/Sao_Paulo') {
   dbState.set(`scales/${scaleId}`, {
     data: {
       organizationId: orgId,

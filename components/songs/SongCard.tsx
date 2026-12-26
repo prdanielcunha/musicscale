@@ -1,3 +1,4 @@
+import { FavoriteSongButton } from "./FavoriteSongControls";
 import React, { useState, useRef, useEffect } from "react";
 import { 
   Plus, MoreHorizontal, FileText, Music, 
@@ -179,6 +180,7 @@ const SongCard: React.FC<SongCardProps> = ({
 
       {/* Badges Row */}
       <div className="flex flex-wrap items-center gap-2 mb-4">
+        {!isSelectionMode && <FavoriteSongButton song={song} />}
         {freshnessStatus === 'new' && (
           <div className="flex items-center gap-1 text-[10px] font-bold tracking-wide uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-500/20 shadow-sm" title="Música Nova">
             <Sparkles className="w-3 h-3" /> Nova

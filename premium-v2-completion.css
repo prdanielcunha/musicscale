@@ -234,13 +234,47 @@
 @media (forced-colors: active) {
   .ms-sidebar-glass { background: Canvas; border-color: CanvasText; box-shadow: none; }
 }
-/* Safari can suppress the native status-bar tint when the topmost
-   viewport-constrained header has backdrop-filter. Keep the header readable
-   while scrolling without that filter on iOS; desktop glass is unchanged. */
+/* On phones the header is a separate layer over the scrollport, not a
+   solid band next to it. Its measured height preserves the initial content
+   offset even when a release or sync notice expands the chrome. */
+@media (max-width: 767px) {
+  .ms-app-shell .ms-route-scroll.ms-scroll-under-chrome {
+    margin-top: calc(-1 * var(--ms-scroll-chrome-height, 0px));
+    padding-top: calc(1rem + var(--ms-scroll-chrome-height, 0px));
+    scroll-padding-top: var(--ms-scroll-chrome-height, 0px);
+  }
+}
+/* Safari's native chrome sampling can change with a viewport-constrained
+   backdrop-filter. Keep real translucency without that filter on iOS.
+   The ambient canvas and independent browser-edge samples are unchanged. */
 @supports (-webkit-touch-callout: none) {
+  .ms-app-shell .ms-v3-header.is-scrolled {
+    background: rgba(5, 6, 9, .76);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :root[data-ms-theme="light"] .ms-app-shell .ms-v3-header.is-scrolled {
+    background: rgba(247, 248, 250, .88);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ms-app-shell .ms-v3-header.is-scrolled {
+    background: #101318;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :root[data-ms-theme="light"] .ms-app-shell .ms-v3-header.is-scrolled {
+    background: #f7f8fa;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
   .ms-app-shell .ms-v3-header.is-scrolled,
   :root[data-ms-theme="light"] .ms-app-shell .ms-v3-header.is-scrolled {
-    background: var(--ms-ambient-edge, #0a171b);
+    background: Canvas;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

@@ -105,3 +105,52 @@ test('Black canvas reaches the document edge, darkens early and retains sidebar 
     await close.click();
   }
 });
+
+test('phone header overlays scrolled content with neutral translucent material and unchanged ambient canvas', async ({ page }) => {
+  await loginAsLeaderA(page);
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Escuro', exact: true }).click();
+  const main = page.locator('main.ms-route-scroll');
+  const header = page.locator('.ms-v3-header');
+  const canvas = page.getByTestId('app-ambient-canvas');
+  // Clicking the theme button can scroll it into view; start from rest.
+  await main.evaluate(el => {
+    el.style.scrollBehavior = 'auto';
+    el.scrollTop = 0;
+  });
+  await expect(header).not.toHaveClass(/is-scrolled/);
+  const ambient = await canvas.evaluate(el => getComputedStyle(el).backgroundImage);
+  // A synthetic spacer guarantees a real scroll range on every viewport.
+  await main.evaluate(el => {
+    const spacer = document.createElement('div');
+    spacer.style.height = '2000px';
+    spacer.setAttribute('data-testid', 'header-scroll-fixture');
+    el.append(spacer);
+    el.scrollTop = 240;
+  });
+  try {
+    await expect(header).toHaveClass(/is-scrolled/);
+    await expect(header).toHaveCSS('background-color', /^rgba\(5, 6, 9, 0\.(?:66|76)\)$/);
+    await expect(canvas).toHaveCSS('background-image', ambient);
+    if (page.viewportSize()!.width < 768) {
+      const geometry = await main.evaluate(el => {
+        const header = document.querySelector('.ms-v3-header')!;
+        const a = el.getBoundingClientRect(), b = header.getBoundingClientRect();
+        return { scrollTop: el.scrollTop, overlap: Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top),
+          headerHeight: b.height, scrollPadding: parseFloat(getComputedStyle(el).scrollPaddingTop) };
+      });
+      expect(geometry.scrollTop).toBeGreaterThan(10);
+      expect(geometry.overlap).toBeGreaterThanOrEqual(geometry.headerHeight - 1);
+      expect(geometry.scrollPadding).toBeGreaterThanOrEqual(geometry.headerHeight - 1);
+    }
+    await page.emulateMedia({ contrast: 'more' });
+    await expect(header).toHaveCSS('background-color', 'rgb(16, 19, 24)');
+    await page.emulateMedia({ contrast: 'no-preference' });
+    await main.evaluate(el => { el.scrollTop = 0; });
+    await expect(header).not.toHaveClass(/is-scrolled/);
+    await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  } finally {
+    await page.emulateMedia({ contrast: 'no-preference' });
+    await page.getByTestId('header-scroll-fixture').evaluate(el => el.remove());
+  }
+});

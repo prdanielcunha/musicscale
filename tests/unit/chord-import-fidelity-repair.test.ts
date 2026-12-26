@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { repairChordImportFidelity } from '../../utils/chordImportFidelityRepair';
 import { normalizePastedSongText } from '../../utils/textNormalizer';
+import { parseChordsAndLyrics } from '../../components/songs/ChordsRenderer';
 
 const reportedMobilePaste = `Promessas (part. Samuel Messias)Sarah Beatriz
 
@@ -94,5 +95,28 @@ describe('AI chord import fidelity repair', () => {
   it('preserves lyric extenders because they carry chord alignment', () => {
     const input = `[Refrão]\nG#m7\nSe___nhor\n">B\nSe___nhor`;
     expect(normalizePastedSongText(input).text).toContain('G#m7    B\nSe___nhor');
+  });
+});
+
+describe('legacy saved chart reader fidelity', () => {
+  it('reconstructs a marked duplicate before normalization, preserving a real repeated line', () => {
+    const source = '[Refrão]\nC\nLinha de teste\n">G\nLinha de teste\nAm      F\nLinha de teste';
+    const parsed = parseChordsAndLyrics(source);
+    expect(parsed).toEqual([
+      { type: 'section', content: '[Refrão]' },
+      { type: 'chord', content: 'C    G' },
+      { type: 'lyric', content: 'Linha de teste' },
+      { type: 'chord', content: 'Am      F' },
+      { type: 'lyric', content: 'Linha de teste' },
+    ]);
+    expect(source).toContain('">G');
+  });
+  it('does not deduplicate markerless repetitions with their own harmony', () => {
+    const source = '[Refrão]\nC      G\nLinha de teste\nAm      F\nLinha de teste';
+    const parsed = parseChordsAndLyrics(source);
+    expect(parsed.filter(line => line.type === 'lyric').map(line => line.content))
+      .toEqual(['Linha de teste', 'Linha de teste']);
+    expect(parsed.filter(line => line.type === 'chord').map(line => line.content))
+      .toEqual(['C      G', 'Am      F']);
   });
 });

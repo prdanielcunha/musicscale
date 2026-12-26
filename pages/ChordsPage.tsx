@@ -1,3 +1,5 @@
+import { FavoriteSongsFilter } from "../components/songs/FavoriteSongControls";
+import { useSongFavorites } from "../hooks/useSongFavorites";
 import Modal from "../components/common/Modal";
 import { resolveChordContentSourceKey, validateChordContentKeyConsistency } from "../utils/chordEngine";
 import { getEffectiveKey } from "../utils/scaleSongSettings";
@@ -47,6 +49,9 @@ const ChordsPage: React.FC = () => {
     return result.status === 'MISMATCH' ? [{ song, expected, detected: result.detectedKey }] : [];
   }) : [], [songs, isKeyAuditOpen]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const { ids: favoriteIds, enabled: favoritesEnabled } = useSongFavorites();
+  const showFavorites = favoritesEnabled && favoritesOnly;
   const [keyFilter, setKeyFilter] = useState("all");
   const [tagFilterIds, setTagFilterIds] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState("title");
@@ -92,6 +97,7 @@ const ChordsPage: React.FC = () => {
       : songs
     )
       .filter((song) => !!song.chords || !!song.chordsUrl)
+      .filter((song) => !showFavorites || favoriteIds.has(song.id))
       .filter((song) => keyFilter === "all" || song.key === keyFilter)
       .filter((song) => {
         if (tagFilterIds.length === 0) return true;
@@ -119,7 +125,7 @@ const ChordsPage: React.FC = () => {
     }
 
     return processedSongs;
-  }, [songs, songSearchIndex, deferredSearchTerm, keyFilter, tagFilterIds, sortBy]);
+  }, [songs, songSearchIndex, deferredSearchTerm, keyFilter, tagFilterIds, sortBy, showFavorites, favoriteIds]);
 
   if (loading) return <MusicWorkspaceSkeleton />;
   if (error) {
@@ -139,6 +145,7 @@ const ChordsPage: React.FC = () => {
   return (
     <div className="space-y-5 sm:space-y-6">
       <RepertoireViews />
+      <FavoriteSongsFilter active={showFavorites} onChange={setFavoritesOnly} />
       <div className="flex justify-end">
         <Button variant="secondary" onClick={() => setKeyAuditOpen(true)}>{t('premiumV2.performance.auditKeys')}</Button>
       </div>
@@ -295,10 +302,10 @@ const ChordsPage: React.FC = () => {
             <ChordsIcon className="h-7 w-7" />
           </span>
           <h3 className="relative mt-4 text-lg font-semibold tracking-[-0.02em] text-white">
-            {t('premiumV2.musicWorkspace.noChordsTitle')}
+            {t(showFavorites ? 'songFavorites.empty' : 'premiumV2.musicWorkspace.noChordsTitle')}
           </h3>
           <p className="relative mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-white/42">
-            {t('premiumV2.musicWorkspace.noChordsDescription')}
+            {t(showFavorites ? 'songFavorites.emptyHint' : 'premiumV2.musicWorkspace.noChordsDescription')}
           </p>
         </div>
       )}

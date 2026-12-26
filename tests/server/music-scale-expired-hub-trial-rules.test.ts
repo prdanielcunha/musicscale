@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, Timestamp } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, Timestamp } from 'firebase/firestore';
 
 const hasEmulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
 let env: RulesTestEnvironment;
@@ -35,6 +35,7 @@ async function seed(options: {
       await setDoc(doc(db,path),{organizationId:'org-1',name:'fixture',userId:'owner'});
     }
     await setDoc(doc(db,'organizations/org-1/notes/entry'), {organizationId:'org-1',text:'musical note'});
+    await setDoc(doc(db,'medleyTemplates/medley-1'),{organizationId:'org-1',name:'fixture',arrangement:{}});
     await setDoc(doc(db,'scales/scale-1/responses/owner'),{organizationId:'org-1',userId:'owner',status:'accepted'});
     if(options.trialSource){
       const end = now() + (options.endsInDays ?? 5)*DAY;
@@ -139,6 +140,37 @@ describe.skipIf(!hasEmulator)('Hub no-card MusicScale Firestore expiry policy',(
     await assertFails(setDoc(doc(owned(),'organizations/org-1/app_entitlements/musicscale'),{
       canRead:true,canWrite:true,source:'hub_internal_trial'
     }));
+  });
+
+  it('denies medley update/delete and bandScales delete after a Hub trial expires',async()=>{
+    await seed({trialSource:true,endsInDays:-1});
+    await assertFails(updateDoc(doc(owned(),'medleyTemplates/medley-1'),{name:'overwrite'}));
+    await assertFails(deleteDoc(doc(owned(),'medleyTemplates/medley-1')));
+    await assertFails(deleteDoc(doc(owned(),'bandScales/band-1')));
+  });
+
+  it('still allows medley and bandScales writes for an active grant and a legacy org',async()=>{
+    await seed({trialSource:true,endsInDays:5});
+    await assertSucceeds(updateDoc(doc(owned(),'medleyTemplates/medley-1'),{name:'renamed'}));
+    await assertSucceeds(deleteDoc(doc(owned(),'medleyTemplates/medley-1')));
+    await assertSucceeds(deleteDoc(doc(owned(),'bandScales/band-1')));
+    await env.clearFirestore();
+    await seed();
+    await assertSucceeds(updateDoc(doc(owned(),'medleyTemplates/medley-1'),{name:'renamed'}));
+    await assertSucceeds(deleteDoc(doc(owned(),'medleyTemplates/medley-1')));
+    await assertSucceeds(deleteDoc(doc(owned(),'bandScales/band-1')));
+  });
+
+  it('gates listing songs by organizationId on trial status',async()=>{
+    const listSongs = () => getDocs(query(collection(owned(),'songs'), where('organizationId','==','org-1')));
+    await seed({trialSource:true,endsInDays:-1});
+    await assertFails(listSongs());
+    await env.clearFirestore();
+    await seed({trialSource:true,endsInDays:5});
+    expect((await assertSucceeds(listSongs())).size).toBe(1);
+    await env.clearFirestore();
+    await seed();
+    expect((await assertSucceeds(listSongs())).size).toBe(1);
   });
 
   it('keeps cross-tenant data private independent of trial status',async()=>{

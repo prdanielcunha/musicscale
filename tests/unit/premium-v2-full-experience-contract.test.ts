@@ -40,7 +40,10 @@ describe('Premium V2 full experience contract', () => {
   it('makes the header react to workspace scroll with one bounded black glass surface', () => {
     const source = read('components/layout/Header.tsx');
     const css = read('premium-v2-completion.css');
-    expect(source).toContain('document.querySelector("main")');
+    expect(source).toContain('document.querySelector("main.ms-route-scroll")');
+    expect(css).toContain('padding-top: calc(1rem + var(--ms-scroll-chrome-height, 0px))');
+    expect(css).toContain('background: rgba(5, 6, 9, .76)');
+    expect(css).toContain('prefers-reduced-transparency: reduce');
     expect(source).toContain('scrollContainer.scrollTop > 10');
     expect(source).toContain('ms-v3-header');
     expect(source).toContain('is-scrolled');

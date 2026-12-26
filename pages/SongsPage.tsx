@@ -1,3 +1,5 @@
+import { FavoriteSongButton, FavoriteSongsFilter } from "../components/songs/FavoriteSongControls";
+import { useSongFavorites } from "../hooks/useSongFavorites";
 import { StarterRepertoireModal } from '../components/onboarding/StarterRepertoireModal';
 import { StarterPackAllowanceCard } from '../components/onboarding/StarterPackAllowanceCard';
 import { useStarterPackAllowance } from '../hooks/useStarterPackAllowance';
@@ -316,6 +318,9 @@ const SongsPage: React.FC = () => {
   const [isUpdating, setIsUpdating] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const { ids: favoriteIds, enabled: favoritesEnabled } = useSongFavorites();
+  const showFavorites = favoritesEnabled && favoritesOnly;
   const [statusFilter, setStatusFilter] = useState<
     "all" | "active" | "inactive"
   >("all");
@@ -428,7 +433,7 @@ const SongsPage: React.FC = () => {
   // Reset limit when filters change
   useEffect(() => {
     setRenderLimit(INITIAL_RENDER_LIMIT);
-  }, [searchTerm, statusFilter, contentFilters, tagFilterIds, languageFilter, freshnessFilter]);
+  }, [searchTerm, statusFilter, contentFilters, tagFilterIds, languageFilter, freshnessFilter, showFavorites]);
   const [isBulkManageOpen, setIsBulkManageOpen] = useState(false);
   const [isBulkApplyConfirmOpen, setIsBulkApplyConfirmOpen] = useState(false);
   const [pendingBulkChanges, setPendingBulkChanges] = useState<PendingBulkChanges | null>(null);
@@ -465,7 +470,7 @@ const SongsPage: React.FC = () => {
   const searchIndex = useMemo(() => buildSearchIndex(songs), [songs]);
 
   const filteredAndSortedSongsWithMatch = useMemo(() => {
-    let processedSongs = [...songs];
+    let processedSongs = showFavorites ? songs.filter(song => favoriteIds.has(song.id)) : [...songs];
 
     if (statusFilter !== "all") {
       processedSongs = processedSongs.filter(
@@ -518,7 +523,7 @@ const SongsPage: React.FC = () => {
     }
 
     return results;
-  }, [songs, searchIndex, statusFilter, contentFilters, searchTerm, tagFilterIds, languageFilter, freshnessFilter]);
+  }, [songs, searchIndex, statusFilter, contentFilters, searchTerm, tagFilterIds, languageFilter, freshnessFilter, showFavorites, favoriteIds]);
 
   const filteredAndSortedSongs = useMemo(() => filteredAndSortedSongsWithMatch.map(r => r.song), [filteredAndSortedSongsWithMatch]);
 
@@ -774,6 +779,7 @@ const SongsPage: React.FC = () => {
   return (
     <div className="ms-songs-page space-y-3 sm:space-y-6">
       <RepertoireViews />
+      <FavoriteSongsFilter active={showFavorites} onChange={setFavoritesOnly} />
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="relative w-full min-w-0">
@@ -1205,6 +1211,7 @@ const SongsPage: React.FC = () => {
                                {song.language === 'pt' ? '🇧🇷' : song.language === 'en' ? '🇺🇸' : song.language === 'es' ? '🇪🇸' : ''}
                              </span>
                           )}
+                          {!isSelectionMode && <FavoriteSongButton song={song} />}
                           <button type="button" className="min-h-11 rounded-md text-left text-[14px] font-bold text-slate-900 dark:text-white group-hover:text-primary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400" title={song.title}>
                             {song.title}
                           </button>
@@ -1273,7 +1280,7 @@ const SongsPage: React.FC = () => {
         </>
         )
       ) : (
-        searchTerm || statusFilter !== "all" ? (
+        showFavorites || searchTerm || statusFilter !== "all" ? (
         <EmptyState
           icon={<RepertoireIcon className="w-8 h-8" />}
           title="Nenhuma música encontrada"

@@ -1,3 +1,4 @@
+import { FavoriteSongButton } from "./FavoriteSongControls";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -374,7 +375,8 @@ const LyricsViewerModal: React.FC<LyricsViewerModalProps> = ({
                 className="absolute top-[var(--reader-header)] left-3 right-3 sm:left-auto sm:right-6 sm:w-80 max-h-[calc(100dvh-var(--reader-header)-env(safe-area-inset-bottom)-1rem)] overflow-y-auto overscroll-contain bg-[#15151d] border border-white/10 shadow-2xl rounded-2xl z-30 p-4 sm:p-5"
               >
                 <div className="mb-4 flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-                  <h3 className="text-sm font-semibold text-white">{t("premiumV2.lyricsReader.settings")}</h3>
+                  <h3 className="flex-1 text-sm font-semibold text-white">{t("premiumV2.lyricsReader.settings")}</h3>
+                  <FavoriteSongButton song={song} />
                   <button type="button" aria-label={t("common.close")} onClick={() => setShowSettings(false)} className="grid size-11 place-items-center rounded-xl bg-white/5 text-white focus-visible:outline-2 focus-visible:outline-violet-300"><X size={18} aria-hidden="true" /></button>
                 </div>
                 <div className="space-y-5">

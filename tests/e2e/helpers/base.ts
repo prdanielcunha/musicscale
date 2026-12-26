@@ -183,11 +183,15 @@ export const test = base.extend<TestFixtures>({
         const isExpectedGoogleClearDotBlock =
           /^https:\/\/www\.google\.com\/images\/cleardot\.gif(?:\?|$)/i.test(locationUrl) &&
           /Failed to load resource|ERR_BLOCKED_BY_CLIENT/i.test(text);
+        const isExpectedFontPreconnectBlock =
+          browserName === 'webkit' &&
+          /^Failed to preconnect to https:\/\/fonts\.(?:googleapis|gstatic)\.com\//i.test(text);
         const ignoredPatterns = (page as any)._ignoredPatterns as RegExp[];
         const ignored =
           isExpectedFinOpsPreflightDenial ||
           isExpectedFirestoreEmulatorTerminateResponse ||
           isExpectedGoogleClearDotBlock ||
+          isExpectedFontPreconnectBlock ||
           (ignoredPatterns && ignoredPatterns.some(p => p.test(text)));
         if (!ignored) {
           errors.push(`ConsoleError: ${text}`);
