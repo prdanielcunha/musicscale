@@ -16,7 +16,9 @@ import {
  * - o assistente nunca é superusuário: ele só propõe o que as permissões
  *   existentes da pessoa já permitem, e os serviços reais revalidam;
  * - publicar escala, excluir, mudar cargo e cobrança nunca são executados aqui;
- * - sem WhatsApp, sem IA paga e sem serviço novo nesta fatia.
+ * - sem IA paga e sem serviço novo; "falar com uma pessoa" só abre o
+ *   WhatsApp da própria pessoa com mensagem pronta (humanHandoff.ts) —
+ *   o aplicativo nunca envia mensagem por ela.
  */
 
 export type AssistantScope =
