@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CheckCircle2, ClipboardPaste, ImagePlus, LifeBuoy, Mic, Sparkles, Square, Trash2, X } from 'lucide-react';
+import { ArrowUp, CalendarSearch, CheckCircle2, ClipboardPaste, HelpCircle, ImagePlus, LifeBuoy, Mic, Music2, Sparkles, Square, Trash2, UserPlus, UserSearch, UserCheck, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMusic } from '../../contexts/MusicDataContext';
 import { useOptionalApi } from '../../contexts/ApiContext';
@@ -93,6 +93,7 @@ type Step =
   | 'guide'
   | 'done'
   | 'human'
+  | 'discover'
   | 'message';
 
 export interface SmartAssistantExpandedActions {
@@ -170,6 +171,19 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   const [screenshot, setScreenshot] = useState<{ meta: ScreenshotAttachmentMeta; url: string } | undefined>();
   const [inputNotice, setInputNotice] = useState('');
   const [inputSummary, setInputSummary] = useState<CombinedInputSummary | undefined>();
+  const [discoverStage, setDiscoverStage] = useState(0);
+  const [fabExpanded, setFabExpanded] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('smart-assistant-fab-seen') === '1') return;
+      setFabExpanded(true);
+      const timer = window.setTimeout(() => {
+        setFabExpanded(false);
+        try { window.localStorage.setItem('smart-assistant-fab-seen', '1'); } catch { /* ignore */ }
+      }, 4000);
+      return () => window.clearTimeout(timer);
+    } catch { return undefined; }
+  }, []);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -699,12 +713,31 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        className="fixed bottom-24 right-4 z-[95] flex min-h-[52px] items-center gap-2 rounded-full bg-indigo-600 px-5 py-3 text-sm font-black text-white shadow-2xl md:bottom-6"
-        aria-label={t('smartAssistant.open')}
+        onClick={() => {
+          if (!fabExpanded) { setFabExpanded(true); return; }
+          setOpen(true);
+        }}
+        onMouseEnter={() => setFabExpanded(true)}
+        onMouseLeave={() => setFabExpanded(false)}
+        className={`fixed bottom-[104px] right-4 z-[95] flex h-11 min-h-[44px] items-center justify-center gap-2 overflow-hidden rounded-full border border-cyan-300/30 bg-[#0a1218]/85 text-[13px] font-bold text-white shadow-[0_10px_28px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-all duration-300 hover:border-cyan-300/50 md:bottom-6 ${fabExpanded ? 'w-auto px-4' : 'w-11 px-0'}`}
+        aria-label={`${t('smartAssistant.open')} — ${t('smartAssistant.help')}`}
+        aria-expanded={fabExpanded}
       >
-        <Sparkles className="h-5 w-5" aria-hidden />
-        {t('smartAssistant.open')}
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden className="flex-none">
+          <defs>
+            <linearGradient id="assistant-fab-gradient" x1="2" y1="3" x2="22" y2="21" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#e879f9" />
+              <stop offset="45%" stopColor="#8b5cf6" />
+              <stop offset="75%" stopColor="#38bdf8" />
+              <stop offset="100%" stopColor="#22d3ee" />
+            </linearGradient>
+          </defs>
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" stroke="url(#assistant-fab-gradient)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <text x="12" y="15.5" textAnchor="middle" fontSize="10" fontWeight="800" fill="#22d3ee">?</text>
+        </svg>
+        <span className={`whitespace-nowrap transition-all duration-300 ${fabExpanded ? 'max-w-[120px] opacity-100' : 'max-w-0 opacity-0'}`}>
+          {t('smartAssistant.open')}
+        </span>
       </button>
     );
   }
@@ -716,10 +749,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
     >
       <header className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-indigo-500">
-            {t('smartAssistant.draftBadge')}
-          </p>
-          <h2 className="mt-1 text-lg font-black !text-[#0f172a] dark:!text-white">
+          <h2 className="text-xl font-black !text-[#0f172a] dark:!text-white">
             {t('smartAssistant.title')}
           </h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -739,85 +769,67 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
       <div className="mt-5 space-y-3">
         {step === 'ask' && (
           <>
-            <div>
-              <p className="text-sm font-black text-slate-950 dark:text-white">{t('smartAssistant.easyTitle')}</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{t('smartAssistant.easyHint')}</p>
-            </div>
-            <div className="grid grid-cols-1 gap-2" role="group" aria-label={t('smartAssistant.easyTitle')}>
-              {problemOptionsForRoute(context.route).map((problem) => {
-                const label = problemLabel(problem);
-                const selected = selectedProblem === problem;
-                return (
-                  <button
-                    key={problem}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setSelectedProblem(selected ? undefined : problem)}
-                    className={`min-h-[56px] rounded-2xl border px-4 py-3 text-left transition ${selected
-                      ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20 dark:bg-indigo-500/15'
-                      : 'border-slate-200 bg-slate-50 hover:border-indigo-500/50 dark:border-white/10 dark:bg-white/[0.04]'}`}
-                  >
-                    <span className="block text-sm font-bold text-slate-900 dark:text-white">{label.title}</span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{label.hint}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {selectedProblem && (
-              <button type="button" onClick={() => setSelectedProblem(undefined)} className="text-left text-xs font-bold text-indigo-600 dark:text-indigo-300">
-                {t('smartAssistant.clearSelection')}
-              </button>
-            )}
-            <label className="block text-sm font-bold text-slate-800 dark:text-slate-100" htmlFor="smart-assistant-request">
-              {t('smartAssistant.promptLabel')}
-            </label>
-            <textarea
-              id="smart-assistant-request"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              onPaste={(event) => {
-                const image = Array.from(event.clipboardData.files as FileList).find((file) => file.type.startsWith('image/'));
-                if (image) {
-                  event.preventDefault();
-                  attachScreenshot(image);
-                  return;
-                }
-                const pasted = event.clipboardData.getData('text');
-                if (pasted) {
-                  event.preventDefault();
-                  applyPastedText(pasted);
-                }
-              }}
-              placeholder={t('smartAssistant.promptPlaceholder')}
-              rows={3}
-              className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-950 outline-none placeholder:text-slate-500 focus:border-indigo-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-slate-400"
-            />
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={toggleVoice}
-                aria-pressed={voiceState === 'listening'}
-                className="flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 px-2 py-2 text-xs font-black text-slate-800 dark:border-white/10 dark:text-slate-100"
-              >
-                {voiceState === 'listening' ? <Square className="h-5 w-5" aria-hidden /> : <Mic className="h-5 w-5" aria-hidden />}
-                {voiceState === 'listening' ? t('smartAssistant.voiceStop') : t('smartAssistant.voiceStart')}
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 px-2 py-2 text-xs font-black text-slate-800 dark:border-white/10 dark:text-slate-100"
-              >
-                <ImagePlus className="h-5 w-5" aria-hidden />
-                {t('smartAssistant.attachPrint')}
-              </button>
-              <button
-                type="button"
-                onClick={() => void pasteFromClipboard()}
-                className="flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-2xl border border-slate-200 px-2 py-2 text-xs font-black text-slate-800 dark:border-white/10 dark:text-slate-100"
-              >
-                <ClipboardPaste className="h-5 w-5" aria-hidden />
-                {t('smartAssistant.pasteButton')}
-              </button>
+            <div className="rounded-[20px] border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+              <label className="sr-only" htmlFor="smart-assistant-request">
+                {t('smartAssistant.promptLabel')}
+              </label>
+              <textarea
+                id="smart-assistant-request"
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                onPaste={(event) => {
+                  const image = Array.from(event.clipboardData.files as FileList).find((file) => file.type.startsWith('image/'));
+                  if (image) {
+                    event.preventDefault();
+                    attachScreenshot(image);
+                    return;
+                  }
+                  const pasted = event.clipboardData.getData('text');
+                  if (pasted) {
+                    event.preventDefault();
+                    applyPastedText(pasted);
+                  }
+                }}
+                placeholder={t('smartAssistant.promptPlaceholder')}
+                rows={3}
+                className="w-full resize-none bg-transparent px-1 py-1 text-base text-slate-950 outline-none placeholder:text-slate-500 dark:text-white dark:placeholder:text-slate-400"
+              />
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleVoice}
+                  aria-pressed={voiceState === 'listening'}
+                  className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-800 dark:border-white/15 dark:text-slate-100"
+                >
+                  {voiceState === 'listening' ? <Square className="h-4 w-4" aria-hidden /> : <Mic className="h-4 w-4 text-cyan-500" aria-hidden />}
+                  {voiceState === 'listening' ? t('smartAssistant.voiceStop') : t('smartAssistant.voiceStart')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-800 dark:border-white/15 dark:text-slate-100"
+                >
+                  <ImagePlus className="h-4 w-4 text-cyan-500" aria-hidden />
+                  {t('smartAssistant.attachPrint')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void pasteFromClipboard()}
+                  className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-800 dark:border-white/15 dark:text-slate-100"
+                >
+                  <ClipboardPaste className="h-4 w-4 text-cyan-500" aria-hidden />
+                  {t('smartAssistant.pasteButton')}
+                </button>
+                <button
+                  type="button"
+                  onClick={prepareStart}
+                  disabled={!selectedProblem && !text.trim() && !screenshot}
+                  aria-label={t('smartAssistant.send')}
+                  className="ml-auto flex h-11 w-11 flex-none items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 via-indigo-500 to-cyan-500 text-white shadow-lg transition disabled:opacity-40"
+                >
+                  <ArrowUp className="h-5 w-5" aria-hidden />
+                </button>
+              </div>
             </div>
             <input
               ref={fileInputRef}
@@ -843,14 +855,105 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                 {inputNotice}
               </p>
             )}
+            <p className="pt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{t('smartAssistant.easyTitle')}</p>
+            <div className="grid grid-cols-1 gap-2" role="group" aria-label={t('smartAssistant.easyTitle')}>
+              {problemOptionsForRoute(context.route)
+                .filter((problem) => ['vocal_missing', 'songs', 'presence', 'invite', 'alerts'].includes(problem))
+                .map((problem) => {
+                  const label = problemLabel(problem);
+                  const selected = selectedProblem === problem;
+                  const Icon = problem === 'vocal_missing' ? UserSearch
+                    : problem === 'songs' ? Music2
+                    : problem === 'presence' ? UserCheck
+                    : problem === 'invite' ? UserPlus
+                    : CalendarSearch;
+                  return (
+                    <button
+                      key={problem}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedProblem(selected ? undefined : problem)}
+                      className={`flex min-h-[56px] items-center gap-3 rounded-2xl border px-4 py-3 text-left transition ${selected
+                        ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20 dark:bg-indigo-500/15'
+                        : 'border-slate-200 bg-slate-50 hover:border-cyan-400/50 dark:border-white/10 dark:bg-white/[0.04]'}`}
+                    >
+                      <Icon className="h-5 w-5 flex-none text-cyan-500" aria-hidden />
+                      <span>
+                        <span className="block text-sm font-bold text-slate-900 dark:text-white">{label.title}</span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{label.hint}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              <button
+                type="button"
+                onClick={() => { setDiscoverStage(0); setStep('discover'); }}
+                className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-dashed border-cyan-400/50 bg-cyan-400/[0.06] px-4 py-3 text-left transition hover:border-cyan-300/70"
+              >
+                <HelpCircle className="h-5 w-5 flex-none text-cyan-500" aria-hidden />
+                <span>
+                  <span className="block text-sm font-bold text-slate-900 dark:text-white">{t('smartAssistant.lostTitle')}</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{t('smartAssistant.lostHint')}</span>
+                </span>
+              </button>
+            </div>
+            {selectedProblem && (
+              <button type="button" onClick={() => setSelectedProblem(undefined)} className="text-left text-xs font-bold text-indigo-600 dark:text-indigo-300">
+                {t('smartAssistant.clearSelection')}
+              </button>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button type="button" onClick={() => { setSelectedProblem('plan'); setStep('plan'); }} className="rounded-full border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">
+                {t('smartAssistant.topicPlan')}
+              </button>
+              <button type="button" onClick={() => { setSelectedProblem('learning'); openLearning(); }} className="rounded-full border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">
+                {t('smartAssistant.topicLearning')}
+              </button>
+            </div>
             <button
               type="button"
               onClick={prepareStart}
               disabled={!selectedProblem && !text.trim() && !screenshot}
-              className="w-full rounded-2xl bg-indigo-600 px-4 py-3.5 text-sm font-black text-white disabled:opacity-40"
+              className="w-full rounded-2xl bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-600 px-4 py-3.5 text-sm font-black text-white disabled:opacity-40"
             >
               {t('smartAssistant.start')}
             </button>
+          </>
+        )}
+
+        {step === 'discover' && (
+          <>
+            <p className="text-sm font-black text-slate-950 dark:text-white">{t('smartAssistant.discoverTitle')}</p>
+            {discoverStage === 0 && (
+              <>
+                <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t('smartAssistant.discoverQ1')}</p>
+                {choiceButton(t('smartAssistant.discoverPersonMissing'), '', () => { setSelectedProblem('vocal_missing'); setStep('ask'); })}
+                {choiceButton(t('smartAssistant.discoverPresence'), '', () => { setSelectedProblem('presence'); setStep('presence'); })}
+                {choiceButton(t('smartAssistant.discoverNotThis'), '', () => setDiscoverStage(1))}
+              </>
+            )}
+            {discoverStage === 1 && (
+              <>
+                <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t('smartAssistant.discoverQ2')}</p>
+                {choiceButton(t('smartAssistant.discoverSong'), '', () => { setSelectedProblem('songs'); setStep('songs'); })}
+                {choiceButton(t('smartAssistant.discoverNotThis'), '', () => setDiscoverStage(2))}
+              </>
+            )}
+            {discoverStage === 2 && (
+              <>
+                <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t('smartAssistant.discoverQ3')}</p>
+                {choiceButton(t('smartAssistant.discoverInvite'), '', () => { setSelectedProblem('invite'); setStep('invite'); })}
+                {choiceButton(t('smartAssistant.discoverNotThis'), '', () => setDiscoverStage(3))}
+              </>
+            )}
+            {discoverStage === 3 && (
+              <>
+                <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t('smartAssistant.discoverQ4')}</p>
+                {choiceButton(t('smartAssistant.discoverCheckScale'), '', () => { setSelectedProblem('alerts'); setStep('alerts'); })}
+                {choiceButton(t('smartAssistant.discoverStillLost'), '', prepareHuman)}
+              </>
+            )}
+            <button type="button" onClick={() => setStep('ask')} className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm font-bold dark:border-white/10">{t('smartAssistant.back')}</button>
           </>
         )}
 
@@ -1278,7 +1381,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
           <button
             type="button"
             onClick={prepareHuman}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm font-black text-slate-700 dark:border-white/20 dark:text-slate-100"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm font-black text-slate-800 transition hover:border-cyan-400/50 dark:border-white/15 dark:bg-white/[0.04] dark:text-slate-100"
           >
             <LifeBuoy className="h-4 w-4" aria-hidden />
             {t('smartAssistant.human')}
