@@ -23,6 +23,10 @@ export type AssistantProblemId =
   | 'offline'
   | 'stage_tools'
   | 'live_direction'
+  | 'create_scale_event'
+  | 'create_fixed_formation'
+  | 'create_song'
+  | 'suggest_songs'
   | 'other';
 
 export type PastedContentKind =
@@ -98,6 +102,10 @@ const ALL_PROBLEMS: AssistantProblemId[] = [
   'offline',
   'stage_tools',
   'live_direction',
+  'create_scale_event',
+  'create_fixed_formation',
+  'create_song',
+  'suggest_songs',
   'other',
 ];
 
@@ -160,13 +168,16 @@ export function analyzePastedText(raw: string): PastedContentAnalysis {
   else if (/^[A-Za-zÀ-ÖØ-öø-ÿ]+(?:\s+[A-Za-zÀ-ÖØ-öø-ÿ]+){0,3}$/.test(cleanedText)) kind = 'person_name';
 
   let suggestedProblem: AssistantProblemId | undefined;
-  if (/(vocal|cantar|cantora|cantor|nao aparece)/.test(normalized)) suggestedProblem = 'vocal_missing';
+  if (/(me sugere|sugere|sugestao|sugestoes).*(musica|culto|domingo)/.test(normalized)) suggestedProblem = 'suggest_songs';
+  else if (/(criar|montar|monta|nova|gerar).*(escala|culto|equipe|fixa)/.test(normalized)) suggestedProblem = 'create_scale_event';
+  else if (kind === 'chord_chart' && /(adicionar|adiciona|nova|cadastrar|colocar|titulo)/.test(normalized)) suggestedProblem = 'create_song';
+  else if (/(vocal|cantar|cantora|cantor|nao aparece)/.test(normalized)) suggestedProblem = 'vocal_missing';
   else if (/(presenca|confirmou|confirmar|respondeu|nao podera)/.test(normalized)) suggestedProblem = 'presence';
   else if (kind === 'chord_chart' || /(musica|repertorio|cifra|tom|transpor|letra)/.test(normalized)) suggestedProblem = 'songs';
   else if (/(convite|convidar|primeiros passos|comecar|join|invite)/.test(normalized)) suggestedProblem = 'invite';
   else if (/(plano|trial|teste gratis|assinatura|pagamento|venceu)/.test(normalized)) suggestedProblem = 'plan';
   else if (/(nao consigo entrar|login|senha|acesso a conta|entrar na conta)/.test(normalized)) suggestedProblem = 'login_access';
-  else if (/(criar escala|nova escala|publicar escala|proxima escala)/.test(normalized)) suggestedProblem = 'create_scale';
+  else if (/(publicar escala|proxima escala)/.test(normalized)) suggestedProblem = 'create_scale';
   else if (/(importar|colar cifra|colar a cifra)/.test(normalized)) suggestedProblem = 'import_chart';
   else if (/(duplicada|duplicado|mesma musica duas)/.test(normalized)) suggestedProblem = 'duplicate_song';
   else if (/(notificacao|notificacoes|nao recebo aviso)/.test(normalized)) suggestedProblem = 'notifications';
