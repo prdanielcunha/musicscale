@@ -70,6 +70,9 @@ export function registerLibraryIdentityMigrationDiagnostic(app: any, db: any, ad
     if (!db) return res.status(503).json({error:'DB_UNAVAILABLE'});
     if (process.env.MUSICSCALE_LIBRARY_IDENTITY_MIGRATION_ENABLED !== 'true') return res.status(503).json({error:'MIGRATION_DISABLED'});
     const rows=req.body?.rows;
+    const backupRef=req.body?.backupRef;
+    if(typeof backupRef!=='string'||!backupRef.trim()||backupRef!==process.env.MUSICSCALE_LIBRARY_VERIFIED_BACKUP_REF)
+      return res.status(503).json({error:'VERIFIED_BACKUP_REQUIRED'});
     if (!Array.isArray(rows) || !rows.length || rows.length>25 ||
         rows.some(row=>!row || !id(row.id) || !token(row.planToken)) ||
         new Set(rows.map(row=>row.id)).size!==rows.length) return res.status(400).json({error:'INVALID_MIGRATION_PLAN'});
@@ -89,7 +92,7 @@ export function registerLibraryIdentityMigrationDiagnostic(app: any, db: any, ad
           // No title, artist, lyrics, status, organization or existing identity is changed.
           tx.update(ref,plan.patch);
           tx.set(db.collection('globalCurationAudit').doc(),{action:'initialize_global_song_identity',
-            songId:ref.id,actorUid,fields:Object.keys(plan.patch),migrationVersion:1,
+            songId:ref.id,actorUid,fields:Object.keys(plan.patch),migrationVersion:1,backupRef,
             timestamp:admin.firestore.FieldValue.serverTimestamp()});
         }
         return prepared.map(({ref,plan})=>({id:ref.id,status:plan?'initialized':'already_ready'}));

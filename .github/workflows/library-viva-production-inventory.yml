@@ -1,0 +1,47 @@
+name: Biblioteca Viva production inventory
+on:
+  push:
+    branches: [production]
+    paths:
+      - '.github/workflows/library-viva-production-inventory.yml'
+      - 'scripts/audit-living-library-readonly.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: library-viva-production-inventory
+  cancel-in-progress: false
+jobs:
+  inventory:
+    if: github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: firebase-production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Authenticate using the existing production read-only audit identity
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: projects/555464791734/locations/global/workloadIdentityPools/github-musicscale-p47/providers/github-production
+          audience: //iam.googleapis.com/projects/555464791734/locations/global/workloadIdentityPools/github-musicscale-p47/providers/github-production
+      - name: Inventory without customer or musical data in artifacts
+        env:
+          FIREBASE_PROJECT_ID: millionsnest
+          GCLOUD_PROJECT: millionsnest
+          GOOGLE_CLOUD_PROJECT: millionsnest
+        run: node --import tsx scripts/audit-living-library-readonly.ts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: library-viva-inventory-${{ github.run_id }}
+          path: tmp/library-viva-audit/inventory.json
+          if-no-files-found: error
+          retention-days: 7
