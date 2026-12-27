@@ -1,6 +1,7 @@
 import type { PopulatedScale, PopulatedSong } from '../../types';
 import { STAGE_CACHE_MAX_AGE_MS, isValidScaleRow, isValidSongRow, sanitizeStageScale, sanitizeStageSong } from './stageReadCache';
 import { medleySourceRevision } from '../../utils/medleyModel';
+import { sanitizeCachedReaderSong } from '../../utils/scaleReaderRevisionProjection';
 import { offlineDB, type OfflineResourcePack } from './database';
 
 const STAGE_CACHE_VERSION = 1;
@@ -36,12 +37,13 @@ export function getOfflineSongRevision(song: PopulatedSong): string {
     song.key || '',
     String(song.bpm ?? ''),
     medleySourceRevision(song),
+    ...(song.readerRevisionId?[song.readerRevisionId]:[]),
   ].join('|');
 }
 
 export function getOfflineScaleRevision(scale: Pick<PopulatedScale,
   'publishRevision' | 'lastModifiedAt' | 'date' | 'time' | 'status' | 'eventName' | 'eventType' |
-  'location' | 'observations' | 'songs' | 'songSettings' | 'medleys'
+  'location' | 'observations' | 'songs' | 'songSettings' | 'medleys' | 'readerRevisionIds'
 >): string {
   return JSON.stringify([
     scale.publishRevision ?? null,
@@ -54,6 +56,7 @@ export function getOfflineScaleRevision(scale: Pick<PopulatedScale,
     scale.observations,
     scale.songs.map(song => [song.id, scale.songSettings?.[song.id]?.key, scale.songSettings?.[song.id]?.bpm]),
     scale.medleys || [],
+    ...(scale.readerRevisionIds?[scale.songs.map(song=>[song.id,song.readerRevisionId])]:[]),
   ]);
 }
 
@@ -155,6 +158,10 @@ export async function downloadScalePack(params: {
 
   const updatedAt = Date.now();
   const songs = scopedSongs(scale.songs || [], organizationId);
+  if(scale.readerRevisionIds&&songs.some(song=>!song.readerRevisionId||sanitizeCachedReaderSong(song,updatedAt).readerRevisionUnavailable))
+    throw new Error('OFFLINE_READER_REVISION_UNAVAILABLE');
+  // A per-scale chart must never replace the shared repertoire cache row.
+  const repertoireSongs=songs.filter(song=>!song.readerRevisionId);
   const songRevisions = Object.fromEntries(songs.map((song) => [song.id, getOfflineSongRevision(song)]));
   const pack: OfflineResourcePack = {
     id: packKey(userId, organizationId, 'scale', scale.id),
@@ -176,8 +183,8 @@ export async function downloadScalePack(params: {
     offlineDB.cachedScales,
     offlineDB.offlineResourcePacks,
     async () => {
-      const cachedSongs = await offlineDB.cachedSongs.bulkGet(songs.map(song => scopedEntityKey(userId, organizationId, song.id)));
-      const missingFromLibrary = songs.filter((song, index) => {
+      const cachedSongs = await offlineDB.cachedSongs.bulkGet(repertoireSongs.map(song => scopedEntityKey(userId, organizationId, song.id)));
+      const missingFromLibrary = repertoireSongs.filter((song, index) => {
         const row = cachedSongs[index];
         return !isValidSongRow(row, userId, organizationId, updatedAt) ||
           getOfflineSongRevision(row.data) !== songRevisions[song.id];
@@ -217,11 +224,19 @@ export async function listOfflineResourcePacks(userId: string, organizationId: s
       if (pack.kind === 'library') return pack;
       if (!pack.targetId || !pack.scaleRevision) return null;
       const row = await offlineDB.cachedScales.get(scopedEntityKey(userId, organizationId, pack.targetId));
-      return isValidScaleRow(row, userId, organizationId, now) &&
-        getOfflineScaleRevision(row.data) === pack.scaleRevision ? pack : null;
+      if(!isValidScaleRow(row,userId,organizationId,now)||getOfflineScaleRevision(row.data)!==pack.scaleRevision)return null;
+      if(row.data.readerRevisionIds){
+        const valid=pack.songIds.every(id=>{
+          const song=row.data.songs.find(item=>item.id===id);
+          return !!song&&!!song.readerRevisionId&&!sanitizeCachedReaderSong(song,now).readerRevisionUnavailable&&
+            getOfflineSongRevision(song)===pack.songRevisions?.[id];
+        });
+        return valid?pack:null;
+      }
+      return pack.songIds.every(id=>!!songRevisions[id]&&songRevisions[id]===pack.songRevisions?.[id])?pack:null;
     }));
     return scalePacks
-      .filter((pack): pack is OfflineResourcePack => !!pack && pack.songIds.every(id => !!songRevisions[id] && songRevisions[id] === pack.songRevisions?.[id]))
+      .filter((pack): pack is OfflineResourcePack => !!pack && (pack.kind!=='library'||pack.songIds.every(id => !!songRevisions[id] && songRevisions[id] === pack.songRevisions?.[id])))
       .sort((a, b) => b.updatedAt - a.updatedAt);
   });
 }

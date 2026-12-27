@@ -1,3 +1,4 @@
+import { resolveConnectReaderSongs } from '../scale/scaleReaderRevision.js';
 import crypto from 'crypto';
 import { resolveOrganizationAuthorization } from '../organizationAuthorization.js';
 import { buildEffectiveAccessContext, hasMusicScaleCapability } from '../../../utils/rbac.js';
@@ -367,9 +368,10 @@ export function createConnectNextScheduleChartReadHandler(
       }
 
       const scheduledSongIds = uniqueSongIds(selection.scale.songIds);
-      const songs = scheduledSongIds.length > 0
+      const canonicalSongs = scheduledSongIds.length > 0
         ? await loadSongs(organizationId, scheduledSongIds, deps.db)
         : [];
+      const songs=await resolveConnectReaderSongs(deps.db,organizationId,selection.scale,canonicalSongs);
       const resolution = chooseSong(songs, songId, titleQuery);
 
       if (resolution.status === 'not_found') {

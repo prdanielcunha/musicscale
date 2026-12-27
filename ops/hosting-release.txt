@@ -1,3 +1,6 @@
+MusicScale 0.14.0-beta.8 — Biblioteca Viva + Assistente beta.7 (integração controlada)
+Preserva integralmente a produção beta.7 e a funcionalidade do Assistente. Integra autorização de compartilhamento e publicação, revisões, restauração, pins persistentes e controles de direitos. Corrige a espera de navegação no teste de favoritos sem eliminar assertivas. Flags novas e migrações permanecem desativadas até backup verificado, inventário, dry-run e homologação. Não constitui comprovação de deploy ou ativação.
+
 MusicScale 0.14.0-beta.7 — assistente: domingo pronto, saúde da equipe, relatório/memória, onboarding e NestAI Pro
 Promoção aprovada por Daniel em 27/12/2026. Domingo pronto em 1 minuto (formação fixa, presença, músicas sem repetir demais, ensaio, rascunho com publicar separado), saúde da equipe com rodízio justo sem cobrança, relatório do ministro + memória da igreja compartilhável e onboarding que cria junto. Endpoint NestAI do assistente com gate Pro (trial incluído), balde assistant 100/org/mês, aviso 80% e corte suave; flags de servidor default OFF (NestAI e Connect direto), WhatsApp intacto, custo pago novo zero. QA da promoção reexecutado após falhas alheias alternadas no e2e desktop/mobile, nova reexecução (mesmo código verde na main, PR #723). Só assistente/integrações mudam; métricas, banco de dúvidas e fila seguem só para administrador global/CEO.
 
@@ -299,4 +302,3 @@ Connect: entrada de suporte manual com origem assinada, transporte autenticado e
 
 2026-10-26: alinhar contrato NestTuner com módulo oficial 0.6.7-beta.2, verificado HTTP 200; preservar suporte, permissões e demais funcionalidades.
 Consulta pessoal de próximas escalas limitada e ordenada; nenhuma mudança de cobrança, IAM ou regras compartilhadas.
-

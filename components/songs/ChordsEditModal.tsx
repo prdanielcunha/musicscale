@@ -1,3 +1,4 @@
+import SongContentRightsNotice from './SongContentRightsNotice';
 import React, { useState, useEffect } from "react";
 import type { PopulatedSong } from "../../types";
 import Modal from "../common/Modal";
@@ -61,6 +62,7 @@ const ChordsEditModal: React.FC<ChordsEditModalProps> = ({
         placeholder="Cole a cifra aqui..."
         aria-label="Editor de Cifras"
       />
+      <div className="mt-3"><SongContentRightsNotice /></div>
     </Modal>
   );
 };

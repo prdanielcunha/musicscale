@@ -81,6 +81,7 @@ export interface GlobalLibraryCandidateOccurrence {
     discoveredAt: number;
     contentVersion?: string;
     sourceContentFingerprint: string;
+    sourceSnapshotDigest?: string; // server-generated exact source revision evidence
   };
   processing: {
     processedAt?: number;

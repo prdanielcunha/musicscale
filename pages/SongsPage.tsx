@@ -790,6 +790,7 @@ const SongsPage: React.FC = () => {
           </div>
           <input
             type="search"
+            data-testid="songs-catalog-search"
             placeholder={t("songs.catalog_search_placeholder")}
             aria-label={t("songs.catalog_search_placeholder")}
             value={searchTerm}

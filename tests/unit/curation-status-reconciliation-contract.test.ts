@@ -27,9 +27,13 @@ describe('P4 curation status reconciliation contract', () => {
     expect(pageSource).toContain('setSelectedCandidateIds(prev => prev.filter(candidateId => candidateId !== id))');
     expect(pageSource).toContain('prev.filter(candidate => candidate.candidateId !== id)');
     expect(pageSource).toContain('candidate.candidateId === id ? { ...candidate, status } : candidate');
-    expect(pageSource).toContain("handleCandidateResolved(id, 'approved')");
-    expect(pageSource).toContain("handleCandidateResolved(id, 'linked')");
-    expect(pageSource).toContain("handleCandidateResolved(id, 'rejected')");
+    expect(pageSource).toContain("resolveAndAdvance(id, 'approved')");
+    expect(pageSource).toContain("resolveAndAdvance(id, 'linked')");
+    expect(pageSource).toContain("resolveAndAdvance(id, 'rejected')");
+    expect(pageSource).toContain('handleCandidateResolved(id,status)');
+    expect(pageSource).toContain('if(reviewQueue[0]===id)');
+    expect(pageSource).toContain('key={selectedCandidateId}');
+    expect(pageSource).not.toContain('curationService.approveAsNew(');
     expect(pageSource).not.toMatch(/candidate\.id === id \? \{ \.\.\.candidate, status/);
   });
 });

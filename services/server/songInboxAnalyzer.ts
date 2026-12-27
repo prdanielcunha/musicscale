@@ -1,3 +1,4 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { adminDb } from '../../services/firebaseAdmin.js';
 import { runSongDiscoveryProcessor } from './songDiscoveryProcessor.js';
 import { SongDiscoveryInboxRecord } from './songDiscoveryInboxService.js';
@@ -47,6 +48,12 @@ export async function analyzeInboxBatch(limitAmount = 10, dbInstance = adminDb, 
                 updatedAt: Date.now()
             });
 
+            if(!await organizationAllowsLibrarySharing(dbInstance,sourceOrganizationId)){
+                await updateInboxResult(dbInstance,inboxId,'ignored','SHARING_NOT_AUTHORIZED');
+                payload.summary.ignored++;
+                payload.results.push({sourceSongId,analysisOutcome:'ignored',reason:'SHARING_NOT_AUTHORIZED'});
+                continue;
+            }
             const songDoc = await dbInstance.collection('songs').doc(sourceSongId).get();
             const songData = songDoc.data();
 
@@ -69,6 +76,12 @@ export async function analyzeInboxBatch(limitAmount = 10, dbInstance = adminDb, 
             let analysisOutcome = 'error';
             let reason = processResult.reasonCode || '';
 
+            if(processResult.reasonCode==='SHARING_NOT_AUTHORIZED'){
+                await updateInboxResult(dbInstance,inboxId,'ignored','SHARING_NOT_AUTHORIZED');
+                payload.summary.ignored++;
+                payload.results.push({sourceSongId,analysisOutcome:'ignored',reason:'SHARING_NOT_AUTHORIZED'});
+                continue;
+            }
             if (processResult.reasonCode === 'MISSING_TITLE') {
                 analysisOutcome = 'error';
             } else if (processResult.outcome === 'ignored' || processResult.outcome === 'not_found') {

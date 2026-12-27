@@ -27,12 +27,13 @@ function options(count = 1): RestoreOptions {
     backupData: { metadata: { version: '1.2', exportDate: '2026-12-13', appVersion: '1', totalCollections: 1 }, collections: { songs } },
     collectionsToRestore: ['songs'], bindToCurrentOrganization: true, onProgress: vi.fn(),
     songResolutions: Object.fromEntries(songs.map(s => [s.id, 'CREATE_NEW'])),
-    saveToGlobalLibrary: true, confirmPlan: vi.fn(() => true), runRef: { current: null },
+    saveToGlobalLibrary: false, confirmPlan: vi.fn(() => true), runRef: { current: null },
   };
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  // Clear queued one-shot failures as well as call history between cases.
+  vi.resetAllMocks();
   vi.stubGlobal('crypto', webcrypto);
   sessionStorage.clear();
   state.local = [];
@@ -40,43 +41,55 @@ beforeEach(() => {
   state.global.mockResolvedValue([]);
 });
 
-it('never commits a local prefix when global analysis fails or confirmation is denied', async () => {
-  const input = options();
-  state.global.mockRejectedValueOnce(new Error('offline'));
-  await expect(restoreBackup(input)).rejects.toThrow('offline');
-  input.confirmPlan = () => false;
-  await expect(restoreBackup(input)).rejects.toThrow('RESTORE_CANCELLED');
+it.each(['global','mixed'])('rejects a %s direct publication before analysis, consent or any local prefix', async mode => {
+  const input=options(101);
+  input.saveToGlobalLibrary=true;
+  input.importToLocalOrganization=mode==='mixed';
+  await expect(restoreBackup(input)).rejects.toThrow('GLOBAL_RESTORE_REQUIRES_CURATION');
+  expect(input.confirmPlan).not.toHaveBeenCalled();
+  expect(state.global).not.toHaveBeenCalled();
+  expect(state.set).not.toHaveBeenCalled();
   expect(state.commit).not.toHaveBeenCalled();
+  expect(sessionStorage.length).toBe(0);
+  expect(input.runRef?.current).toBeNull();
 });
 
-it('resumes a mixed run with stable creation and audit IDs, rejecting a changed account', async () => {
-  const input = options(51);
+it('never commits when local confirmation is denied', async () => {
+  const input=options();
+  input.confirmPlan=()=>false;
+  await expect(restoreBackup(input)).rejects.toThrow('RESTORE_CANCELLED');
+  expect(state.commit).not.toHaveBeenCalled();
+  expect(state.set).not.toHaveBeenCalled();
+});
+
+it('resumes a local run with stable creation IDs, rejecting a changed account', async () => {
+  const input=options(102);
   state.commit.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('offline'));
   await expect(restoreBackup(input)).rejects.toThrow('offline');
-  expect(input.confirmPlan).toHaveBeenCalledWith({ local: 51, global: 51, skipped: 0 });
-  expect(input.runRef?.current).toMatchObject({ applied: 100, failed: 2 });
-  const failed = state.set.mock.calls.slice(-4);
-  state.uid = 'other';
+  expect(input.confirmPlan).toHaveBeenCalledWith({local:102,global:0,skipped:0});
+  expect(input.runRef?.current).toMatchObject({applied:100,failed:2});
+  const failed=state.set.mock.calls.slice(-2);
+  state.uid='other';
   await expect(restoreBackup(input)).rejects.toThrow('INVALID_DESTINATION');
-  state.uid = 'actor';
+  state.uid='actor';
   await restoreBackup(input);
-  expect(state.set.mock.calls.slice(-4)).toEqual(failed);
+  expect(state.set.mock.calls.slice(-2)).toEqual(failed);
   expect(state.commit).toHaveBeenCalledTimes(3);
 });
 
-it('preserves unrelated global fields on a lyrics-only merge', async () => {
-  const input = options();
-  input.importToLocalOrganization = false;
-  input.collectionsToRestore = ['lyrics'];
-  input.backupData.collections.lyrics = [{ id: 's0', title: 'Song', artist: 'Artist', lyrics: 'Text' }];
-  state.global.mockResolvedValue([{ id: 'old', data: () => ({
-    title: 'Song', artist: 'Artist', normalizedTitle: 'song', normalizedArtist: 'artist', chords: 'C',
-  }) }]);
+it('preserves unrelated local fields on a lyrics-only restore',async()=>{
+  const input=options();
+  input.collectionsToRestore=['lyrics'];
+  input.backupData.collections.lyrics=[{id:'s0',title:'Song',artist:'Artist',lyrics:'Text'}];
+  input.songResolutions={s0:'old'};
+  state.local=[{id:'old'}];
   await restoreBackup(input);
-  const [ref, patch] = state.set.mock.calls[0];
+  const [ref,patch,writeOptions]=state.set.mock.calls[0];
   expect(ref.id).toBe('old');
-  expect(patch.lyrics).toBe('Text');
-  for (const key of ['chords', 'key', 'status', 'createdBy', 'importCount']) expect(patch).not.toHaveProperty(key);
+  expect(ref.name).toBe('songs');
+  expect(patch).toMatchObject({lyrics:'Text',organizationId:'org'});
+  expect(writeOptions).toEqual({merge:true});
+  for(const key of ['chords','key','status','createdBy','importCount','originGlobalSongId','originGlobalRevision'])expect(patch).not.toHaveProperty(key);
 });
 
 it('stops before a subsequent batch if the Hub scope changes', async () => {
@@ -88,27 +101,20 @@ it('stops before a subsequent batch if the Hub scope changes', async () => {
   expect(input.runRef?.current?.applied).toBe(100);
 });
 
-it.each(['local', 'global', 'mixed'])('rebuilds the %s plan after reload with stable IDs and new consent', async mode => {
-  const input = options(mode === 'mixed' ? 51 : 201);
-  input.importToLocalOrganization = mode !== 'global';
-  input.saveToGlobalLibrary = mode !== 'local';
+it('rebuilds the local plan after reload with stable IDs and new consent', async () => {
+  const input = options(201);
   state.commit.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('offline'));
   await expect(restoreBackup(input)).rejects.toThrow('offline');
   const original = input.runRef!.current!;
   expect(original.applied).toBe(100);
   expect(sessionStorage.length).toBe(1);
   expect(JSON.stringify(sessionStorage)).not.toMatch(/Song |Artist|actor|org|s0|2026-12-13/);
-  const global: unknown[] = [];
   const after = { ...input, runRef: { current: null } };
   original.writes.slice(0, 100).forEach((w, i) => {
-    if (w.collection === 'songs') {
-      state.local.push({ id: w.id });
-      after.songResolutions!['s' + i] = w.id;
-    } else {
-      global.push({ id: w.id, data: () => w.fields });
-    }
+    expect(w.collection).toBe('songs');
+    state.local.push({ id: w.id });
+    after.songResolutions!['s' + i] = w.id;
   });
-  state.global.mockResolvedValue(global);
   state.set.mockClear();
   await expect(restoreBackup({ ...after, confirmPlan: () => false })).rejects.toThrow('RESTORE_CANCELLED');
   expect(state.set).not.toHaveBeenCalled();

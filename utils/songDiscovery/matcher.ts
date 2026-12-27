@@ -22,24 +22,21 @@ export function calculateSimilarity(str1: string | null | undefined, str2: strin
        if (s1.includes(s2) || s2.includes(s1)) return 0.9;
     }
 
-    const dp: number[][] = Array(len1 + 1).fill(null).map(() => Array(len2 + 1).fill(0));
-    
-    for (let i = 0; i <= len1; i++) dp[i][0] = i;
-    for (let j = 0; j <= len2; j++) dp[0][j] = j;
-
+    // Levenshtein requires only the previous and current rows. Keep the
+    // same distance calculation while bounding memory for long lyric matches.
+    let previous = new Uint16Array(len2 + 1);
+    let current = new Uint16Array(len2 + 1);
+    for (let j = 0; j <= len2; j++) previous[j] = j;
     for (let i = 1; i <= len1; i++) {
+        current[0] = i;
         for (let j = 1; j <= len2; j++) {
             const cost = s1[i - 1] === s2[j - 1] ? 0 : 1;
-            dp[i][j] = Math.min(
-                dp[i - 1][j] + 1,
-                dp[i][j - 1] + 1,
-                dp[i - 1][j - 1] + cost
-            );
+            current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost);
         }
+        [previous, current] = [current, previous];
     }
-    
     const maxLen = Math.max(len1, len2);
-    const distance = dp[len1][len2];
+    const distance = previous[len2];
     return 1 - (distance / maxLen);
 }
 
@@ -67,8 +64,9 @@ export function compareSongs(target: NormalizedSongIdentity, candidate: Normaliz
 
     // 1. Content Fingerprint Check (O(1) exact match candidate, requires verification)
     if (target.contentFingerprint && target.contentFingerprint === candidate.contentFingerprint) {
-        if (target.normalizedTitle === candidate.normalizedTitle && 
-            target.normalizedLyrics === candidate.normalizedLyrics && 
+        if (target.normalizedTitle === candidate.normalizedTitle &&
+            Boolean(target.normalizedLyrics) && target.normalizedLyrics === candidate.normalizedLyrics &&
+            target.normalizedLyrics!.split(' ').length >= MIN_LYRICS_WORDS_FOR_STRONG_MATCH && 
             calculateSetSimilarity(target.normalizedArtists, candidate.normalizedArtists) === 1.0) {
                 
             reasons.push('CONTENT_FINGERPRINT_MATCH');
@@ -84,7 +82,9 @@ export function compareSongs(target: NormalizedSongIdentity, candidate: Normaliz
                 comparableFields: ['contentFingerprint'],
                 missingFields: []
             };
-        } else {
+        } else if (target.normalizedTitle !== candidate.normalizedTitle ||
+            target.normalizedLyrics !== candidate.normalizedLyrics ||
+            calculateSetSimilarity(target.normalizedArtists, candidate.normalizedArtists) !== 1.0) {
             warnings.push('FINGERPRINT_COLLISION_GUARD');
         }
     }
@@ -127,11 +127,15 @@ export function compareSongs(target: NormalizedSongIdentity, candidate: Normaliz
 
     // Lyrics Score
     let lyricsScore: number | null = null;
-    if (target.lyricsFingerprint && candidate.lyricsFingerprint && target.lyricsFingerprint === candidate.lyricsFingerprint) {
+    if (target.lyricsFingerprint && candidate.lyricsFingerprint && target.lyricsFingerprint === candidate.lyricsFingerprint &&
+        target.normalizedLyrics && target.normalizedLyrics === candidate.normalizedLyrics) {
         lyricsScore = 1.0;
         comparableFields.push('lyrics');
         reasons.push('LYRICS_EXACT');
     } else if (target.normalizedLyrics && candidate.normalizedLyrics) {
+        if (target.lyricsFingerprint && target.lyricsFingerprint === candidate.lyricsFingerprint) {
+            warnings.push('DIFFERENT_CONTENT_DESPITE_FINGERPRINT');
+        }
         comparableFields.push('lyrics');
         lyricsScore = calculateSimilarity(target.normalizedLyrics, candidate.normalizedLyrics);
         if (lyricsScore > 0.9) reasons.push('LYRICS_HIGH_SIMILARITY');
@@ -167,7 +171,7 @@ export function compareSongs(target: NormalizedSongIdentity, candidate: Normaliz
 
     // External reference Score (Youtube)
     let externalScore: number | null = null;
-    if (target.externalReferences.youtubeVideoId && candidate.externalReferences.youtubeVideoId) {
+    if (target.externalReferences?.youtubeVideoId && candidate.externalReferences?.youtubeVideoId) {
         comparableFields.push('youtube');
         externalScore = target.externalReferences.youtubeVideoId === candidate.externalReferences.youtubeVideoId ? 1.0 : 0.0;
         if (externalScore === 1.0) {
@@ -217,10 +221,17 @@ export function compareSongs(target: NormalizedSongIdentity, candidate: Normaliz
     // 4. Determine Classification
     let classification: MatchClassification = 'insufficient_data';
     
+    const strongLyrics = Boolean(target.normalizedLyrics && candidate.normalizedLyrics &&
+        target.normalizedLyrics.split(' ').length >= MIN_LYRICS_WORDS_FOR_STRONG_MATCH &&
+        candidate.normalizedLyrics.split(' ').length >= MIN_LYRICS_WORDS_FOR_STRONG_MATCH);
     if (comparableFields.length < 2) {
        classification = 'insufficient_data';
        warnings.push('INSUFFICIENT_DATA');
-    } else if (overallScore >= EXACT_MATCH_THRESHOLD && lyricsScore !== null && lyricsScore > 0.95 && titleScore !== null && titleScore > 0.95) {
+    } else if (!strongLyrics && externalScore !== 1 && overallScore >= HIGH_CONFIDENCE_THRESHOLD) {
+       // Title/artist or a very short refrain alone must not cluster unrelated works.
+       classification = 'possible_duplicate';
+       if (!warnings.includes('MISSING_LYRICS') && !warnings.includes('SHORT_LYRICS')) warnings.push('SHORT_LYRICS');
+    } else if (overallScore >= EXACT_MATCH_THRESHOLD && strongLyrics && target.normalizedLyrics === candidate.normalizedLyrics && titleScore === 1 && artistScore === 1) {
        classification = 'exact_match';
     } else if (overallScore >= EXACT_MATCH_THRESHOLD) {
        // High score, but missing absolute certainty 

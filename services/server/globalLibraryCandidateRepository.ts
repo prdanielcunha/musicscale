@@ -1,5 +1,8 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
+import { SOURCE_DISCOVERY_RESERVATIONS, sourceDiscoveryReservationId, sourceDiscoveryReservation, validSourceDiscoveryReservation } from '../../utils/songDiscovery/sourceDiscoveryReservation.js';
 import { admin, adminDb } from '../firebaseAdmin.js';
 import * as crypto from 'crypto';
+import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { sanitizeFirestoreData } from './firestoreSanitizer.js';
 import { 
 
@@ -70,7 +73,9 @@ export class GlobalLibraryCandidateRepository {
       
       if (occurrenceDoc.exists) {
         const existingData = occurrenceDoc.data() as GlobalLibraryCandidateOccurrence;
-        if (existingData.idempotencyKey !== occurrenceInput.idempotencyKey) {
+        if (existingData.idempotencyKey !== occurrenceInput.idempotencyKey ||
+            existingData.source?.organizationId !== occurrenceInput.source.organizationId ||
+            existingData.source?.songId !== occurrenceInput.source.songId) {
             return {
                 outcome: 'idempotency_conflict',
                 conflictingCandidateId: candidateId,
@@ -87,8 +92,46 @@ export class GlobalLibraryCandidateRepository {
       const candidateRef = this.candidatesCol.doc(candidateId);
       const candidateDoc = await t.get(candidateRef);
 
-      const timestamp = Date.now();
+      // Verify authoritative source in the same transaction as the candidate
+      // write. The previously computed digest excludes lifecycle flags.
+      const sourceId = occurrenceInput.source.songId;
       const orgId = occurrenceInput.source.organizationId;
+      if (!sourceId || sourceId.includes('/') || !orgId || orgId.includes('/')) {
+        return { outcome: 'conflict', conflictingCandidateId: candidateId, message: 'Invalid source scope.' };
+      }
+      if(!await organizationAllowsLibrarySharing(this.db,orgId,t))return {outcome:'conflict',conflictingCandidateId:candidateId,message:'SHARING_NOT_AUTHORIZED'};
+      const reservationRef = this.db.collection(SOURCE_DISCOVERY_RESERVATIONS).doc(sourceDiscoveryReservationId(orgId, sourceId));
+      const reservation = await t.get(reservationRef);
+      if (reservation.exists) {
+        const reserved = reservation.data();
+        if (!validSourceDiscoveryReservation(reserved, orgId, sourceId)) {
+          return { outcome: 'conflict', conflictingCandidateId: candidateId, message: 'Source reservation needs reconciliation.' };
+        }
+        return { outcome: 'already_exists', candidateId: reserved!.candidateId, occurrenceId: reserved!.occurrenceId };
+      }
+      const legacyOccurrenceId = crypto.createHash('sha256').update(orgId + ':' + sourceId).digest('hex');
+      const legacyOccurrence = await t.get(this.occurrencesCol(candidateId).doc(legacyOccurrenceId));
+      if (legacyOccurrence.exists) {
+        const legacy = legacyOccurrence.data();
+        if (legacy?.source?.organizationId !== orgId || legacy?.source?.songId !== sourceId) {
+          return { outcome: 'conflict', conflictingCandidateId: candidateId, message: 'Legacy source occurrence needs reconciliation.' };
+        }
+        return { outcome: 'already_exists', candidateId, occurrenceId: legacyOccurrenceId };
+      }
+      // Reject an already-resolved candidate before loading private source data.
+      if (candidateDoc.exists && (candidateDoc.data()?.status !== 'pending_review' || candidateDoc.data()?.isolatedRefreshedCandidate)) {
+        return { outcome: 'conflict', conflictingCandidateId: candidateId, message: 'Candidate no longer accepts new occurrences; reconcile before retry.' };
+      }
+      const sourceDoc = await t.get(this.db.collection('songs').doc(sourceId));
+      const currentSource = sourceDoc.data();
+      if (!sourceDoc.exists || !currentSource || currentSource.organizationId !== orgId ||
+          !currentSource.title || currentSource.deleted || currentSource.archived || currentSource.isDraft ||
+          currentSource.originGlobalSongId || currentSource.sourceType === 'medley' ||
+          occurrenceInput.discovery.sourceSnapshotDigest !== sourceSnapshotDigest(currentSource)) {
+        return { outcome: 'conflict', conflictingCandidateId: candidateId, message: 'Source no longer eligible or changed; re-evaluate current source.' };
+      }
+
+      const timestamp = Date.now();
       const orgRef = this.organizationsCol(candidateId).doc(orgId);
       const orgDoc = await t.get(orgRef);
       const isNewOrg = !orgDoc.exists;
@@ -200,6 +243,7 @@ export class GlobalLibraryCandidateRepository {
       }
 
       t.set(occurrenceRef, sanitizeFirestoreData(newOccurrence));
+      t.set(reservationRef, sourceDiscoveryReservation(orgId, sourceId, candidateId, safeOccurrenceId));
 
       return {
         outcome: candidateDoc.exists ? 'occurrence_added' : 'candidate_created',

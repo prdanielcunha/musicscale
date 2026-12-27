@@ -42,7 +42,7 @@ const BackupPage: React.FC = () => {
     [],
   );
   const [isGlobalExport, setIsGlobalExport] = useState(globalMode);
-  const [saveToGlobalLibrary, setSaveToGlobalLibrary] = useState(globalMode && isEcosystemAdmin);
+  const [saveToGlobalLibrary, setSaveToGlobalLibrary] = useState(false);
   const [importToLocalOrganization, setImportToLocalOrganization] = useState(true);
 
   // Import State
@@ -559,6 +559,7 @@ const BackupPage: React.FC = () => {
                               <input
                                 type="checkbox"
                                 checked={saveToGlobalLibrary}
+                                disabled
                                 onChange={(e) => setSaveToGlobalLibrary(e.target.checked)}
                                 className="w-4 h-4 text-orange-500 bg-white border-orange-300 rounded focus:ring-orange-500 dark:focus:ring-orange-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600 outline-none"
                               />
@@ -568,7 +569,7 @@ const BackupPage: React.FC = () => {
                                 {t("backupScope.also")}
                               </span>
                               <span className="block text-xs text-orange-700/80 dark:text-orange-400/80 leading-relaxed font-medium mb-3">
-                                {t("backupScope.warn")}
+                                {t("backupScope.globalRestoreRequiresCuration")}
                               </span>
                               {saveToGlobalLibrary && (
                                 <div className="mt-2" onClick={(e) => e.preventDefault()}>

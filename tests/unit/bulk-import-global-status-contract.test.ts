@@ -18,13 +18,16 @@ describe('P4 bulk import global status contract', () => {
 
   it('matches the GlobalSong status vocabulary', () => {
     expect(typesSource).toContain("status: 'active' | 'draft';");
-    expect(librarySource).toContain("updateGlobalSongStatus = async (songId: string, status: 'active' | 'draft'");
+    expect(librarySource).toContain("updateGlobalSongStatus = async (_songId: string, _status: 'active' | 'draft'");
+    expect(librarySource).toContain("throw new Error('GLOBAL_PUBLICATION_REQUIRES_CURATION')");
   });
 
   it('keeps newly imported songs visible to the Living Library active-only read contract', () => {
     expect(librarySource).toContain("uniqueCandidates.filter(s => s.status === 'active')");
     expect(librarySource).toContain("snapshot.docs.filter(docSnap => (docSnap.data() as any).status === 'active')");
     expect(librarySource).toContain("activeDocs.slice(0, pageSize)");
-    expect(librarySource).toContain("status: 'active',");
+    // Active publication is now owned by the guarded server rather than SDK.
+    expect(bulkSource).toContain("payload.status = 'active';");
+    expect(librarySource).not.toContain('setDoc(');
   });
 });

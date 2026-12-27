@@ -1,3 +1,4 @@
+import { LibrarySyncPreview } from './LibrarySyncPreview';
 import SongMaterials from './SongMaterials';
 import { MusicalNote } from '../common/MusicalNote';
 import { mergeTabDescriptors } from '../../utils/tablatureTranspose';
@@ -58,6 +59,7 @@ import { saveLiveScaleInsertion, LiveScaleInsertApiError } from "../../services/
 import { doc, getDocFromServer } from "firebase/firestore";
 import { db } from "../../services/firebase";
 import { reconcileLiveSetlist } from "../../utils/reconcileLiveSetlist";
+import { projectScaleReaderSong } from "../../utils/scaleReaderRevisionProjection";
 
 // Icons
 const EditIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
@@ -374,7 +376,30 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
       const snapshot = await getDocFromServer(doc(db, "scales", scaleId));
       if (!snapshot.exists() || latestLiveScope.current !== scope) return { changed: result.changed, reconciled: false };
       const savedScale = { ...snapshot.data(), id: snapshot.id } as Scale;
-      const next = reconcileLiveSetlist({ organizationId, savedScale, current: scaleContext, library: songs, insertedId: candidate.id });
+      let resolvedLibrary=songs;
+      if(savedScale.readerRevisionIds){
+        const existing=new Set(scaleContext.songs.map(item=>item.id));
+        const additions=savedScale.songIds.filter(id=>!existing.has(id)).map(id=>({
+          scaleId,songId:id,revisionId:savedScale.readerRevisionIds![id]}));
+        if(additions.some(item=>!item.revisionId))return {changed:result.changed,reconciled:false};
+        const resolved=new Map<string,PopulatedSong>();
+        const token=await user.getIdToken();
+        for(let i=0;i<additions.length;i+=16){
+          const response=await fetch('/api/orgs/'+encodeURIComponent(organizationId)+'/scale-reader-revisions',{
+            method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',
+            body:JSON.stringify({items:additions.slice(i,i+16)})});
+          if(!response.ok||latestLiveScope.current!==scope)return {changed:result.changed,reconciled:false};
+          const data=await response.json();
+          if(data.organizationId!==organizationId||data.success!==true||!Array.isArray(data.revisions))return {changed:result.changed,reconciled:false};
+          for(const row of data.revisions){
+            const canonical=songs.find(item=>item.id===row.songId&&item.organizationId===organizationId);
+            if(canonical&&row.scaleId===scaleId&&row.revisionId===savedScale.readerRevisionIds[row.songId])
+              resolved.set(row.songId,projectScaleReaderSong(canonical,savedScale,row.version));
+          }
+        }
+        resolvedLibrary=songs.map(item=>resolved.get(item.id)||item);
+      }
+      const next = reconcileLiveSetlist({ organizationId, savedScale, current: scaleContext, library: resolvedLibrary, insertedId: candidate.id });
       const reconciled = !!next && !!onReconcileLiveSetlist?.({ organizationId, actorUid, scaleId, currentSongId: currentAnchor }, next, readerFormat);
       return { changed: result.changed, reconciled };
     } catch (error) {
@@ -402,6 +427,28 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
   const preferenceKey = userProfile?.uid && initialSong?.organizationId && scaleContext?.scaleId
     ? JSON.stringify(["musicScale.reader", userProfile.uid, initialSong.organizationId, scaleContext.scaleId])
     : null;
+  // A scale reader is a session, not a live view of a changing repertoire.
+  // Capture all upcoming songs at entry, including those not yet opened.
+  const standaloneReaderOpen = startInPerformanceMode || (openMode && openMode !== "detail") ||
+    isChordsViewerOpen || isLyricsViewerOpen || isWebViewerOpen;
+  const readerSessionScope = user?.uid && effectiveOrganizationId &&
+    initialSong?.organizationId === effectiveOrganizationId
+    ? scaleContext?.scaleId
+      ? JSON.stringify([user.uid, effectiveOrganizationId, "scale", scaleContext.scaleId])
+      : standaloneReaderOpen ? JSON.stringify([user.uid, effectiveOrganizationId, "song", initialSong.id]) : null
+    : null;
+  const readerSnapshots = useRef<{ scope: string; songs: Map<string, PopulatedSong> } | null>(null);
+  const lastReaderSelection = useRef<string | null>(null);
+  const currentReaderScope = useRef(readerSessionScope);
+  currentReaderScope.current = readerSessionScope;
+  const updateReaderSong = (updatedSong: PopulatedSong) => {
+    if (currentReaderScope.current !== readerSessionScope || updatedSong.id !== initialSong?.id ||
+        (readerSessionScope && updatedSong.organizationId !== effectiveOrganizationId)) return;
+    if (readerSessionScope && readerSnapshots.current?.scope === readerSessionScope) {
+      readerSnapshots.current.songs.set(updatedSong.id, updatedSong);
+    }
+    setSong(previous => previous?.id === updatedSong.id ? updatedSong : previous);
+  };
   const preferredReader = useRef<"lyrics" | "chords" | null>(null);
   useEffect(() => {
     preferredReader.current = null;
@@ -423,16 +470,50 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
 
   useEffect(() => {
     if (initialSong) {
-      // If we are in the context of a scale, we MUST use the initialSong because
-      // it already has the transposed chords and local settings applied.
-      // Otherwise, we can refresh from the global songs array.
-      const canonicalSong = songs.find((s) => s.id === initialSong.id) || initialSong;
-      const resolvedSong = scaleContext
-        ? applyScaleSongSettings(canonicalSong, { key: getEffectiveKey(initialSong), bpm: initialSong.bpm })
-        : canonicalSong;
-      setSong(resolvedSong);
-
       const requestedMode = openMode || (startInPerformanceMode ? "performance" : "detail");
+      let resolvedSong: PopulatedSong;
+      if (readerSessionScope) {
+        if (readerSnapshots.current?.scope !== readerSessionScope) {
+          readerSnapshots.current = { scope: readerSessionScope, songs: new Map() };
+        }
+        const snapshots = readerSnapshots.current.songs;
+        for (const item of scaleContext?.songs || []) {
+          if (item.organizationId === effectiveOrganizationId && !snapshots.has(item.id)) snapshots.set(item.id, item);
+        }
+        if (!snapshots.has(initialSong.id)) {
+          const standaloneSource = !scaleContext?.scaleId
+            ? (song?.id === initialSong.id && song.organizationId === effectiveOrganizationId ? song :
+              songs.find(item => item.id === initialSong.id && item.organizationId === effectiveOrganizationId))
+            : null;
+          snapshots.set(initialSong.id, standaloneSource || initialSong);
+        }
+        resolvedSong = snapshots.get(initialSong.id)!;
+        // A known rights/integrity denial takes precedence over the in-memory
+        // session. Rehydrate an unavailable snapshot only from its exact pin.
+        const latestPinned = activeScale?.readerRevisionIds && activeScale.songs?.find(item=>
+          item.id===initialSong.id&&item.organizationId===effectiveOrganizationId);
+        if(latestPinned&&(latestPinned.readerRevisionUnavailable||
+          (resolvedSong.readerRevisionUnavailable&&latestPinned.readerRevisionId===resolvedSong.readerRevisionId))){
+          resolvedSong=latestPinned;snapshots.set(initialSong.id,latestPinned);
+        }
+        const selection = JSON.stringify([readerSessionScope, initialSong.id, requestedMode,!!resolvedSong.readerRevisionUnavailable]);
+        // Refreshing the library must not reopen the reader or reset its mode.
+        if (lastReaderSelection.current === selection) return;
+        lastReaderSelection.current = selection;
+      } else {
+        readerSnapshots.current = null;
+        lastReaderSelection.current = null;
+        const canonicalSong = songs.find(s => s.id === initialSong.id && s.organizationId === initialSong.organizationId) || initialSong;
+        resolvedSong = scaleContext
+          ? applyScaleSongSettings(canonicalSong, { key: getEffectiveKey(initialSong), bpm: initialSong.bpm })
+          : canonicalSong;
+      }
+      setSong(resolvedSong);
+      if(resolvedSong.readerRevisionUnavailable){
+        setIsChordsViewerOpen(false);setIsLyricsViewerOpen(false);setIsWebViewerOpen(false);
+        return;
+      }
+
       const preferred = scaleContext?.personalPreparation ? preferredReader.current : null;
       const canUsePreference = preferred === "lyrics" ? !!getReadableLyrics(resolvedSong) : preferred === "chords" && !!resolvedSong.chords;
       const effectiveMode = (requestedMode === "chords" || requestedMode === "lyrics") && canUsePreference ? preferred : requestedMode;
@@ -462,6 +543,8 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         setIsLyricsViewerOpen(true);
       }
     } else {
+      readerSnapshots.current = null;
+      lastReaderSelection.current = null;
       setMaterialsOpen(false);
       setSong(null);
       setIsChordsViewerOpen(false);
@@ -469,7 +552,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
       setIsLyricsViewerOpen(false);
       setIsTechnicalPartsOpen(false);
     }
-  }, [initialSong, songs, startInPerformanceMode, openMode, scaleContext, preferenceKey]);
+  }, [initialSong, songs, startInPerformanceMode, openMode, scaleContext, preferenceKey, readerSessionScope, effectiveOrganizationId, activeScale]);
 
   const handleClosePerformance = () => {
     setIsChordsViewerOpen(false);
@@ -683,6 +766,9 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         <div className="flex-1 overflow-y-auto custom-scrollbar relative z-10 pb-[90px] md:pb-[100px]">
            <div className="p-5 md:p-8 space-y-8">
               
+              {song.readerRevisionUnavailable&&<p role="alert" className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 text-sm text-amber-100">
+                {t('curation.restore.readerUnavailable',{defaultValue:'A revisão fixada nesta escala está indisponível. Atualize a conexão ou procure o administrador.'})}
+              </p>}
               {/* Resumo Musical / Metadados */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                  <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-4 flex flex-col justify-center items-center relative overflow-hidden group">
@@ -722,6 +808,9 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
                     <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">{t("songs.lastPlayed")}</span>
                  </div>
               </div>
+
+              {!scaleContext && !isSupportMode && canManageSongs && song.originGlobalSongId && effectiveOrganizationId===song.organizationId &&
+                <LibrarySyncPreview song={song} />}
 
               {/* Ações Principais (Performance / Cifra / Letra) */}
               <div className="flex flex-col gap-3">
@@ -918,7 +1007,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
       {createPortal(renderContent(), document.body)}
       {song && materialsOpen && <SongMaterials key={song.id} song={song} offlineScope={!isSupportMode&&user?.uid&&effectiveOrganizationId===song.organizationId?{userId:user.uid,organizationId:song.organizationId,songId:song.id}:undefined} performanceKey={getEffectiveKey(song)}
         canEdit={canManageSongs || hasCapability('musicscale.chords.edit')} close={() => setMaterialsOpen(false)}
-        onTab={tab => setSong(prev => prev?.id === song.id ? {...prev, tabs: mergeTabDescriptors(prev.tabs || [], tab)} : prev)} />}
+        onTab={tab => updateReaderSong({...song, tabs: mergeTabDescriptors(song.tabs || [], tab)})} />}
 
 
       <ChordsViewerModal
@@ -927,7 +1016,8 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         song={song}
         onShowLyrics={readableLyrics ? () => switchReader("lyrics") : undefined}
         onSave={saveChord}
-        onSongUpdate={(updatedSong) => setSong(updatedSong)}
+        onSongUpdate={updateReaderSong}
+        pinContent={!!readerSessionScope}
         isSubmitting={isSubmitting}
         scaleContext={scaleContext}
         onNavigate={onNavigate}
@@ -940,7 +1030,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
           song={song}
           onClose={() => setIsGenerateLyricsOpen(false)}
           onSaved={async (songId, lyrics) => {
-            setSong(previous => previous?.id === songId ? { ...previous, lyrics } : previous);
+            if (song.id === songId) updateReaderSong({ ...song, lyrics });
             await refreshData();
           }}
         />

@@ -21,4 +21,11 @@ describe('offline package revisions', () => {
     expect(getOfflineSongRevision({ ...song, chords: 'D  A' })).not.toBe(getOfflineSongRevision(song));
     expect(getOfflineSongRevision({ ...song, tabs: [{ section: 'Intro', content: 'E|--0--' }] })).not.toBe(getOfflineSongRevision(song));
   });
+  it('distinguishes pinned versions in each scale without changing legacy revisions',()=>{
+    const a={...songs[0],readerRevisionId:'a'.repeat(64)},b={...songs[0],readerRevisionId:'b'.repeat(64)};
+    expect(getOfflineSongRevision(a)).not.toBe(getOfflineSongRevision(b));
+    expect(getOfflineScaleRevision({...scale,songs:[a,songs[1]],readerRevisionIds:{intro:a.readerRevisionId}}))
+      .not.toBe(getOfflineScaleRevision({...scale,songs:[b,songs[1]],readerRevisionIds:{intro:b.readerRevisionId}}));
+  });
+
 });

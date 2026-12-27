@@ -1,3 +1,4 @@
+import SongContentRightsNotice from './SongContentRightsNotice';
 import React, { useMemo, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "motion/react";
@@ -679,6 +680,8 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
     maxWidth="max-w-4xl"
     footer={
       canManageSongs && isAiImportAllowed && step === "preview" && previewData ? (
+        <div className="flex w-full flex-col gap-3">
+        <SongContentRightsNotice />
         <div
           className="flex w-full flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between"
           data-testid="ai-import-preview-footer"
@@ -723,6 +726,7 @@ const AiSongImportModal: React.FC<AiSongImportModalProps> = ({ isOpen, onClose }
                 : t("aiImport.saveSong", "Salvar música")}
             </button>
           </div>
+        </div>
         </div>
       ) : undefined
     }

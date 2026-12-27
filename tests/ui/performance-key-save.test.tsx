@@ -67,6 +67,19 @@ describe('save a changed performance key', () => {
     });
   }
 
+  it('renders the pinned chart without saving the outdated source back to repertoire', async () => {
+    const snapshot = {...fixture.song, chords: 'G D Em C\nStable session text'};
+    render(<ChordsViewerModal pinContent isOpen onClose={vi.fn()} song={snapshot as any}
+      onSave={vi.fn()} isSubmitting={false} scaleContext={{scaleId: 'scale1', currentIndex: 0, songs: [snapshot as any]}} onNavigate={vi.fn()} />);
+    expect(screen.getByText('Stable session text')).toBeInTheDocument();
+    expect(screen.queryByText('A tua presença')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('technicalParts.transpose_up'));
+    fireEvent.click(screen.getByText('premiumV2.performance.saveKey'));
+    fireEvent.click(screen.getByText('premiumV2.performance.saveInRepertoire'));
+    await waitFor(() => expect(fixture.save).toHaveBeenCalledWith(expect.objectContaining({expectedChords: fixture.song.chords, scope: 'repertoire'})));
+    expect(screen.getByText('Stable session text')).toBeInTheDocument();
+  });
+
   it('shows the order in the dock and jumps to the chosen song', () => {
     const onNavigate = vi.fn();
     const songs = [fixture.song, { ...fixture.song, id: 's2', title: 'Second chart' }];

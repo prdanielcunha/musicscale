@@ -5,7 +5,7 @@ import { markStartupMetric, markStartupFailure, recordStartupGauge } from '../li
 import { logger } from '../lib/logger';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { Song, Scale, EventType, Location, PopulatedScale, EventName, Tag, PopulatedSong, Role, Instrument, BandScale, PopulatedBandScale, UserProfile, FixedBandScale } from '../types';
-import { applyScaleSongSettings } from '../utils/scaleSongSettings';
+import { projectScaleReaderSong, sanitizeCachedReaderSong, type ReaderRevisionResponse } from '../utils/scaleReaderRevisionProjection';
 import { useAuth } from '../contexts/AuthContext';
 import { useApi } from '../contexts/ApiContext';
 
@@ -139,7 +139,7 @@ export const useMusicData = () => {
           setUsersStatus('ready');
         }
         setFixedBandScales(data.fixedBandScales || []);
-        setPopulatedScales(data.populatedScales || []);
+        setPopulatedScales((data.populatedScales || []).map((scale:PopulatedScale)=>({...scale,songs:scale.songs.map(song=>sanitizeCachedReaderSong(song))})));
         setPopulatedBandScales(data.populatedBandScales || []);
         
         isOperationalRef.current = true;
@@ -424,6 +424,58 @@ export const useMusicData = () => {
 
       const songsData = getCriticalData('songs');
       const scalesData = getCriticalData('scales');
+      // No extra request for legacy or unpinned scales. Pinned songs must never
+      // silently fall back to a newer repertoire chart after a network error.
+      const readerVersions = new Map<string, ReaderRevisionResponse | null>();
+      const readerKey = (scaleId:string,songId:string)=>JSON.stringify([scaleId,songId]);
+      const pinRequests=scalesData.flatMap((scale:Scale)=>scale.readerRevisionIds
+        ? (scale.songIds||[]).filter(id=>Object.hasOwn(scale.readerRevisionIds!,id)).map(id=>({
+            scaleId:scale.id,songId:id,revisionId:scale.readerRevisionIds![id]})) : []);
+      const loadReaderPins=async()=>{
+        if(!pinRequests.length)return;
+        const chunks=Array.from({length:Math.ceil(pinRequests.length/16)},(_,i)=>pinRequests.slice(i*16,i*16+16));
+        let token:string;
+        try{token=await user.getIdToken();}catch{return;}
+        for(let start=0;start<chunks.length;start+=4){
+          if(generationRef.current!==currentGeneration)return;
+          await Promise.all(chunks.slice(start,start+4).map(async items=>{
+            const controller=new AbortController(),timeout=window.setTimeout(()=>controller.abort(),6500);
+            try{
+              const response=await fetch('/api/orgs/'+encodeURIComponent(orgId)+'/scale-reader-revisions',{
+                method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+                cache:'no-store',body:JSON.stringify({items}),signal:controller.signal});
+              if(!response.ok)return;
+              const payload=await response.json();
+              if(payload?.success!==true||payload.organizationId!==orgId||!Array.isArray(payload.revisions))return;
+              for(const item of items){
+                const resolved=payload.revisions.find((v:any)=>v.scaleId===item.scaleId&&v.songId===item.songId&&v.revisionId===item.revisionId);
+                if(resolved)readerVersions.set(readerKey(item.scaleId,item.songId),resolved.version||null);
+              }
+            }catch{ /* Do not return a different revision when the server is unavailable. */ }
+            finally{window.clearTimeout(timeout);}
+          }));
+        }
+      };
+      // Load in parallel with taxonomy and membership wave; don't hold the
+      // first operational shell while historical chart bundles are fetched.
+      const readerPinsReady=loadReaderPins();
+      const projectReaderSong=(song:PopulatedSong,scale:Scale)=>{
+        const key=readerKey(scale.id,song.id);
+        const resolved=readerVersions.get(key);
+        // Offline only: reuse an exact, unexpired cache lease. An explicit
+        // null response (rights or integrity failure) never uses old content.
+        if(!readerVersions.has(key)&&typeof navigator!=='undefined'&&navigator.onLine===false){
+          const cached=cacheResult.data?.populatedScales?.find((item:PopulatedScale)=>item.id===scale.id)
+            ?.songs?.find((item:PopulatedSong)=>item.id===song.id&&item.organizationId===orgId);
+          if(cached&&cached.readerRevisionId&&cached.readerRevisionId===scale.readerRevisionIds?.[song.id]){
+            const safe=sanitizeCachedReaderSong(cached);
+            if(!safe.readerRevisionUnavailable)return projectScaleReaderSong(song,scale,{revisionId:safe.readerRevisionId!,
+              content:safe,offlineAllowedUntil:safe.readerRevisionOfflineAllowedUntil});
+          }
+        }
+        return projectScaleReaderSong(song,scale,resolved);
+      };
+
       const bandScalesData = getCriticalData('bandScales');
       const fixedBandScalesData = getCriticalData('fixedBandScales');
       const eventTypesData = getCriticalData('eventTypes');
@@ -465,7 +517,7 @@ export const useMusicData = () => {
                 const scaleSongs = (scale.songIds || []).map((id: string) => {
                   const s = initialSongsById.get(id);
                   if (!s) return null;
-                  return applyScaleSongSettings(s, scale.songSettings?.[id]);
+                  return projectReaderSong(s, scale);
                 }).filter((s: any): s is PopulatedSong => !!s);
                 const eventType = eventTypesById.get(scale.eventTypeId);
                 const location = locationsById.get(scale.locationId);
@@ -672,6 +724,8 @@ export const useMusicData = () => {
         };
       }).filter((ps: any): ps is PopulatedBandScale => !!ps);
 
+      await readerPinsReady;
+      if(generationRef.current!==currentGeneration)return;
       const finalBandsById = firstByKey<PopulatedBandScale, string | undefined>(finalPopulatedBandScalesResult, band => band.id);
       const finalSongsById = new Map<string, PopulatedSong>(secondaryPopulatedSongs.map((song: PopulatedSong) => [song.id, song]));
       const finalPopulatedScalesResult = scalesData
@@ -679,7 +733,7 @@ export const useMusicData = () => {
             const scaleSongs = (scale.songIds || []).map((id: string) => {
               const s = finalSongsById.get(id);
               if (!s) return null;
-              return applyScaleSongSettings(s, scale.songSettings?.[id]);
+              return projectReaderSong(s, scale);
             }).filter((s: any): s is PopulatedSong => !!s);
             const eventType = eventTypesById.get(scale.eventTypeId);
             const location = locationsById.get(scale.locationId);
@@ -723,7 +777,7 @@ export const useMusicData = () => {
         ...scale,
         eventName: cachedEventNamesById.get(scale.eventNameId),
         songs: scale.songs.map(song => ({
-          ...song,
+          ...sanitizeCachedReaderSong(song),
           tags: (song.tagIds || []).map(id => cachedTagsById.get(id)).filter((tag): tag is Tag => !!tag),
         })),
         bandScale: scale.bandScale

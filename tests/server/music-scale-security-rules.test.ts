@@ -548,6 +548,28 @@ describe(hasEmulatorHost ? 'Firestore Rules Security Certification (Etapa 10)' :
     });
   });
 
+  describe.skipIf(!hasEmulatorHost)('Scale reader revision authority', () => {
+    it('allows ordinary edits but denies client version creation, replacement and unpinned insertion',async()=>{
+      const revision='a'.repeat(64);
+      await testEnv.withSecurityRulesDisabled(async context=>{
+        const adminDb=context.firestore();
+        await adminDb.doc('organizations/org-pin').set({status:'active',ownerUid:'owner-pin'});
+        await adminDb.doc('organizations/org-pin/members/leader-pin').set({
+          uid:'leader-pin',organizationId:'org-pin',status:'active',organizationRole:'leader'});
+        await adminDb.doc('scales/pin-scale').set({organizationId:'org-pin',status:'published',songIds:['s1'],
+          readerRevisionIds:{s1:revision}});
+        await adminDb.doc('scaleReaderRevisions/'+revision).set({organizationId:'org-pin',songId:'s1'});
+      });
+      const db=getAuthedFirestore({uid:'leader-pin'});
+      await assertSucceeds(db.doc('scales/pin-scale').update({observations:'new notes'}));
+      await assertFails(db.doc('scales/pin-scale').update({readerRevisionIds:{s1:'b'.repeat(64)}}));
+      await assertFails(db.doc('scales/pin-scale').update({songIds:['s1','s2']}));
+      await assertFails(db.doc('scales/new-pin').set({organizationId:'org-pin',songIds:['s1'],readerRevisionIds:{s1:revision}}));
+      await assertFails(db.doc('scaleReaderRevisions/'+revision).get());
+      await assertFails(db.doc('scaleReaderRevisions/'+revision).set({organizationId:'org-pin',songId:'s1'}));
+    });
+  });
+
   describe.skipIf(!hasEmulatorHost)('1e. Canonical membership launch boundaries', () => {
     it('allows an active canonical leader to create the first scale', async () => {
       await testEnv.withSecurityRulesDisabled(async (context) => {
@@ -782,6 +804,74 @@ describe(hasEmulatorHost ? 'Firestore Rules Security Certification (Etapa 10)' :
       await assertFails(db.doc('organizations/org-1/musicscale_invite_role_intents/hash-global').set({ status: 'creating' }));
       await assertFails(ref.update({ status: 'applied' }));
       await assertFails(ref.delete());
+    });
+  });
+
+  describe.skipIf(!hasEmulatorHost)('Library write authority',()=>{
+    it('denies direct global content, counters and deletes even for a global administrator',async()=>{
+      await testEnv.withSecurityRulesDisabled(async context=>{
+        const admin=context.firestore();
+        await admin.doc('users/library-admin').set({systemRole:'ceo'});
+        await admin.doc('globalSongs/active').set({status:'active',title:'Original',importCount:0});
+        await admin.doc('globalSongs/archived').set({status:'archived',title:'Archived',importCount:0});
+      });
+      const db=getAuthedFirestore({uid:'library-admin'});
+      await assertSucceeds(db.doc('globalSongs/active').get());
+      await assertFails(db.doc('globalSongs/new').set({status:'active',title:'Copy'}));
+      await assertFails(db.doc('globalSongs/active').update({title:'Overwrite'}));
+      await assertFails(db.doc('globalSongs/archived').update({importCount:1}));
+      await assertFails(db.doc('globalSongs/active').delete());
+    });
+    it('keeps cross-pipeline source reservations server-only even for global admins', async () => {
+      await testEnv.withSecurityRulesDisabled(async context => {
+        const admin = context.firestore();
+        await admin.doc('users/reservation-admin').set({ systemRole: 'ceo' });
+        await admin.doc('globalLibraryDiscoverySources/reservation').set({ organizationId: 'org-1', songId: 'song-1', candidateId: 'candidate-1', occurrenceId: 'occurrence-1' });
+      });
+      for (const uid of ['reservation-admin', 'user-1']) {
+        const db = getAuthedFirestore({ uid });
+        const ref = db.doc('globalLibraryDiscoverySources/reservation');
+        await assertFails(ref.get());
+        await assertFails(ref.update({ candidateId: 'forged' }));
+        await assertFails(ref.delete());
+        await assertFails(db.doc('globalLibraryDiscoverySources/new-reservation').set({ organizationId: 'org-1', songId: 'song-2' }));
+      }
+    });
+    it('keeps sharing preference and audit server-only and prevents unauthorized submissions',async()=>{
+      await testEnv.withSecurityRulesDisabled(async context=>{
+        const admin=context.firestore();
+        await admin.doc('users/sharing-owner').set({organizationId:'sharing-org'});
+        await admin.doc('organizations/sharing-org').set({status:'active',ownerUid:'sharing-owner'});
+        await admin.doc('organizations/sharing-org/members/sharing-owner').set({status:'active',role:'owner'});
+      });
+      const db=getAuthedFirestore({uid:'sharing-owner'});
+      const preference=db.doc('globalLibrarySharingPreferences/sharing-org');
+      const submission={organizationId:'sharing-org',submittedBy:'sharing-owner',title:'Test song'};
+      await assertFails(db.doc('songSubmissions/unapproved').set(submission));
+      await assertFails(preference.set({organizationId:'sharing-org',enabled:true}));
+      await testEnv.withSecurityRulesDisabled(async context=>{
+        const admin=context.firestore();
+        await admin.doc('globalLibrarySharingPreferences/sharing-org').set({organizationId:'sharing-org',enabled:true,noticeVersion:'library-sharing-v1',revision:1,updatedBy:'sharing-owner'});
+        await admin.doc('globalLibrarySharingAudit/entry').set({organizationId:'sharing-org',enabled:true});
+      });
+      await assertFails(preference.get());
+      await assertFails(db.doc('globalLibrarySharingAudit/entry').update({enabled:false}));
+      await assertSucceeds(db.doc('songSubmissions/approved').set(submission));
+      await assertFails(db.doc('songSubmissions/impersonation').set({...submission,submittedBy:'other'}));
+      await testEnv.withSecurityRulesDisabled(async ctx=>{await ctx.firestore().doc('globalLibrarySharingPreferences/sharing-org').update({enabled:false});});
+      await assertFails(db.doc('songSubmissions/revoked').set(submission));
+    });
+    it('rejects client-created or modified global linkage but allows ordinary local edits',async()=>{
+      await testEnv.withSecurityRulesDisabled(async context=>{
+        const admin=context.firestore();
+        await admin.doc('organizations/library-org').set({status:'active',ownerUid:'library-owner'});
+        await admin.doc('organizations/library-org/members/library-owner').set({status:'active',organizationRole:'owner',uid:'library-owner'});
+        await admin.doc('songs/library-linked').set({organizationId:'library-org',title:'Imported',originGlobalSongId:'active',originGlobalRevision:1});
+      });
+      const db=getAuthedFirestore({uid:'library-owner'});
+      await assertFails(db.doc('songs/library-forged').set({organizationId:'library-org',title:'Copy',originGlobalSongId:'active'}));
+      await assertFails(db.doc('songs/library-linked').update({originGlobalRevision:2}));
+      await assertSucceeds(db.doc('songs/library-linked').update({title:'Personal title'}));
     });
   });
 

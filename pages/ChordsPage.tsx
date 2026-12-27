@@ -181,6 +181,7 @@ const ChordsPage: React.FC = () => {
               <input
                 id="search"
                 type="search"
+                data-testid="chords-catalog-search"
                 placeholder={t('premiumV2.musicWorkspace.searchPlaceholder')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}

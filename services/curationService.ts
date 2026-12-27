@@ -255,7 +255,29 @@ export const curationService = {
         });
     },
 
-    async approveAsNew(candidateId: string, occurrenceId: string, idempotencyKey: string) {
+    async refreshPendingSource(candidateId:string,body:{occurrenceId:string;expectedDigest:string;basis?:string;evidenceRef?:string;validUntil?:number|null;sourceDigest?:string;proposalRevision?:number},prepare=false) {
+        const token=await auth.currentUser?.getIdToken();
+        if(!token)throw new Error('AUTH_REQUIRED');
+        const path='/api/curation/candidates/'+encodeURIComponent(candidateId)+'/refresh-source';
+        const query='?occurrenceId='+encodeURIComponent(body.occurrenceId)+'&expectedDigest='+encodeURIComponent(body.expectedDigest);
+        const response=await fetch(prepare?path+query:path,{method:prepare?'GET':'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},...(prepare?{}:{body:JSON.stringify(body)})});
+        const result=await response.json();
+        if(!response.ok)throw new Error(result.error||'SOURCE_REFRESH_FAILED');
+        return result;
+    },
+
+    async reconcileLegacyCandidate(candidateId:string,planToken?:string){
+        const token=await auth.currentUser?.getIdToken();
+        if(!token)throw Error('AUTH_REQUIRED');
+        const response=await fetch('/api/curation/candidates/'+encodeURIComponent(candidateId)+'/reconcile-legacy',{
+            method:planToken?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+            ...(planToken?{body:JSON.stringify({planToken})}:{})});
+        const result=await response.json();
+        if(!response.ok)throw Error(result.error||'RECONCILIATION_FAILED');
+        return result;
+    },
+
+    async approveAsNew(candidateId: string, occurrenceId: string, idempotencyKey: string, reviewedSourceDigest?: string, rights?: {basis:string;evidenceRef:string;confirmedRights:boolean}) {
         const token = await auth.currentUser?.getIdToken();
         if (!token) throw new Error("Usuário não autenticado");
 
@@ -265,7 +287,7 @@ export const curationService = {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify({ candidateId, occurrenceId, idempotencyKey })
+            body: JSON.stringify({ candidateId, occurrenceId, idempotencyKey, reviewedSourceDigest, rights })
         });
 
         const data = await response.json();

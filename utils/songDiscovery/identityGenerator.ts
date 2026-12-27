@@ -10,8 +10,11 @@ export function extractSongIdentity(snapshot: SongSnapshot): NormalizedSongIdent
   const originalArtist = snapshot.artist?.trim() || '';
   const normalizedArtists = normalizeArtist(originalArtist);
 
-  const rawTextForLyrics = snapshot.chords ? snapshot.chords : snapshot.lyrics;
-  const normalizedLyrics = normalizeLyrics(rawTextForLyrics);
+  // Keep existing fingerprints for sung charts, but do not discard separately
+  // stored lyrics when a chart contains only instrumental chords or whitespace.
+  const chartLyrics = normalizeLyrics(snapshot.chords);
+  const rawTextForLyrics = chartLyrics ? snapshot.chords : snapshot.lyrics;
+  const normalizedLyrics = chartLyrics || normalizeLyrics(snapshot.lyrics);
   const openingLyrics = extractOpeningLyrics(rawTextForLyrics);
   const chorusLyrics = extractChorusLyrics(rawTextForLyrics);
 
