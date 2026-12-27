@@ -61,6 +61,7 @@ import { createMusicDataBootstrapHandler } from "./services/server/musicDataBoot
 import { createConnectScaleHistoryHandlers } from "./services/server/connect/scaleHistoryHandler.js";
 import { createConnectNextScheduleReadHandler } from "./services/server/connect/nextScheduleReadHandler.js";
 import { createConnectSupportDraftProxy } from './services/server/connect/supportDraftProxy.js';
+import { createAssistantAiRoute, createAssistantConnectCaseRoute } from './services/server/assistant/assistantRoutes.js';
 import { createConnectNextScheduleRepertoireReadHandler } from "./services/server/connect/nextScheduleRepertoireReadHandler.js";
 import { createConnectNextSchedulePresenceReadHandler } from "./services/server/connect/nextSchedulePresenceReadHandler.js";
 import { createConnectNextScheduleChartReadHandler } from "./services/server/connect/nextScheduleChartReadHandler.js";
@@ -250,6 +251,21 @@ const connectScaleHistory = createConnectScaleHistoryHandlers({ db, auth });
 app.get("/api/v1/connect/next-schedule/history", connectScaleHistory.history);
 app.post("/api/v1/connect/next-schedule/clone-draft", connectScaleHistory.clone);
 app.post('/api/v1/connect/support-draft', createConnectSupportDraftProxy());
+
+// Beta.7 — assistente NestAI (Pro, balde assistant 100/org/mês) e caso
+// direto no Connect. Flags de servidor default OFF
+// (MUSICSCALE_ASSISTANT_NESTAI_ENABLED /
+// MUSICSCALE_ASSISTANT_CONNECT_CASE_ENABLED); fallback determinístico e
+// WhatsApp oficial intactos. A IA nunca executa: só propõe com confirmação.
+const assistantRouteDeps = {
+  db,
+  auth,
+  resolveOrganizationAuthorization,
+  createNestAiClient: createMusicScaleNestAiClient,
+  resolveHubTrial: resolveHubMusicScaleTrialFromDb,
+};
+app.post('/api/v1/assistant/ai', createAssistantAiRoute(assistantRouteDeps));
+app.post('/api/v1/assistant/connect-case', createAssistantConnectCaseRoute(assistantRouteDeps));
 
 const connectNextScheduleRepertoireReadHandler = createConnectNextScheduleRepertoireReadHandler({
   db,

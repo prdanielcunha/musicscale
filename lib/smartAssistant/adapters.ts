@@ -146,3 +146,99 @@ export function nestAiAssistantQuotaGate(params: {
     exhausted: false,
   };
 }
+
+/**
+ * Beta.7 — cliente do endpoint NestAI do assistente.
+ * A ligação real é no servidor (flag MUSICSCALE_ASSISTANT_NESTAI_ENABLED,
+ * gate Pro trial incluído, balde assistant 100/org/mês, aviso 80%, corte
+ * suave). Aqui só chamamos /api/v1/assistant/ai com os headers protegidos
+ * já existentes; em qualquer falha, o determinístico continua mandando.
+ * A IA nunca executa: a resposta só propõe intent/estratégia e a tela
+ * confirma com a pessoa antes de qualquer gravação.
+ */
+export interface AssistantAiClientResult {
+  intent?: string;
+  formationStrategy?: string;
+  confidence?: number;
+  clarifyingQuestion?: string | null;
+  summary?: string;
+  missing?: string[];
+  requiresConfirmation: true;
+  source: 'nestai' | 'deterministic';
+  reason?: string;
+  quota?: { percent: number; warning: boolean; exhausted: boolean };
+}
+
+export async function requestAssistantAi(params: {
+  mode: 'interpret' | 'create';
+  organizationId: string;
+  text: string;
+  route?: string;
+  formationNames?: string[];
+  fetchImpl?: typeof fetch;
+  headersImpl?: () => Promise<Record<string, string>>;
+}): Promise<AssistantAiClientResult> {
+  const fallback: AssistantAiClientResult = {
+    intent: 'unknown', confidence: 0, requiresConfirmation: true,
+    source: 'deterministic', reason: 'assistant_ai_unavailable',
+  };
+  try {
+    const headers = params.headersImpl
+      ? await params.headersImpl()
+      : await (await import('../../services/nestAiBrowser')).nestAiProtectedHeaders();
+    const fetchImpl = params.fetchImpl ?? fetch;
+    const response = await fetchImpl('/api/v1/assistant/ai', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        mode: params.mode, organizationId: params.organizationId,
+        text: params.text.slice(0, 2000),
+        context: {
+          route: params.route || '',
+          formationSummary: (params.formationNames || []).slice(0, 10)
+            .map((name) => ({ name: name.slice(0, 80) })),
+        },
+      }),
+    });
+    if (!response.ok) return fallback;
+    const data = await response.json().catch(() => null);
+    if (!data || data.requiresConfirmation !== true) return fallback;
+    return data as AssistantAiClientResult;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Beta.7 — caso direto no Connect via servidor, atrás de
+ * MUSICSCALE_ASSISTANT_CONNECT_CASE_ENABLED (OFF até o segredo próprio ser
+ * cadastrado nos dois servidores). Falha aqui nunca bloqueia o WhatsApp.
+ */
+export async function requestAssistantConnectCase(params: {
+  organizationId: string; assistantCaseRef: string; summary: string;
+  selectedProblem?: string; route?: string;
+  fetchImpl?: typeof fetch;
+  headersImpl?: () => Promise<Record<string, string>>;
+}): Promise<{ delivered: boolean; reason?: string }> {
+  try {
+    const headers = params.headersImpl
+      ? await params.headersImpl()
+      : await (await import('../../services/nestAiBrowser')).nestAiProtectedHeaders();
+    const fetchImpl = params.fetchImpl ?? fetch;
+    const response = await fetchImpl('/api/v1/assistant/connect-case', {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        organizationId: params.organizationId,
+        assistantCaseRef: params.assistantCaseRef,
+        summary: params.summary.slice(0, 2000),
+        selectedProblem: params.selectedProblem || 'other',
+        route: params.route || '',
+      }),
+    });
+    if (!response.ok) return { delivered: false, reason: 'connect_case_unavailable' };
+    const data = await response.json().catch(() => null);
+    return data && typeof data.delivered === 'boolean'
+      ? data : { delivered: false, reason: 'connect_case_unavailable' };
+  } catch {
+    return { delivered: false, reason: 'connect_case_unavailable' };
+  }
+}
