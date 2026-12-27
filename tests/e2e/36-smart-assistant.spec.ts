@@ -611,6 +611,11 @@ test.describe('motor inteligente logado no emulador', () => {
     await capture(page, project, 'outras-ajudas');
     // Beta.4: assistente liberado para todos os logados, mas métricas e fila
     // de aprendizado são só do administrador global/CEO — líder não vê.
+    await expect(panel.getByText('Criar com inteligência')).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Montar um medley/ })).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Preparar direção ao vivo/ })).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Montar o ensaio/ })).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Convidar integrante/ })).toBeVisible();
     await expect(panel.getByRole('button', { name: /Métricas do assistente/ })).toHaveCount(0);
     await expect(panel.getByRole('button', { name: /Aprendizado/ })).toHaveCount(0);
     await capture(page, project, 'sem-metricas-nao-admin');
