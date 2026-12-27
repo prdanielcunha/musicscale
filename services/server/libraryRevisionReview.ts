@@ -1,3 +1,4 @@
+import { registerLibraryRevisionRestore } from './libraryRevisionRestore.js';
 import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { assertNoRightsRestriction, isRightsRestricted } from './libraryRightsGuard.js';
 import { prepareGlobalRevisionHistory } from './libraryRevisionHistory.js';
@@ -133,6 +134,7 @@ function rightsCurrent(p: any, source: any, target: any) {
 }
 
 export function registerLibraryRevisionReview(app: any, db: any, admin: any, requireRole: any) {
+  registerLibraryRevisionRestore(app, db, admin, requireRole);
   const route = (handler: (req: any, res: any) => Promise<any>) => async (req: any, res: any) => {
     res.setHeader('Cache-Control', 'private, no-store');
     try {

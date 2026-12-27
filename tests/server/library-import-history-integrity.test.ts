@@ -38,7 +38,7 @@ describe('Global revision history', () => {
     expect(tx.create).not.toHaveBeenCalled();
     write();
     expect(tx.create).toHaveBeenCalledWith({id:'3'}, expect.objectContaining({revision:3, digest:sourceSnapshotDigest(song), snapshot:globalRevisionSnapshot(song)}));
-    const existing = { get: async () => ({ exists:true, data: () => ({digest:sourceSnapshotDigest(song)}) }), create: vi.fn() };
+    const existing = { get: async () => ({ exists:true, data: () => ({digest:sourceSnapshotDigest(song),snapshot:globalRevisionSnapshot(song)}) }), create: vi.fn() };
     (await prepareGlobalRevisionHistory(existing, ref, song, 'stamp'))();
     expect(existing.create).not.toHaveBeenCalled();
     await expect(prepareGlobalRevisionHistory({...existing, get:async()=>({exists:true,data:()=>({digest:'different'})})}, ref, song, 'stamp')).rejects.toThrow('HISTORY_CONFLICT');

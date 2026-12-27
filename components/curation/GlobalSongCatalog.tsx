@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
+import LibraryRevisionRestore from './LibraryRevisionRestore';
 
 type SongRow = {
   id: string; title: string; artist: string; key: string; bpm: number | null; revision: number;
@@ -23,6 +24,7 @@ export function GlobalSongCatalog() {
   const [selected, setSelected] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<SongRow | null>(null);
+  const [restoring,setRestoring]=useState<SongRow|null>(null);
   const [relating, setRelating] = useState<{source:SongRow;target:SongRow} | null>(null);
   const [relationKind,setRelationKind]=useState('same_work');
   const [restricting,setRestricting]=useState<SongRow|null>(null);
@@ -222,6 +224,9 @@ export function GlobalSongCatalog() {
         </button>
         <button type="button" onClick={openRelation} disabled={busy || selected.length !== 2}
           className="rounded-lg px-3 py-2 text-xs font-semibold border border-indigo-500 text-indigo-600 dark:text-indigo-300 disabled:opacity-40">{t('curation.relations.link')}</button>
+        {isGlobalAdmin&&<button type="button" disabled={busy||selected.length!==1||!songs.some(song=>song.id===selected[0]&&song.revision>1)}
+          onClick={()=>setRestoring(songs.find(song=>song.id===selected[0])||null)}
+          className="rounded-lg px-3 py-2 text-xs font-semibold border border-indigo-500 text-indigo-600 dark:text-indigo-300 disabled:opacity-40">{t('curation.restore.action')}</button>}
         {isGlobalAdmin&&<button type="button" onClick={openRestriction} disabled={busy||selected.length!==1}
           className="rounded-lg px-3 py-2 text-xs font-semibold border border-amber-500 text-amber-800 dark:text-amber-300 disabled:opacity-40">{t('curation.rights.action')}</button>}
         <button type="button" onClick={() => void archiveSelected()} disabled={busy || !selected.length}
@@ -269,6 +274,8 @@ export function GlobalSongCatalog() {
         onClick={() => void loadPage(true)} className="w-full rounded-lg px-4 py-3 border border-slate-300 dark:border-white/20 text-sm">
         {t('curation.loadMore')}
       </button>}
+      {isGlobalAdmin&&restoring&&<LibraryRevisionRestore key={user?.uid+':'+restoring.id} song={restoring} request={request}
+        onClose={()=>setRestoring(null)} onRestored={()=>{setRestoring(null);setSelected([]);setMessage(t('curation.restore.success'));void loadPage(false);}}/>}
       {restricting&&<div role="dialog" aria-modal="true" aria-label={t('curation.rights.action')} className="fixed inset-0 z-[1000] bg-black/70 flex items-center justify-center p-4">
         <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#1D2029] p-5 space-y-4">
           <h3 className="font-bold text-lg">{t('curation.rights.action')}</h3>

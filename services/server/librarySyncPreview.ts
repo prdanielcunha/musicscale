@@ -6,6 +6,7 @@ import { normalizePublishedRevision } from '../../utils/songDiscovery/musicIdent
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { resolveChordContentSourceKey } from '../../utils/chordEngine.js';
 import { compareLibraryRevisions } from '../../utils/songDiscovery/librarySyncComparison.js';
+import { globalRevisionIntegrityDigest } from './libraryRevisionHistory.js';
 
 const validId=(v:unknown):v is string=>typeof v==='string'&&v.length>0&&v.length<=512&&v!=='.'&&v!=='..'&&!/[\/\x00-\x1f\x7f]/.test(v);
 const validDigest=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -30,7 +31,8 @@ async function loadSyncState(db:any,tx:any,organizationId:string,songId:string){
   if(imported!==latest){
     const prior=await tx.get(globalRef.collection('revisions').doc(String(imported)));
     const record=prior.exists?prior.data():null;
-    if(!record||record.revision!==imported||record.digest!==digest||!record.snapshot)
+    if(!record||record.revision!==imported||record.digest!==digest||!record.snapshot||
+      (record.schemaVersion===2&&record.integrityDigest!==globalRevisionIntegrityDigest(record.snapshot)))
       return {preview:{status:'baseline_missing',importedRevision:imported,latestRevision:latest,fields:[]}};
     base=record.snapshot;
   }
