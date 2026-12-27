@@ -62,11 +62,19 @@ test('repertoire key save survives next and previous; favorites are shared acros
     await expect(reader).toBeHidden();
     // The full suite shares org_a and the repertoire is title-sorted/paginated;
     // search for the fixture instead of assuming it is on the first page.
-    const searchFixture = async () => {
-      await page.locator('input[type="search"]').first().fill('Ensaio tom confirmado E2E');
+    const searchFixture = async (route: '/songs' | '/chords' | '/lyrics') => {
+      // A client-side transition can still render the departing workspace.
+      // Wait for the destination-specific search instead of filling whichever
+      // search input happens to exist first. Assert the default filter state,
+      // so stale filters or a real favorites regression cannot be hidden.
+      const search = page.getByTestId(route.slice(1) + '-catalog-search');
+      await expect(search).toBeVisible({timeout:20_000});
+      await expect(page.getByTestId('favorite-songs-filter')).toHaveAttribute('aria-pressed','false');
+      await search.fill('Ensaio tom confirmado E2E');
+      await expect(search).toHaveValue('Ensaio tom confirmado E2E');
     };
     await page.goto('/songs');
-    await searchFixture();
+    await searchFixture('/songs');
     const favorite = page.getByTestId('favorite-song-'+first.id);
     await expect(favorite).toHaveAttribute('aria-pressed','false',{timeout:20_000});
     await favorite.click();
@@ -74,9 +82,9 @@ test('repertoire key save survives next and previous; favorites are shared acros
     await page.getByTestId('favorite-songs-filter').click();
     await expect(page.getByTestId('song-card-'+first.id)).toBeVisible();
     await expect(page.getByTestId('song-card-'+second.id)).toHaveCount(0);
-    for (const route of ['/chords','/lyrics']) {
+    for (const route of ['/chords','/lyrics'] as const) {
       await page.goto(route);
-      await searchFixture();
+      await searchFixture(route);
       await expect(favorite).toHaveAttribute('aria-pressed','true');
       await page.getByTestId('favorite-songs-filter').click();
       await expect(favorite).toBeVisible();
@@ -85,7 +93,7 @@ test('repertoire key save survives next and previous; favorites are shared acros
     await favorite.click();
     await expect(favorite).toHaveCount(0);
     await page.goto('/songs');
-    await searchFixture();
+    await searchFixture('/songs');
     await expect(favorite).toHaveAttribute('aria-pressed','false',{timeout:20_000});
   } finally {
     const batch = db.batch(); batch.delete(scale); batch.delete(first); batch.delete(second); await batch.commit();
