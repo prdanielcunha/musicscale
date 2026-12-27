@@ -806,6 +806,9 @@ service cloud.firestore {
         preference.data.get('updatedBy','') is string && preference.data.get('updatedBy','').size() > 0;
     }
 
+    match /globalLibraryProvenanceMigrationReceipts/{receiptId} {
+      allow read, write: if false;
+    }
     match /globalLibraryContributionOrigins/{globalSongId} {
       allow read, write: if false;
     }

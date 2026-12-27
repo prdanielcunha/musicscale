@@ -1,6 +1,9 @@
 import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { assertNoRightsRestriction } from './libraryRightsGuard.js';
 import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
+import { publicationRightsRequired, parsePublicationAttestation } from './libraryPublicationAttestation.js';
+import { buildSanitizedSnapshot } from '../../utils/songDiscovery/snapshotSanitizer.js';
+import { makeRefreshedSnapshot } from '../../utils/songDiscovery/pendingCandidateRefresh.js';
 import { ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
 import * as crypto from 'crypto';
 import { compareSongs } from '../../utils/songDiscovery/matcher.js';
@@ -29,6 +32,7 @@ export interface CurationApprovalParams {
     /** Legacy callers are explicitly denied automatic publication. */
     automated?: boolean;
     reviewedSourceDigest?: string;
+    rights?: unknown;
 }
 
 export type CurationErrorCode =
@@ -49,6 +53,7 @@ export type CurationErrorCode =
 | "SOURCE_REVISION_CHANGED"
 | "RIGHTS_RESTRICTION_REVIEW_REQUIRED"
 | "SHARING_NOT_AUTHORIZED"
+| "PUBLICATION_RIGHTS_REQUIRED"
 | "TRANSACTION_FAILED"
 
 | "INTERNAL_CURATION_ROUTE_ERROR";
@@ -308,6 +313,27 @@ export class CurationApprovalService {
                 }
             }
 
+            // Sharing permission is not a publication license. Bind the curator's
+            // attestation to the exact reviewed source and sanitized occurrence.
+            let publicationRights = refreshRights;
+            if (publicationRightsRequired() || params.rights !== undefined || refreshRights) {
+                const selectedSource = sourceSongMap.get(occData.source?.songId);
+                if (!selectedDigest || params.reviewedSourceDigest !== selectedDigest || !selectedSource ||
+                    !occurrencesSnap.docs.some((doc:any)=>doc.id===safeOccurrenceId) ||
+                    occurrencesSnap.docs.some((doc:any)=>!doc.data()?.discovery?.sourceSnapshotDigest) ||
+                    selectedSource.songSnap.data()?.archived || selectedSource.songSnap.data()?.deleted ||
+                    selectedSource.songSnap.data()?.isDraft)
+                    throw new CurationError('SOURCE_REVISION_CHANGED','A origem deve ser conferida novamente antes da publicação.',409);
+                const expectedSnapshot = refreshRights ? makeRefreshedSnapshot(selectedSource.songSnap.data()) :
+                    buildSanitizedSnapshot(selectedSource.songSnap.data());
+                if (sourceSnapshotDigest(snapshot) !== sourceSnapshotDigest({...expectedSnapshot}))
+                    throw new CurationError('SOURCE_REVISION_CHANGED','O conteúdo da ocorrência não corresponde à origem analisada.',409);
+                if (!refreshRights) {
+                    try { publicationRights = parsePublicationAttestation(params.rights); }
+                    catch { throw new CurationError('PUBLICATION_RIGHTS_REQUIRED','Confirme os direitos de publicação global e informe a evidência conferida.',409); }
+                }
+            }
+
             // === PHASE 2: WRITES ===
             const globalSongRef = db.collection('globalSongs').doc();
 
@@ -355,9 +381,15 @@ export class CurationApprovalService {
                 ...buildGlobalSongSearchFields(newGlobalSong),
                 musicIdentity: ensureMusicIdentity(globalSongRef.id, newGlobalSong),
                 revision: 1,
-                ...(refreshRights ? {rightsStatus:'authorized',rightsValidUntil:refreshRights.validUntil} : {}),
+                ...(publicationRights ? {rightsStatus:'authorized',rightsValidUntil:publicationRights.validUntil} : {}),
             };
             t.set(globalSongRef, indexedGlobalSong);
+            if (publicationRights) t.set(db.collection('globalLibraryRightsGrants').doc(globalSongRef.id), {
+                globalSongId:globalSongRef.id, scope:'global_publication', status:'authorized',
+                basis:publicationRights.basis,evidenceRef:publicationRights.evidenceRef,
+                actorUid:safeUid,validUntil:null,sourceDigest:selectedDigest,
+                publishedDigest:sourceSnapshotDigest(indexedGlobalSong),createdAt:admin.firestore.FieldValue.serverTimestamp()
+            });
             // Public catalog documents are readable by all authenticated tenants.
             // Preserve provenance for authorized curation in a server-only record.
             t.set(db.collection('globalLibraryContributionOrigins').doc(globalSongRef.id),{

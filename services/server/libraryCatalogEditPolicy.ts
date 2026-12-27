@@ -5,7 +5,7 @@ const TEXT_LIMITS: Record<string, number> = {title:250,artist:250,key:30,lyrics:
 
 export function parseCatalogEdit(input: any) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('INVALID_FIELDS');
-  const { expectedRevision, ...body } = input;
+  const { expectedRevision, rights, ...body } = input;
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1) throw new Error('INVALID_REVISION');
   if (!Object.keys(body).length) throw new Error('INVALID_FIELDS');
   for (const [field,value] of Object.entries(body)) {
@@ -20,7 +20,7 @@ export function parseCatalogEdit(input: any) {
       if (typeof value !== 'string' || !FRESHNESS.has(value)) throw new Error('INVALID_FRESHNESS');
     } else throw new Error('INVALID_FIELDS');
   }
-  return {expectedRevision: expectedRevision as number, body};
+  return {expectedRevision: expectedRevision as number, body, ...(rights!==undefined?{rights}:{})};
 }
 
 export function assertCatalogEditable(prior: any, expectedRevision: number) {

@@ -1,3 +1,4 @@
+import {PublicationAttestation,emptyPublicationEvidence,validPublicationEvidence} from './PublicationAttestation';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
@@ -24,6 +25,9 @@ export function GlobalSongCatalog() {
   const [selected, setSelected] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<SongRow | null>(null);
+  const [editEvidence,setEditEvidence]=useState(emptyPublicationEvidence);
+  const priorEdit=songs.find(s=>s.id===editing?.id);
+  const needsEditRights=!!editing&&!!priorEdit&&(['title','artist','key','lyrics','chords'] as const).some(field=>editing[field]!==priorEdit[field]);
   const [restoring,setRestoring]=useState<SongRow|null>(null);
   const [relating, setRelating] = useState<{source:SongRow;target:SongRow} | null>(null);
   const [relationKind,setRelationKind]=useState('same_work');
@@ -178,7 +182,7 @@ export function GlobalSongCatalog() {
     finally{setBusy(false);}
   }
   async function saveEdit() {
-    if (!editing || busy) return;
+    if (!editing || busy || (needsEditRights&&!validPublicationEvidence(editEvidence))) return;
     setBusy(true);
     setError('');
     try {
@@ -186,7 +190,8 @@ export function GlobalSongCatalog() {
         method: 'PATCH',
         body: JSON.stringify({
           expectedRevision: editing.revision, title: editing.title, artist: editing.artist, key: editing.key,
-          bpm: editing.bpm, lyrics: editing.lyrics, chords: editing.chords
+          bpm: editing.bpm, lyrics: editing.lyrics, chords: editing.chords,
+          ...(needsEditRights?{rights:{...editEvidence,evidenceRef:editEvidence.evidenceRef.trim()}}:{})
         })
       });
       setEditing(null);
@@ -258,7 +263,7 @@ export function GlobalSongCatalog() {
                 {' · '}{song.addedAt ? new Date(song.addedAt).toLocaleString(locale) : '—'}
               </p>
             </div>
-            <button type="button" disabled={busy} onClick={() => setEditing(song)}
+            <button type="button" disabled={busy} onClick={() => {setEditEvidence(emptyPublicationEvidence());setEditing(song);}}
               className="rounded-lg px-3 py-2 border border-slate-300 dark:border-white/20 text-sm">
               {t('curation.added.edit')}
             </button>
@@ -327,7 +332,7 @@ export function GlobalSongCatalog() {
             {(['title', 'artist', 'key'] as const).map(field => (
               <label key={field} className="block text-sm space-y-1">
                 <span>{t('curation.added.' + field)}</span>
-                <input value={editing[field]} onChange={e => setEditing({ ...editing, [field]: e.target.value })}
+                <input value={editing[field]} onChange={e => {setEditEvidence(v=>({...v,confirmedRights:false}));setEditing({ ...editing, [field]: e.target.value });}}
                   className="w-full rounded-lg border border-slate-300 dark:border-white/20 bg-transparent p-2" />
               </label>
             ))}
@@ -341,16 +346,17 @@ export function GlobalSongCatalog() {
               <label key={field} className="block text-sm space-y-1">
                 <span>{t('curation.added.' + field)}</span>
                 <textarea rows={6} value={editing[field]}
-                  onChange={e => setEditing({ ...editing, [field]: e.target.value })}
+                  onChange={e => {setEditEvidence(v=>({...v,confirmedRights:false}));setEditing({ ...editing, [field]: e.target.value });}}
                   className="w-full rounded-lg border border-slate-300 dark:border-white/20 bg-transparent p-2" />
               </label>
             ))}
+            {needsEditRights&&<PublicationAttestation value={editEvidence} onChange={setEditEvidence}/>}
             <div className="flex justify-end gap-2">
               <button type="button" disabled={busy} onClick={() => setEditing(null)}
                 className="rounded-lg px-4 py-2 border border-slate-300 dark:border-white/20">
                 {t('curation.added.cancel')}
               </button>
-              <button type="button" disabled={busy} onClick={() => void saveEdit()}
+              <button type="button" disabled={busy||(needsEditRights&&!validPublicationEvidence(editEvidence))} onClick={() => void saveEdit()}
                 className="rounded-lg px-4 py-2 bg-indigo-600 text-white font-semibold">
                 {t('curation.added.save')}
               </button>

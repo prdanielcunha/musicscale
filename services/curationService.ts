@@ -266,7 +266,18 @@ export const curationService = {
         return result;
     },
 
-    async approveAsNew(candidateId: string, occurrenceId: string, idempotencyKey: string, reviewedSourceDigest?: string) {
+    async reconcileLegacyCandidate(candidateId:string,planToken?:string){
+        const token=await auth.currentUser?.getIdToken();
+        if(!token)throw Error('AUTH_REQUIRED');
+        const response=await fetch('/api/curation/candidates/'+encodeURIComponent(candidateId)+'/reconcile-legacy',{
+            method:planToken?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+            ...(planToken?{body:JSON.stringify({planToken})}:{})});
+        const result=await response.json();
+        if(!response.ok)throw Error(result.error||'RECONCILIATION_FAILED');
+        return result;
+    },
+
+    async approveAsNew(candidateId: string, occurrenceId: string, idempotencyKey: string, reviewedSourceDigest?: string, rights?: {basis:string;evidenceRef:string;confirmedRights:boolean}) {
         const token = await auth.currentUser?.getIdToken();
         if (!token) throw new Error("Usuário não autenticado");
 
@@ -276,7 +287,7 @@ export const curationService = {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify({ candidateId, occurrenceId, idempotencyKey, reviewedSourceDigest })
+            body: JSON.stringify({ candidateId, occurrenceId, idempotencyKey, reviewedSourceDigest, rights })
         });
 
         const data = await response.json();

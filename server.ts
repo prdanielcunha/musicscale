@@ -1,3 +1,5 @@
+import {registerLibraryLegacyCandidateReconciliation} from './services/server/libraryLegacyCandidateReconciliation.js';
+import {registerLibraryProvenanceMigration} from './services/server/libraryProvenanceMigration.js';
 import { registerScaleReaderMigration } from './services/server/scale/scaleReaderMigration.js';
 import { registerScaleReaderRevisionRoute } from './services/server/scale/scaleReaderRevisionRoute.js';
 import { sourceSnapshotDigest } from './utils/songDiscovery/sourceRevisionFingerprint.js';
@@ -4763,6 +4765,8 @@ app.post(
   registerGlobalCurationCatalog(app, db, admin, requireEcosystemRole);
   registerLibraryRevisionReview(app, db, admin, requireEcosystemRole);
   registerLibraryIdentityMigrationDiagnostic(app, db, admin, requireEcosystemRole);
+  registerLibraryProvenanceMigration(app, db, admin, requireEcosystemRole);
+  registerLibraryLegacyCandidateReconciliation(app, db, admin, requireEcosystemRole);
   registerLibraryWorkRelations(app, db, admin, requireEcosystemRole);
   registerPendingCandidateRefresh(app, db, admin, requireEcosystemRole);
   registerLibraryRightsRestriction(app, db, admin, requireEcosystemRole);

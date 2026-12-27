@@ -582,6 +582,27 @@ describe('CurationApprovalService', () => {
         expect(myT.sets.length).toBe(0);
         expect(myT.updates.length).toBe(0);
     });
+    it.each(['missing','mismatch','authorized'] as const)('requires exact publication authorization: %s',async mode=>{
+        vi.stubEnv('MUSICSCALE_LIBRARY_REVISION_PUBLICATION_ENABLED','true');
+        try {
+            const source={organizationId:'org1',title:'T',artist:'Artist',lyrics:'Original'};
+            const digest=sourceSnapshotDigest(source);
+            const occurrence={snapshot:{title:'T',artist:'Artist',lyrics:mode==='mismatch'?'Changed':'Original'},source:{organizationId:'org1',songId:'song1'},discovery:{sourceSnapshotDigest:digest}};
+            myT.registerDocument('globalLibraryCandidates/c1',{exists:true,data:()=>stdCandidate});
+            myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1',{exists:true,data:()=>occurrence});
+            myT.registerQuery('globalLibraryCandidates/c1/occurrences',[{id:'o1',data:()=>occurrence}]);
+            myT.registerDocument('songs/song1',{exists:true,data:()=>source});
+            const params={...defaultParams,reviewedSourceDigest:digest,...(mode==='missing'?{}:{rights:{basis:'license',evidenceRef:'verified-1',confirmedRights:true}})};
+            if(mode==='authorized'){
+                const result=await service.approve(params);
+                const grant=myT.sets.find(s=>s.ref.path==='globalLibraryRightsGrants/'+result.globalSongId);
+                expect(grant?.data).toMatchObject({sourceDigest:digest,status:'authorized',evidenceRef:'verified-1',validUntil:null});
+            }else{
+                await expect(service.approve(params)).rejects.toMatchObject({code:mode==='missing'?'PUBLICATION_RIGHTS_REQUIRED':'SOURCE_REVISION_CHANGED'});
+                expect(myT.sets).toHaveLength(0);expect(myT.updates).toHaveLength(0);
+            }
+        }finally{vi.unstubAllEnvs();}
+    });
     it('30. source song válido e atualização correta (Req 12.12)', async () => {
         myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });
         myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1', { exists: true, data: () => stdOccurrence });

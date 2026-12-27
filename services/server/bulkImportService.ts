@@ -1,3 +1,4 @@
+import {publicationRightsRequired} from './libraryPublicationAttestation.js';
 import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { assertNoRightsRestriction, isRightsRestricted } from './libraryRightsGuard.js';
 import { ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
@@ -86,7 +87,7 @@ export async function preVerifyCandidates(db: Firestore, target: string, candida
 
         const data = candDoc.data()!;
         
-        if (requiresIndividualReview(data) || !isBulkImportEligibleCandidate(data)) {
+        if (publicationRightsRequired() || requiresIndividualReview(data) || !isBulkImportEligibleCandidate(data)) {
             results.push({ candidateId: candId, title: data.title || '', artist: data.artist || '',
                 sourceOrganizationName: '', state: 'invalid_candidate',
                 reason: 'Revisão individual obrigatória para esta candidata.' });
@@ -162,7 +163,7 @@ export async function bulkImportCandidates(db: Firestore, candidateIds: string[]
                     };
                 }
 
-                if (requiresIndividualReview(data) || !isBulkImportEligibleCandidate(data)) {
+                if (publicationRightsRequired() || requiresIndividualReview(data) || !isBulkImportEligibleCandidate(data)) {
                     return { id: candId, status: 'ignored', reason: 'INDIVIDUAL_REVIEW_REQUIRED' };
                 }
 

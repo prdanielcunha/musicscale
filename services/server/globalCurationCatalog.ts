@@ -1,3 +1,5 @@
+import {publicationRightsRequired,parsePublicationAttestation} from './libraryPublicationAttestation.js';
+import {sourceSnapshotDigest} from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { assertNoRightsRestriction } from './libraryRightsGuard.js';
 import { relationReviewToken } from './libraryWorkRelations.js';
 import { parseCatalogEdit, assertCatalogEditable, parseCatalogMetadata } from './libraryCatalogEditPolicy.js';
@@ -104,11 +106,17 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
           String(prior.normalizedTitle || '') + '|' + previousArtistNames.join('|')));
         const oldUniqueSnap = oldUniqueKey.id !== uniqueKey.id ? await tx.get(oldUniqueKey) : null;
         const changedFields = changedPublishedFields(prior, updated);
+        // Fresh authorization for edited content. Metadata-only edits do not
+        // constitute a rights grant or remove a prior restriction.
+        const substantive = changedFields.some(field=>!['language','bpm'].includes(field));
+        const rights = substantive && (publicationRightsRequired() || parsed.rights !== undefined)
+          ? parsePublicationAttestation(parsed.rights) : null;
         const previousRevision = normalizePublishedRevision(prior.revision);
         const revision = previousRevision + (changedFields.length ? 1 : 0);
         const writeHistory = changedFields.length ? await prepareGlobalRevisionHistory(tx, ref, prior, admin.firestore.FieldValue.serverTimestamp()) : () => {};
         const patch = {
           ...body,
+          ...(rights?{rightsStatus:'authorized',rightsValidUntil:null}:{}),
           ...(['chords','key','originalKey'].some(field=>prior[field]!==updated[field])?{chordContentKey:null}:{}),
           ...(freshnessStatus !== undefined ? { freshness: { ...(prior.freshness || {}), status: freshnessStatus, source: 'manual', manualResetAt: new Date().toISOString() } } : {}),
           musicIdentity: ensureMusicIdentity(ref.id, updated),
@@ -125,6 +133,11 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
         const logRef = db.collection('globalCurationAudit').doc();
         writeHistory();
         tx.update(ref, patch);
+        if(rights) tx.set(db.collection('globalLibraryRightsGrants').doc(ref.id).collection('revisions').doc(String(revision)),{
+          ...rights,globalSongId:ref.id,actorUid,previousRevision,revision,
+          sourceDigest:sourceSnapshotDigest(prior),publishedDigest:sourceSnapshotDigest(updated),
+          createdAt:admin.firestore.FieldValue.serverTimestamp()
+        });
         tx.set(uniqueKey, { globalSongId: ref.id, updatedBy: actorUid,
           updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
         if (oldUniqueSnap?.exists && oldUniqueSnap.data()?.globalSongId === ref.id) {
@@ -137,7 +150,7 @@ export function registerGlobalCurationCatalog(app: any, db: any, admin: any, req
       });
       return res.json({ success: true });
     } catch (err: any) {
-      if (['SONG_NOT_EDITABLE', 'DUPLICATE_GLOBAL_SONG', 'MISSING_TITLE', 'HISTORY_CONFLICT', 'GLOBAL_REVISION_CHANGED', 'RIGHTS_RESTRICTION_REVIEW_REQUIRED'].includes(err?.message))
+      if (['SONG_NOT_EDITABLE', 'DUPLICATE_GLOBAL_SONG', 'MISSING_TITLE', 'HISTORY_CONFLICT', 'GLOBAL_REVISION_CHANGED', 'RIGHTS_RESTRICTION_REVIEW_REQUIRED','PUBLICATION_RIGHTS_REQUIRED'].includes(err?.message))
         return res.status(409).json({ error: err.message });
       console.error('[CurationCatalog] update failed', err);
       return res.status(500).json({ error: 'GLOBAL_SONG_UPDATE_FAILED' });

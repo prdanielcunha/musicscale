@@ -185,6 +185,7 @@ export default function CurationPage() {
 
   const processPendingSelected = async (action: 'approve' | 'reject') => {
     if (!selectedCandidateIds.length || pendingBulkBusy) return;
+    if(action==='approve'){setPendingBulkStatus(t('curation.publication.individualReview'));openDetails(selectedCandidateIds[0]);return;}
     if (!window.confirm(t('curation.bulkReview.confirmSelected', {
       count: selectedCandidateIds.length, action: t('curation.bulkReview.' + action)
     }))) return;
@@ -193,6 +194,7 @@ export default function CurationPage() {
 
   const processPendingAll = async (action: 'approve' | 'reject') => {
     if (pendingBulkBusy) return;
+    if(action==='approve'){setPendingBulkStatus(t('curation.publication.individualReview'));return;}
     const word = t('curation.bulkReview.confirmWord');
     if (window.prompt(t('curation.bulkReview.confirmAll', {
       action: t('curation.bulkReview.' + action), word
