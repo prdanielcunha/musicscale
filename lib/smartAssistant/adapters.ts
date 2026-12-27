@@ -61,3 +61,39 @@ export async function requestNestAiSuggestion(
 ): Promise<NestAiSuggestionResult> {
   return { suggestion: null, reason: 'nestai_budget_not_approved' };
 }
+
+/**
+ * NestAI de criação (beta.5) — adaptador nomeado e DESLIGADO.
+ *
+ * Hoje não existe tarefa NestAI de assistente/criação (as existentes são
+ * importação/cifras/sugestões/setlist/changelog), não há chave no MusicScale
+ * (token vem do Hub) e o modo é FREE_ONLY: custo monetário zero, mas cota
+ * gratuita compartilhada — e o plano Pro ainda não tem teto mensal.
+ * Criação manual/determinística (esta beta) é para todos; IA é Pro.
+ *
+ * Para ligar, falta (fora desta entrega, sem custo novo agora):
+ * 1) tarefa nova `assistant.create` no repo NestAI + endpoint no servidor;
+ * 2) gate Pro no servidor (entitlement), nunca só na tela;
+ * 3) medidor de cota por organização/mês com teto aprovado por Daniel
+ *    (constantes abaixo são o desenho; teto null = não ligar);
+ * 4) teste ponta a ponta sem segredo no cliente.
+ */
+export const NESTAI_CREATE_TASK = 'assistant.create' as const;
+export const NESTAI_CREATE_ENABLED = false;
+export const NESTAI_CREATE_REQUIRES_PLAN = 'pro' as const;
+/** Teto mensal de chamadas por organização; null = sem teto aprovado, não ligar. */
+export const NESTAI_CREATE_MONTHLY_QUOTA_CAP: number | null = null;
+export const NESTAI_CREATE_FREE_ONLY = true;
+
+export function nestAiCreateGate(plan: string | undefined): {
+  enabled: false;
+  reason: 'nestai_create_task_missing' | 'nestai_quota_cap_not_approved' | 'pro_plan_required';
+} {
+  if ((plan || '').toLowerCase() !== NESTAI_CREATE_REQUIRES_PLAN) {
+    return { enabled: false, reason: 'pro_plan_required' };
+  }
+  if (NESTAI_CREATE_MONTHLY_QUOTA_CAP === null) {
+    return { enabled: false, reason: 'nestai_quota_cap_not_approved' };
+  }
+  return { enabled: false, reason: 'nestai_create_task_missing' };
+}

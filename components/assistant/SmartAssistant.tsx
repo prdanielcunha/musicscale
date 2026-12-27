@@ -5,7 +5,11 @@ import { ArrowUp, Bell, CalendarPlus, CalendarSearch, CheckCircle2, ClipboardPas
 import { useAuth } from '../../contexts/AuthContext';
 import { useMusic } from '../../contexts/MusicDataContext';
 import { useOptionalApi } from '../../contexts/ApiContext';
-import type { BandScale, EventAssignmentResponse, FixedBandScale, Instrument, Scale, Song, UserProfile } from '../../types';
+import type { BandScale, EventAssignmentResponse, EventType, FixedBandScale, Instrument, Location, Scale, Song, UserProfile } from '../../types';
+import { CreateStudioPanel, type CreateMode, type CreateStudioActions } from './CreateStudioPanel';
+import { detectPastedSongIntent, parseCreateScaleRequest } from '../../lib/smartAssistant/createStudio';
+import { useModals } from '../../contexts/ModalContext';
+import { useMusicScaleFeature } from '../../hooks/useMusicScaleEntitlements';
 import { addDoc, collection, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, where } from 'firebase/firestore';
 import { db } from '../../services/firebase';
 import { useFeatureFlag } from '../../hooks/useFeatureFlag';
@@ -117,6 +121,7 @@ type Step =
   | 'discover'
   | 'guideTopic'
   | 'metrics'
+  | 'create'
   | 'message';
 
 export interface SmartAssistantExpandedActions {
@@ -144,11 +149,17 @@ export interface SmartAssistantShellProps {
   responsesByScaleId?: Record<string, EventAssignmentResponse[]>;
   planInfo?: { plan: string; status: string; trialEndsAt?: string | null };
   expandedActions?: SmartAssistantExpandedActions;
+  eventTypes?: EventType[];
+  locations?: Location[];
+  createActions?: CreateStudioActions;
   onNavigate: (path: string) => void;
   onAfterAction?: () => void;
   /** Métricas, fila de aprendizado e exportação: só administrador global/CEO. */
   canViewMetrics?: boolean;
   initialOpen?: boolean;
+  /** Importador por IA já existente no app (gate Pro/cota dele). */
+  onOpenAiImport?: () => void;
+  aiImportAllowed?: boolean;
 }
 
 export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
@@ -166,10 +177,15 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   responsesByScaleId = {},
   planInfo,
   expandedActions,
+  eventTypes = [],
+  locations = [],
+  createActions,
   onNavigate,
   onAfterAction,
   canViewMetrics = false,
   initialOpen = false,
+  onOpenAiImport,
+  aiImportAllowed = false,
 }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(initialOpen);
@@ -210,6 +226,8 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   const [feedbackGiven, setFeedbackGiven] = useState<boolean | undefined>();
   const [whatsAppMessage, setWhatsAppMessage] = useState('');
   const [showMoreHelps, setShowMoreHelps] = useState(false);
+  const [createMode, setCreateMode] = useState<CreateMode>('scale');
+  const [createInitialText, setCreateInitialText] = useState('');
   const [metricsDays, setMetricsDays] = useState<7 | 30>(30);
   const [metricsEvents, setMetricsEvents] = useState<AssistantCaseEvent[] | null>(null);
   const [metricsError, setMetricsError] = useState(false);
@@ -526,6 +544,10 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
       case 'alerts': return { title: t('smartAssistant.topicAlerts'), hint: alerts.length ? `${alerts.length}` : t('smartAssistant.topicAlertsHint') };
       case 'plan': return { title: t('smartAssistant.topicPlan'), hint: t('smartAssistant.topicPlanHint') };
       case 'learning': return { title: t('smartAssistant.topicLearning'), hint: t('smartAssistant.topicLearningHint') };
+      case 'create_scale_event': return { title: t('smartAssistant.createProblemCreateScaleEvent'), hint: t('smartAssistant.createScaleShortcutHint') };
+      case 'create_fixed_formation': return { title: t('smartAssistant.createProblemCreateFixed'), hint: t('smartAssistant.createOptionFromScratchHint') };
+      case 'create_song': return { title: t('smartAssistant.createProblemCreateSong'), hint: t('smartAssistant.createSongShortcutHint') };
+      case 'suggest_songs': return { title: t('smartAssistant.createProblemSuggestSongs'), hint: t('smartAssistant.suggestSongsShortcutHint') };
       case 'create_scale':
       case 'permissions_roles':
       case 'import_chart':
@@ -652,6 +674,23 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
     });
     const problem = summary.selectedProblem;
     setRequestText(text);
+    const createIntent = parseCreateScaleRequest(text);
+    const isCreateProblem = problem === 'create_scale_event' || problem === 'create_fixed_formation'
+      || problem === 'create_song' || problem === 'suggest_songs'
+      || (createIntent.wantsScale && createIntent.assignments.length > 0);
+    if (isCreateProblem) {
+      const mode: CreateMode = problem === 'create_song' ? 'song'
+        : problem === 'suggest_songs' ? 'suggest' : 'scale';
+      const problemId = problem === 'create_song' || problem === 'suggest_songs'
+        || problem === 'create_fixed_formation' ? problem : 'create_scale_event';
+      setSelectedProblem(problemId);
+      setCreateMode(mode);
+      setCreateInitialText(text);
+      // Resumo minimizado: sem nomes de pessoas no banco de dúvidas.
+      logCase('case_started', { problemId, summary: problemId });
+      setStep('create');
+      return;
+    }
     logCase('case_started', { problemId: problem === 'other' ? undefined : problem, summary: text.trim() || undefined });
     if (problem === 'presence') { setStep('presence'); return; }
     if (problem === 'invite') { setStep('invite'); return; }
@@ -1048,11 +1087,85 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                 </button>
               </div>
             )}
+            {(() => {
+              const intent = text.trim() ? detectPastedSongIntent(text, songs) : null;
+              if (!intent) return null;
+              const existing = intent.existing[0];
+              return (
+                <div className="rounded-2xl border border-cyan-400/40 bg-cyan-500/[0.06] p-3">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    {t('smartAssistant.pastedChordAsk')}
+                  </p>
+                  {existing && (
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      {t('smartAssistant.pastedChordExisting', { title: existing.title })}
+                    </p>
+                  )}
+                  <div className="mt-2 grid grid-cols-1 gap-2">
+                    <button
+                      type="button"
+                      className="w-full rounded-2xl bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-600 px-4 py-3 text-sm font-black text-white"
+                      onClick={() => {
+                        setSelectedProblem('create_song');
+                        setCreateMode('song');
+                        setCreateInitialText(text);
+                        setFeedbackGiven(undefined);
+                        logCase('case_started', { problemId: 'create_song', entryChannel: 'paste', summary: 'create_song' });
+                        setStep('create');
+                      }}
+                    >
+                      {existing
+                        ? t('smartAssistant.pastedChordCreateOrUpdate')
+                        : t('smartAssistant.pastedChordCreate')}
+                    </button>
+                    <button
+                      type="button"
+                      className="w-full rounded-2xl border border-slate-200 px-4 py-2.5 text-sm font-bold dark:border-white/10"
+                      onClick={() => setText('')}
+                    >
+                      {t('smartAssistant.pastedChordDismiss')}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
             {inputNotice && (
               <p role="status" aria-live="polite" className="rounded-2xl bg-indigo-50 p-3 text-sm leading-relaxed text-indigo-900 dark:bg-indigo-500/10 dark:text-indigo-100">
                 {inputNotice}
               </p>
             )}
+            <div className="rounded-[20px] border border-cyan-400/25 bg-gradient-to-br from-fuchsia-500/[0.07] via-indigo-500/[0.07] to-cyan-500/[0.07] p-3">
+              <p className="text-sm font-black text-slate-900 dark:text-white">{t('smartAssistant.createDoorTitle')}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{t('smartAssistant.createDoorHint')}</p>
+              <div className="mt-3 grid grid-cols-1 gap-2" role="group" aria-label={t('smartAssistant.createDoorTitle')}>
+                {([
+                  { mode: 'scale' as CreateMode, problem: 'create_scale_event' as AssistantProblemId, title: t('smartAssistant.createScaleShortcut'), hint: t('smartAssistant.createScaleShortcutHint'), Icon: CalendarPlus },
+                  { mode: 'song' as CreateMode, problem: 'create_song' as AssistantProblemId, title: t('smartAssistant.createSongShortcut'), hint: t('smartAssistant.createSongShortcutHint'), Icon: Music2 },
+                  { mode: 'suggest' as CreateMode, problem: 'suggest_songs' as AssistantProblemId, title: t('smartAssistant.suggestSongsShortcut'), hint: t('smartAssistant.suggestSongsShortcutHint'), Icon: Sparkles },
+                  { mode: 'guide' as CreateMode, problem: 'create_scale_event' as AssistantProblemId, title: t('smartAssistant.createLostShortcut'), hint: t('smartAssistant.createLostHint'), Icon: HelpCircle },
+                ]).map(({ mode, problem, title, hint, Icon }) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => {
+                      setSelectedProblem(problem);
+                      setCreateMode(mode);
+                      setCreateInitialText(text);
+                      setFeedbackGiven(undefined);
+                      logCase('case_started', { problemId: problem, entryChannel: 'problem_phrase', summary: problem });
+                      setStep('create');
+                    }}
+                    className="flex min-h-[52px] items-center gap-3 rounded-2xl border border-slate-200 bg-white/70 px-4 py-2.5 text-left transition hover:border-cyan-400/60 dark:border-white/10 dark:bg-white/[0.04]"
+                  >
+                    <Icon className="h-5 w-5 flex-none text-cyan-500" aria-hidden />
+                    <span>
+                      <span className="block text-sm font-bold text-slate-900 dark:text-white">{title}</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{hint}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
             <p className="pt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{t('smartAssistant.easyTitle')}</p>
             <div className="grid grid-cols-1 gap-2" role="group" aria-label={t('smartAssistant.easyTitle')}>
               {rankProblemsByUsage(
@@ -1188,6 +1301,39 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
             >
               {t('smartAssistant.start')}
             </button>
+          </>
+        )}
+
+        {step === 'create' && (
+          <>
+            <CreateStudioPanel
+              key={`${createMode}-${createInitialText}`}
+              mode={createMode}
+              initialText={createInitialText}
+              organizationId={context.organizationId}
+              canManageScales={context.canManageScales}
+              canManageMembers={context.canManageMembers}
+              canManageSongs={!!context.canManageSongs}
+              users={users}
+              instruments={instruments}
+              formations={formations}
+              scales={scales}
+              bandScales={bandScales}
+              songs={songs}
+              eventTypes={eventTypes}
+              locations={locations}
+              responsesByScaleId={responsesByScaleId}
+              actions={createActions}
+              onLog={(problemId, actionExecuted) => logCase(
+                actionExecuted ? 'resolved' : 'case_started',
+                { problemId, summary: problemId, actionExecuted },
+              )}
+              onBack={() => setStep('ask')}
+              onAfterAction={onAfterAction}
+              onOpenAiImport={onOpenAiImport}
+              aiImportAllowed={aiImportAllowed}
+            />
+            {feedbackBlock}
           </>
         )}
 
@@ -1805,11 +1951,13 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
 const SmartAssistant: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, userProfile, permissions, effectiveOrganizationId, effectiveOrganizationName, entitlements, subscription, isGlobalAdmin } = useAuth();
+  const { user, userProfile, permissions, effectiveOrganizationId, effectiveOrganizationName, entitlements, subscription, isGlobalAdmin, organization } = useAuth();
   const { t } = useTranslation();
-  const { allUsers, instruments, fixedBandScales, scales, bandScales, songs, refreshData } = useMusic();
+  const { allUsers, instruments, fixedBandScales, scales, bandScales, songs, eventTypes, locations, refreshData } = useMusic();
   const api = useOptionalApi();
   const responsesEnabled = useFeatureFlag('musicscale.scaleResponsesV1');
+  const { openAiSongImport } = useModals();
+  const aiImportAllowed = useMusicScaleFeature('aiImport');
   const [responsesByScaleId, setResponsesByScaleId] = useState<Record<string, EventAssignmentResponse[]>>({});
 
   const nextScale = useMemo(() => scales
@@ -1895,9 +2043,92 @@ const SmartAssistant: React.FC = () => {
         },
         listBandScales: () => api.bandScales.list(),
       }}
+      eventTypes={eventTypes}
+      locations={locations}
+      createActions={{
+        createFixedFormation: async (name, assignments) =>
+          api.fixedBandScales.create({ name, assignments }),
+        listFixedFormations: () => api.fixedBandScales.list(),
+        createBandSnapshot: async (input) => {
+          const snapshot = {
+            date: input.date,
+            time: input.time,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo',
+            observations: '',
+            eventTypeId: input.eventTypeId,
+            locationId: input.locationId,
+            eventNameId: input.eventNameId ?? null,
+            musicScaleId: null,
+            assignments: input.assignments,
+          };
+          const commandEnabled = (organization as { featureFlags?: Record<string, unknown>; features?: Record<string, unknown> } | null)
+            ?.featureFlags?.['musicscale.bandScaleCommandApiV1'] === true
+            || (organization as { features?: Record<string, unknown> } | null)
+              ?.features?.['musicscale.bandScaleCommandApiV1'] === true;
+          if (commandEnabled) {
+            const result = await api.bandScaleCommands.create(
+              snapshot, window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`,
+            );
+            return result.scaleId as string;
+          }
+          return api.bandScales.create(snapshot);
+        },
+        createScaleDraft: async (input) => api.scales.create({
+          date: input.date,
+          time: input.time,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo',
+          eventTypeId: input.eventTypeId,
+          locationId: input.locationId,
+          eventNameId: input.eventNameId ?? null,
+          observations: '',
+          songIds: input.songIds,
+          status: 'draft',
+          bandScaleId: input.bandScaleId,
+        }),
+        linkScales: (scaleId, bandScaleId) => api.linkScales(scaleId, bandScaleId),
+        getScale: (scaleId) => api.scales.getById(scaleId),
+        getBandScale: (bandScaleId) => api.bandScales.getById(bandScaleId),
+        updateUserSpecialties: async (uid, specialtyIds) => {
+          await api.users.update(uid, { specialtyIds });
+        },
+        listUsers: () => api.users.list(),
+        updateSong: async (songId, patch) => { await api.songs.update(songId, patch); },
+        getSong: (songId) => api.songs.getById(songId),
+        createSong: async (draft) => api.songs.create({
+          title: draft.title,
+          artist: draft.artist,
+          key: draft.key,
+          originalKey: draft.key || undefined,
+          status: 'active',
+          tagIds: [],
+          lyrics: draft.lyrics,
+          chords: draft.chords,
+          chordsUrl: '',
+          videoUrl: '',
+          lastPlayed: null,
+        }),
+        publishScale: async (scaleId, bandScaleId) => {
+          const scale = await api.scales.getById(scaleId);
+          await api.musicScaleCommands.publish(scaleId, {
+            scalePatch: {
+              date: scale?.date,
+              time: scale?.time ?? null,
+              timeZone: scale?.timeZone,
+              eventTypeId: scale?.eventTypeId,
+              locationId: scale?.locationId,
+              eventNameId: scale?.eventNameId ?? null,
+              observations: scale?.observations || '',
+              songIds: scale?.songIds || [],
+              bandScaleId,
+            },
+          }, window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`);
+        },
+      }}
       onNavigate={(path) => navigate(path)}
       onAfterAction={() => { void refreshData(); }}
       canViewMetrics={canViewSmartAssistantMetrics({ isGlobalAdmin })}
+      onOpenAiImport={openAiSongImport}
+      aiImportAllowed={aiImportAllowed}
     />
   );
 };
