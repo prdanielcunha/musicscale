@@ -73,6 +73,8 @@ export function createCurationApprovalHttpHandler(deps: { db: any, admin: any, l
                 candidateId: safeCandidateId,
                 occurrenceId: safeOccurrenceId,
                 idempotencyKey: safeIdempotencyKey,
+                ...(typeof req.body?.reviewedSourceDigest === 'string' ? {reviewedSourceDigest:req.body.reviewedSourceDigest} : {}),
+                rights:req.body?.rights,
                 decodedToken
             });
             

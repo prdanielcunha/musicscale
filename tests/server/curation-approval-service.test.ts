@@ -1,3 +1,5 @@
+import { rightsRestrictionKeys } from '../../services/server/libraryRightsGuard.js';
+import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CurationApprovalService, CurationError } from '../../services/server/curationApprovalService.js';
 import { createCurationApprovalHttpHandler } from '../../services/server/curationApprovalHttpHandler.js';
@@ -223,6 +225,10 @@ describe('CurationApprovalHttpHandler', () => {
 });
 
 describe('CurationApprovalService', () => {
+    it('rejects automatic publication even with curation access, before database access', async () => {
+        const service = new CurationApprovalService({ db: {}, admin: {}, logger: {} });
+        await expect(service.approve({ candidateId: 'c1', occurrenceId: 'o1', idempotencyKey: 'auto1', decodedToken: { uid: 'system', hasCurationAccess: true }, automated: true })).rejects.toMatchObject({ code: 'CURATION_ACCESS_DENIED', httpStatus: 403 });
+    });
     it('tentar reatribuir transaction.get lança OVERRIDE_FORBIDDEN', async () => {
         await expect(mockDb.runTransaction(async (t: any) => {
             t.get = () => {};
@@ -310,6 +316,7 @@ describe('CurationApprovalService', () => {
 
     beforeEach(() => {
         myT = new StrictTransactionMock();
+        for(const org of ['org1','org2'])myT.registerDocument('globalLibrarySharingPreferences/'+org,{exists:true,data:()=>({organizationId:org,enabled:true,noticeVersion:'library-sharing-v1',updatedBy:'owner',revision:1})});
         mockDb = {
             runTransaction: async (cb: any) => cb(myT),
             collection: (name: string) => ({
@@ -368,6 +375,35 @@ describe('CurationApprovalService', () => {
     it('8. conflito de idempotência (IDEMPOTENCY_CONFLICT)', async () => {
         myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => ({ status: 'approved', approvalIdempotencyKey: 'other-key', resultingGlobalSongId: 'g1' }) });
         await expect(service.approve(defaultParams)).rejects.toThrow('já foi aprovada por outra requisição');
+    });
+    it('blocks pending publication after organization sharing is revoked',async()=>{
+        myT.registerDocument('globalLibraryCandidates/c1',{exists:true,data:()=>stdCandidate});
+        const occurrence={snapshot:{title:'T'},source:{organizationId:'org1',songId:'song1'}};
+        myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1',{exists:true,data:()=>occurrence});
+        myT.registerQuery('globalLibraryCandidates/c1/occurrences',[{id:'o1',data:()=>occurrence}]);
+        myT.registerDocument('globalLibrarySharingPreferences/org1',{exists:true,data:()=>({organizationId:'org1',enabled:false,revision:2,noticeVersion:'library-sharing-v1',updatedBy:'owner'})});
+        await expect(service.approve(defaultParams)).rejects.toMatchObject({code:'SHARING_NOT_AUTHORIZED',httpStatus:409});
+        expect(myT.sets).toHaveLength(0);expect(myT.updates).toHaveLength(0);
+    });
+    it('rejects republication when an exact normalized rights hold exists', async () => {
+        const snapshot={title:'Canto',artist:'Autor',lyrics:'Letra'};
+        myT.registerDocument('globalLibraryCandidates/c1',{exists:true,data:()=>stdCandidate});
+        myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1',{exists:true,data:()=>({snapshot})});
+        const key=rightsRestrictionKeys(snapshot)[0];
+        myT.registerDocument('globalLibraryRightsBlocks/'+key,{exists:true,data:()=>({status:'blocked'})});
+        await expect(service.approve(defaultParams)).rejects.toMatchObject({code:'RIGHTS_RESTRICTION_REVIEW_REQUIRED',httpStatus:409});
+        expect(myT.sets).toHaveLength(0);
+        expect(myT.updates).toHaveLength(0);
+    });
+    it('new approved global songs receive stable initial identity and revision', async () => {
+        myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });
+        myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1', { exists: true, data: () => ({ snapshot: { title: 'T', lyrics: 'Uma letra', chords: 'C G' } }) });
+        const result = await service.approve(defaultParams);
+        const record = myT.sets.find(s => s.ref.path === 'globalSongs/' + result.globalSongId);
+        expect(record?.data.revision).toBe(1);
+        expect(record?.data).not.toHaveProperty('contribution');
+        expect(myT.sets.some(s=>s.ref.path==='globalLibraryContributionOrigins/'+result.globalSongId)).toBe(true);
+        expect(record?.data.musicIdentity).toEqual({ schemaVersion: 1, workId: 'work_' + result.globalSongId, lyricsId: 'lyrics_' + result.globalSongId, versionId: 'version_' + result.globalSongId, arrangementId: 'arrangement_' + result.globalSongId, resolution: 'provisional' });
     });
     it('9. reserva ausente (Criação de reserva)', async () => {
         myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });
@@ -446,7 +482,7 @@ describe('CurationApprovalService', () => {
         myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });
         myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1', { exists: true, data: () => stdOccurrence });
         await service.approve(defaultParams);
-        expect(myT.sets.length).toBe(4); // reservation, global identity reservation, globalSong, reviewLog
+        expect(myT.sets.length).toBe(5); // reservations, globalSong, private provenance, reviewLog
         expect(myT.sets.some(item => item.ref.path?.startsWith('globalSongUniqueKeys/'))).toBe(true);
         expect(myT.updates.length).toBe(1); // candidate status
     });
@@ -455,7 +491,7 @@ describe('CurationApprovalService', () => {
         myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1', { exists: true, data: () => stdOccurrence });
         myT.registerDocument('globalLibraryCandidates/c1/reviewLogs/approve_idk1', { exists: true, data: () => ({}) }); // log exists!
         await service.approve(defaultParams);
-        expect(myT.sets.length).toBe(3); // reservations (fingerprint and identity), globalSong
+        expect(myT.sets.length).toBe(4); // reservations, globalSong, private provenance
     });
     it('18. duplicidade de ocorrências atualiza o local song apenas uma vez', async () => {
         myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });
@@ -532,6 +568,40 @@ describe('CurationApprovalService', () => {
         vi.spyOn(matcher, 'compareSongs').mockReturnValue({ classification: 'no_match' } as any);
         await service.approve(defaultParams); // Should not crash
         expect(myT.sets.length).toBeGreaterThan(0);
+    });
+    it('rejects approval of a changed source snapshot before writing anything', async () => {
+        const oldSong = { organizationId: 'org1', title: 'T', lyrics: 'Original' };
+        const occurrence = { snapshot: { title: 'T', lyrics: 'Original' },
+            source: { organizationId: 'org1', songId: 'song1' },
+            discovery: { sourceSnapshotDigest: sourceSnapshotDigest(oldSong) } };
+        myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });
+        myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1', { exists: true, data: () => occurrence });
+        myT.registerQuery('globalLibraryCandidates/c1/occurrences', [{ id: 'o1', data: () => occurrence }]);
+        myT.registerDocument('songs/song1', { exists: true, data: () => ({ ...oldSong, lyrics: 'Changed' }) });
+        await expect(service.approve(defaultParams)).rejects.toMatchObject({ code: 'SOURCE_REVISION_CHANGED', httpStatus: 409 });
+        expect(myT.sets.length).toBe(0);
+        expect(myT.updates.length).toBe(0);
+    });
+    it.each(['missing','mismatch','authorized'] as const)('requires exact publication authorization: %s',async mode=>{
+        vi.stubEnv('MUSICSCALE_LIBRARY_REVISION_PUBLICATION_ENABLED','true');
+        try {
+            const source={organizationId:'org1',title:'T',artist:'Artist',lyrics:'Original'};
+            const digest=sourceSnapshotDigest(source);
+            const occurrence={snapshot:{title:'T',artist:'Artist',lyrics:mode==='mismatch'?'Changed':'Original'},source:{organizationId:'org1',songId:'song1'},discovery:{sourceSnapshotDigest:digest}};
+            myT.registerDocument('globalLibraryCandidates/c1',{exists:true,data:()=>stdCandidate});
+            myT.registerDocument('globalLibraryCandidates/c1/occurrences/o1',{exists:true,data:()=>occurrence});
+            myT.registerQuery('globalLibraryCandidates/c1/occurrences',[{id:'o1',data:()=>occurrence}]);
+            myT.registerDocument('songs/song1',{exists:true,data:()=>source});
+            const params={...defaultParams,reviewedSourceDigest:digest,...(mode==='missing'?{}:{rights:{basis:'license',evidenceRef:'verified-1',confirmedRights:true}})};
+            if(mode==='authorized'){
+                const result=await service.approve(params);
+                const grant=myT.sets.find(s=>s.ref.path==='globalLibraryRightsGrants/'+result.globalSongId);
+                expect(grant?.data).toMatchObject({sourceDigest:digest,status:'authorized',evidenceRef:'verified-1',validUntil:null});
+            }else{
+                await expect(service.approve(params)).rejects.toMatchObject({code:mode==='missing'?'PUBLICATION_RIGHTS_REQUIRED':'SOURCE_REVISION_CHANGED'});
+                expect(myT.sets).toHaveLength(0);expect(myT.updates).toHaveLength(0);
+            }
+        }finally{vi.unstubAllEnvs();}
     });
     it('30. source song válido e atualização correta (Req 12.12)', async () => {
         myT.registerDocument('globalLibraryCandidates/c1', { exists: true, data: () => stdCandidate });
@@ -655,7 +725,7 @@ describe('CurationApprovalService', () => {
         
         await service.approve(defaultParams);
         // If there was a read after write, myT.get would throw FIRESTORE_READ_AFTER_WRITE_FORBIDDEN.
-        expect(myT.sets.length).toBe(3); // reservations + global song, existing review log reused
+        expect(myT.sets.length).toBe(4); // reservations + global song + private provenance, existing review log reused
     });
 
     it('12.1. uid numérico', async () => {

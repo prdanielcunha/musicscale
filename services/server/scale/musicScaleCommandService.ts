@@ -1,3 +1,4 @@
+import { prepareScaleReaderRevisionPins } from './scaleReaderRevision.js';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import * as crypto from 'crypto';
 import { IdempotencyService } from '../bandScale/idempotencyService.js';
@@ -329,6 +330,9 @@ export class MusicScaleCommandService {
 
       const patch = { ...(payload.scalePatch || {}) } as Record<string, unknown>;
       await verifyMedleys(db, transaction, orgId, current, { ...current, ...patch } as Scale);
+      const pinPlan = current.status === 'published'
+        ? await prepareScaleReaderRevisionPins(db, transaction, orgId, current, (patch.songIds || current.songIds) as string[], FieldValue.serverTimestamp())
+        : null;
       const hasBandScalePatch = Object.prototype.hasOwnProperty.call(payload, 'bandScaleId') || Object.prototype.hasOwnProperty.call(patch, 'bandScaleId');
       const nextBandScaleId = hasBandScalePatch ? (payload.bandScaleId ?? patch.bandScaleId ?? null) as string | null : (current.bandScaleId || null);
       delete patch.bandScaleId;
@@ -354,8 +358,10 @@ export class MusicScaleCommandService {
       if (previousBandRef && previousBandSnap?.exists) transaction.update(previousBandRef, { musicScaleId: null, updatedAt: FieldValue.serverTimestamp() });
       if (nextBandRef) transaction.update(nextBandRef, { musicScaleId, updatedAt: FieldValue.serverTimestamp() });
 
+      pinPlan?.write();
       const update = {
         ...patch,
+        ...(pinPlan ? {readerRevisionIds:pinPlan.readerRevisionIds} : {}),
         ...(hasBandScalePatch ? { bandScaleId: nextBandScaleId } : {}),
         status: current.status || 'draft',
         organizationId: current.organizationId,
@@ -566,6 +572,7 @@ params: {
         throw new ValidationError("Não é possível publicar uma escala cancelada.");
       }
 
+      const pinPlan = await prepareScaleReaderRevisionPins(db, transaction, orgId, currentScale, patchedScaleData.songIds, FieldValue.serverTimestamp());
       const nextRevision = (patchedScaleData.publishRevision || 0) + 1;
       const preparationChangeSummary = buildPreparationPublishChangeSummary(
         currentScale,
@@ -959,7 +966,8 @@ params: {
         ...patchToApply,
       };
 
-      transaction.update(scaleRef, finalUpdatePayload);
+      pinPlan?.write();
+      transaction.update(scaleRef, {...finalUpdatePayload,...(pinPlan ? {readerRevisionIds:pinPlan.readerRevisionIds} : {})});
 
       // 9. Write Idempotency Receipt
       const successResult = {

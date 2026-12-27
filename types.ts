@@ -221,6 +221,9 @@ export interface GlobalSong {
   importCount: number;
   freshness?: FreshnessMetadata;
   revision?: number;
+  musicIdentity?: import('./utils/songDiscovery/musicIdentity').MusicIdentity;
+  rightsStatus?: 'authorized' | 'restricted' | 'removed';
+  rightsValidUntil?: number | null;
   searchVersion?: number;
   searchTokens?: string[];
   searchTitlePrefixes?: string[];
@@ -291,6 +294,8 @@ export interface Song {
   chordsLastModifiedBy?: CreatedBy | null;
   chordsLastModifiedAt?: string | null; // ISO date string
   originGlobalSongId?: string; // Reference to the global library song
+  originGlobalRevision?: number; // Revision at the time of import
+  originGlobalSnapshotDigest?: string; // Exact global baseline; not a work ID or rights grant
   bandNotes?: string; // Internal band comments/observations for this song
   tabs?: { section: string, content: string, referenceKey?: string, setup?: TablatureSetup }[];
   metadata?: any;
@@ -315,6 +320,9 @@ export interface ScoreDescriptor {
 
 export interface PopulatedSong extends Song {
     tags: Tag[];
+    readerRevisionId?: string;
+    readerRevisionUnavailable?: boolean;
+    readerRevisionOfflineAllowedUntil?: number;
 }
 
 export interface ScaleSongNavigationContext {
@@ -517,6 +525,8 @@ export interface Scale {
   durationMinutes?: number;
   status?: 'draft' | 'published' | 'cancelled' | 'completed';
   publishRevision?: number;
+  /** Server-managed immutable Performance Mode content references. */
+  readerRevisionIds?: Record<string, string>;
   eventAssignments?: EventAssignment[];
   observations: string;
   songIds: string[];
@@ -613,6 +623,8 @@ export interface PopulatedScale {
   durationMinutes?: number;
   status?: 'draft' | 'published' | 'cancelled' | 'completed';
   publishRevision?: number;
+  /** Server-managed immutable Performance Mode content references. */
+  readerRevisionIds?: Record<string, string>;
   eventAssignments?: EventAssignment[];
   observations: string;
   songs: PopulatedSong[];

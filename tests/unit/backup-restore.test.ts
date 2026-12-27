@@ -42,3 +42,10 @@ it.each(['', 'bad/id', '..', '0'])('rejects invalid or duplicate IDs before comm
   backup.collections.tags[100].id = id;
   expect(() => planLocalRestore(backup, ['tags'], 'org', {}, new Set(), vi.fn())).toThrow();
 });
+
+it('restores musical content without forging or overwriting the global baseline',()=>{
+ const backup={...data(0),collections:{songs:[{id:'s',title:'Restored',originGlobalSongId:'g',originGlobalRevision:2,originGlobalSnapshotDigest:'x'}]}};
+ const [write]=planLocalRestore(backup,['songs'],'org',{s:'CREATE_NEW'},new Set(),()=> 'new');
+ expect(write.fields).toEqual({title:'Restored',organizationId:'org'});
+ expect(backup.collections.songs[0].originGlobalSongId).toBe('g');
+});

@@ -1,3 +1,4 @@
+import { LibraryRevisionQueue } from '../components/curation/LibraryRevisionQueue';
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -29,6 +30,7 @@ export default function CurationPage() {
   const [filter, setFilter] = useState<string>("all");
 
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
+  const [reviewQueue,setReviewQueue]=useState<string[]>([]);
 
   // Reprocess state
   const [showScannerModal, setShowScannerModal] = useState(false);
@@ -118,6 +120,7 @@ export default function CurationPage() {
     setSelectedCandidateIds([]);
     setLastDoc(null);
     setCandidates([]);
+    if (filter === 'updated') { setLoading(false); return; }
     fetchCandidates(false);
     if (isCurationAdmin) {
        fetchInboxCount();
@@ -135,6 +138,7 @@ export default function CurationPage() {
   };
 
   const closeDetails = () => {
+      setReviewQueue([]);
       setSelectedCandidateId(null);
       if (candidateId) {
           navigate('/curation');
@@ -148,27 +152,36 @@ export default function CurationPage() {
         : prev.map(candidate => candidate.candidateId === id ? { ...candidate, status } : candidate));
   };
 
+  const beginIndividualReview=(ids:string[])=>{
+    const queue=[...new Set(ids)];
+    if(!queue.length)return;
+    setReviewQueue(queue);
+    setPendingBulkStatus(t('curation.publication.individualReview'));
+    openDetails(queue[0]);
+  };
+  const resolveAndAdvance=(id:string,status:'approved'|'linked'|'rejected')=>{
+    handleCandidateResolved(id,status);
+    if(reviewQueue[0]===id){
+      const remaining=reviewQueue.slice(1);
+      setReviewQueue(remaining);
+      if(remaining.length)openDetails(remaining[0]);
+    }
+  };
+
   const [pendingBulkBusy, setPendingBulkBusy] = useState(false);
   const [pendingBulkStatus, setPendingBulkStatus] = useState('');
 
-  const applyPendingDecisions = async (ids: string[], action: 'approve' | 'reject') => {
+  const applyPendingDecisions = async (ids: string[]) => {
     setPendingBulkBusy(true);
     let succeeded = 0;
     let failed = 0;
     try {
       for (const id of ids) {
         try {
-          if (action === 'approve') {
-            const occs = await curationService.fetchOccurrences(id);
-            const base = occs.find((o: any) => o.id);
-            if (!base) throw new Error('NO_OCCURRENCE');
-            await curationService.approveAsNew(id, base.id, 'bulk_approve_' + id + '_' + Date.now());
-          } else {
-            await curationService.rejectCandidate(id, 'other',
-              t('curation.bulkReview.reason'), 'bulk_reject_' + id + '_' + Date.now());
-          }
+          await curationService.rejectCandidate(id, 'other',
+            t('curation.bulkReview.reason'), 'bulk_reject_' + id + '_' + Date.now());
           succeeded++;
-          handleCandidateResolved(id, action === 'approve' ? 'approved' : 'rejected');
+          handleCandidateResolved(id,'rejected');
         } catch {
           failed++;
         }
@@ -183,16 +196,17 @@ export default function CurationPage() {
 
   const processPendingSelected = async (action: 'approve' | 'reject') => {
     if (!selectedCandidateIds.length || pendingBulkBusy) return;
+    if(action==='approve'){beginIndividualReview(selectedCandidateIds);return;}
     if (!window.confirm(t('curation.bulkReview.confirmSelected', {
       count: selectedCandidateIds.length, action: t('curation.bulkReview.' + action)
     }))) return;
-    await applyPendingDecisions(selectedCandidateIds, action);
+    await applyPendingDecisions(selectedCandidateIds);
   };
 
   const processPendingAll = async (action: 'approve' | 'reject') => {
     if (pendingBulkBusy) return;
     const word = t('curation.bulkReview.confirmWord');
-    if (window.prompt(t('curation.bulkReview.confirmAll', {
+    if (action==='reject' && window.prompt(t('curation.bulkReview.confirmAll', {
       action: t('curation.bulkReview.' + action), word
     })) !== word) return;
     setPendingBulkBusy(true);
@@ -208,7 +222,7 @@ export default function CurationPage() {
         next = page.hasMore ? page.lastDoc : null;
         if (ids.length > 10000) throw new Error('BULK_LIMIT_REACHED');
       } while (next);
-      await applyPendingDecisions([...new Set(ids)], action);
+      if(action==='approve')beginIndividualReview(ids);else await applyPendingDecisions([...new Set(ids)]);
     } catch (e: any) {
       setPendingBulkStatus(e?.message || 'REQUEST_FAILED');
     } finally {
@@ -319,7 +333,7 @@ export default function CurationPage() {
 
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
          <div className="flex bg-white dark:bg-[#1A1A1A] p-1 rounded-xl shadow-sm border border-slate-200 dark:border-white/10 overflow-x-auto w-full sm:w-auto">
-             {["all", "pending_review", "likely_unique", "possible_duplicate", "matched_existing", "insufficient_data", "processing_failed"].map(f => (
+             {["all", "likely_unique", "possible_duplicate", "updated", "pending_review", "matched_existing", "insufficient_data", "processing_failed"].map(f => (
                  <button
                      key={f}
                      onClick={() => setFilter(f)}
@@ -331,6 +345,7 @@ export default function CurationPage() {
          </div>
       </div>
 
+      {filter === 'updated' ? <LibraryRevisionQueue /> : <>
       {filter === 'pending_review' && !loading && (
         <div className="bg-white dark:bg-[#1A1A1A] rounded-2xl border border-slate-200 dark:border-white/10 p-4 space-y-3">
           <h2 className="font-semibold text-slate-900 dark:text-white">{t('curation.bulkReview.title')}</h2>
@@ -556,14 +571,17 @@ export default function CurationPage() {
           </div>
       )}
 
+      </>}
+
       {/* Details Modal */}
       {selectedCandidateId && (
          <CandidateDetailsModal
+            key={selectedCandidateId}
             candidateId={selectedCandidateId}
             onClose={closeDetails}
-            onApproveSuccess={(id) => handleCandidateResolved(id, 'approved')}
-            onLinkSuccess={(id) => handleCandidateResolved(id, 'linked')}
-            onRejectSuccess={(id) => handleCandidateResolved(id, 'rejected')}
+            onApproveSuccess={(id) => resolveAndAdvance(id, 'approved')}
+            onLinkSuccess={(id) => resolveAndAdvance(id, 'linked')}
+            onRejectSuccess={(id) => resolveAndAdvance(id, 'rejected')}
          />
       )}
 

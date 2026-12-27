@@ -1,4 +1,5 @@
 import assert from 'node:assert';
+import { sourceDiscoveryReservationId, sourceDiscoveryReservation } from '../sourceDiscoveryReservation.js';
 import { GlobalLibraryCandidateOccurrence } from '../curationTypes.js';
 
 // We will test the validation part and mock the behavior of firestore loosely since we don't have an emulator here.
@@ -91,7 +92,7 @@ export async function runTests() {
                  if (ref && ref.id && ref.id.length === 64) { // sha-256 hash length
                      return { 
                          exists: true, 
-                         data: () => ({ idempotencyKey: 'existing-key' }) 
+                         data: () => ({ idempotencyKey: 'existing-key', source: { organizationId: 'org-1', songId: 'song-1' } })
                      };
                  }
                  return { exists: false };
@@ -154,5 +155,76 @@ export async function runTests() {
 
    assert.strictEqual(result.outcome, 'idempotency_conflict');
 
+   // A previously selected candidate may be approved while the processor waits
+   // for Firestore. Its transaction must reject any fresh occurrence without writes.
+   for (const status of ['approved', 'rejected']) {
+     let writes = 0;
+     (repo as any).db = {
+       collection: () => collectionMock,
+       runTransaction: async (cb: any) => cb({
+         get: async (ref: any) => ref.id === 'org-1'?{exists:true,data:()=>({organizationId:'org-1',enabled:true,noticeVersion:'library-sharing-v1',updatedBy:'owner',revision:1})}:ref.id === 'cand-resolved'
+           ? { exists: true, data: () => ({ status }) }
+           : { exists: false },
+         set: () => { writes++; },
+         update: () => { writes++; },
+       }),
+     };
+     const resolved = await repo.addOccurrenceIdempotently('cand-resolved', {
+       source: { organizationId: 'org-1', songId: 'song-2' },
+       snapshot: {} as any,
+       normalizedIdentity: { normalizedTitle: 'Normal', normalizedArtists: [], contentFingerprint: '123', titleFingerprint: 'abc', originalTitle: '' },
+       discovery: { discoveredAt: 123, sourceContentFingerprint: 'x' },
+       processing: { algorithmVersion: '1.0', reasonCodes: [], warningCodes: [] },
+       idempotencyKey: 'other-key'
+     } as unknown as any);
+     assert.strictEqual(resolved.outcome, 'conflict');
+     assert.strictEqual(writes, 0);
+   }
+   // A source that became private/ineligible between analysis and write cannot
+   // create a candidate, even when the selected candidate doesn't exist.
+   for (const source of [null, { organizationId: 'foreign', title: 'Normal' }, { organizationId: 'org-1', title: 'Normal', archived: true }, { organizationId: 'org-1', title: 'Changed' }]) {
+     let writes = 0;
+     (repo as any).db = {
+       collection: () => collectionMock,
+       runTransaction: async (cb: any) => cb({
+         get: async (ref: any) => ref.id === 'org-1'?{exists:true,data:()=>({organizationId:'org-1',enabled:true,noticeVersion:'library-sharing-v1',updatedBy:'owner',revision:1})}:ref.id === 'song-2'
+           ? { exists: source !== null, data: () => source }
+           : { exists: false, data: () => undefined },
+         set: () => { writes++; },
+         update: () => { writes++; },
+       }),
+     };
+     const invalid = await repo.addOccurrenceIdempotently('new-cand', {
+       source: { organizationId: 'org-1', songId: 'song-2' },
+       snapshot: {} as any,
+       normalizedIdentity: { normalizedTitle: 'Normal', normalizedArtists: [], contentFingerprint: '123', titleFingerprint: 'abc', originalTitle: '' },
+       discovery: { discoveredAt: 123, sourceContentFingerprint: 'x', sourceSnapshotDigest: 'stale' },
+       processing: { algorithmVersion: '1.0', reasonCodes: [], warningCodes: [] },
+       idempotencyKey: 'fresh-key'
+     } as unknown as any);
+     assert.strictEqual(invalid.outcome, 'conflict');
+     assert.strictEqual(writes, 0);
+   }
+   let reservationWrites = 0;
+   const reservedId = sourceDiscoveryReservationId('org-1', 'song-2');
+   (repo as any).db = {
+     collection: () => collectionMock,
+     runTransaction: async (cb: any) => cb({
+       get: async (ref: any) => ref.id === 'org-1'?{exists:true,data:()=>({organizationId:'org-1',enabled:true,noticeVersion:'library-sharing-v1',updatedBy:'owner',revision:1})}:ref.id === reservedId
+         ? { exists: true, data: () => sourceDiscoveryReservation('org-1', 'song-2', 'different-candidate', 'original-occurrence') }
+         : { exists: false, data: () => undefined },
+       set: () => { reservationWrites++; }, update: () => { reservationWrites++; },
+     }),
+   };
+   const fromAnotherPipeline = await repo.addOccurrenceIdempotently('new-cand', {
+     source: { organizationId: 'org-1', songId: 'song-2' },
+     snapshot: {} as any,
+     normalizedIdentity: { normalizedTitle: 'Normal', normalizedArtists: [], contentFingerprint: '123', titleFingerprint: 'abc', originalTitle: '' },
+     discovery: { discoveredAt: 123, sourceContentFingerprint: 'x', sourceSnapshotDigest: 'stale' },
+     processing: { algorithmVersion: '1.0', reasonCodes: [], warningCodes: [] },
+     idempotencyKey: 'fresh-key'
+   } as unknown as any);
+   assert.deepStrictEqual(fromAnotherPipeline, { outcome: 'already_exists', candidateId: 'different-candidate', occurrenceId: 'original-occurrence' });
+   assert.strictEqual(reservationWrites, 0);
    console.log('curation repository limits and logic tests passed!');
 }

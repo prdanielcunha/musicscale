@@ -1,3 +1,4 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
 import { normalizeBaseText } from '../../utils/songDiscovery/textNormalization.js';
 
 interface SongDiscoveryDocumentSnapshot {
@@ -58,28 +59,33 @@ export class SongDiscoveryInboxService {
             return { outcome: 'ignored', reason: 'Invalid or missing title' };
         }
 
-        if (songData.deleted || songData.archived || songData.isDraft || songData.originGlobalSongId) {
+        if (songData.deleted || songData.archived || songData.isDraft || songData.originGlobalSongId || songData.sourceType === 'medley') {
             return { outcome: 'ignored', reason: 'Not eligible (draft, deleted, archived, or already linked)' };
         }
-
-        const normalizedTitle = normalizeBaseText(songData.title);
-
-        // Artist might be missing from some old data
-        const artist = songData.artist || 'Desconhecido';
 
         const inboxId = `${organizationId}_${songId}`;
         const ref = this.db.collection('songDiscoveryInbox').doc(inboxId);
 
-        const sourceCreatedAt = songData.createdAt || Date.now();
-        const sourceUpdatedAt = songData.updatedAt || Date.now();
-
         let isNew = false;
         let finalStatus = 'pending';
+        let permitted=false;
+        let eligible=false;
 
         await this.db.runTransaction(async (t) => {
+            permitted=await organizationAllowsLibrarySharing(this.db,organizationId,t);
+            if(!permitted)return;
+            const source=await t.get(this.db.collection('songs').doc(songId));
+            const live=source.exists?source.data() as any:null;
+            eligible=!!live&&live.organizationId===organizationId&&typeof live.title==='string'&&!!live.title.trim()&&
+              !live.deleted&&!live.archived&&!live.isDraft&&!live.originGlobalSongId&&live.sourceType!=='medley';
+            if(!eligible)return;
+            const normalizedTitle=normalizeBaseText(live.title);
+            const artist=typeof live.artist==='string'&&live.artist.trim()?live.artist:'Desconhecido';
+            const sourceCreatedAt=live.createdAt||Date.now(),sourceUpdatedAt=live.updatedAt||Date.now();
             const doc = await t.get(ref);
             if (doc.exists) {
                 const existing = doc.data() as SongDiscoveryInboxRecord;
+                if(existing.sourceOrganizationId!==organizationId||existing.sourceSongId!==songId){eligible=false;return;}
                 let newStatus = existing.status;
                 if (existing.status === 'ignored' || existing.status === 'failed') {
                     newStatus = 'pending';
@@ -88,7 +94,7 @@ export class SongDiscoveryInboxService {
                 finalStatus = newStatus;
 
                 t.update(ref, {
-                    title: songData.title,
+                    title: live.title,
                     normalizedTitle,
                     artist,
                     sourceUpdatedAt,
@@ -101,7 +107,7 @@ export class SongDiscoveryInboxService {
                     inboxId,
                     sourceOrganizationId: organizationId,
                     sourceSongId: songId,
-                    title: songData.title,
+                    title: live.title,
                     normalizedTitle,
                     artist,
                     sourceCreatedAt,
@@ -115,6 +121,8 @@ export class SongDiscoveryInboxService {
             }
         });
 
+        if(!permitted)return {outcome:'ignored',reason:'SHARING_NOT_AUTHORIZED'};
+        if(!eligible)return {outcome:'ignored',reason:'SOURCE_NOT_ELIGIBLE'};
         if (finalStatus !== 'pending' && !isNew) {
             return { outcome: 'already_queued', reason: `Already in status ${finalStatus}` };
         }

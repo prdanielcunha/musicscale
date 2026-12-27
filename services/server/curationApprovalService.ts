@@ -1,3 +1,10 @@
+import { organizationAllowsLibrarySharing } from '../../utils/songDiscovery/librarySharingPolicy.js';
+import { assertNoRightsRestriction } from './libraryRightsGuard.js';
+import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFingerprint.js';
+import { publicationRightsRequired, parsePublicationAttestation } from './libraryPublicationAttestation.js';
+import { buildSanitizedSnapshot } from '../../utils/songDiscovery/snapshotSanitizer.js';
+import { makeRefreshedSnapshot } from '../../utils/songDiscovery/pendingCandidateRefresh.js';
+import { ensureMusicIdentity } from '../../utils/songDiscovery/musicIdentity.js';
 import * as crypto from 'crypto';
 import { compareSongs } from '../../utils/songDiscovery/matcher.js';
 import { buildGlobalSongSearchFields } from '../../utils/searchEngine.js';
@@ -22,8 +29,10 @@ export interface CurationApprovalParams {
     occurrenceId: string;
     idempotencyKey: string;
     decodedToken: { uid: string; hasCurationAccess?: boolean; [key: string]: any };
-    /** Trusted server-only automatic approval. */
+    /** Legacy callers are explicitly denied automatic publication. */
     automated?: boolean;
+    reviewedSourceDigest?: string;
+    rights?: unknown;
 }
 
 export type CurationErrorCode =
@@ -41,6 +50,10 @@ export type CurationErrorCode =
 | "SOURCE_SONG_NOT_FOUND"
 | "SOURCE_ORGANIZATION_MISMATCH"
 | "SOURCE_OCCURRENCE_CONFLICT"
+| "SOURCE_REVISION_CHANGED"
+| "RIGHTS_RESTRICTION_REVIEW_REQUIRED"
+| "SHARING_NOT_AUTHORIZED"
+| "PUBLICATION_RIGHTS_REQUIRED"
 | "TRANSACTION_FAILED"
 
 | "INTERNAL_CURATION_ROUTE_ERROR";
@@ -84,6 +97,10 @@ export class CurationApprovalService {
             throw new CurationError('CURATION_ACCESS_DENIED', 'Acesso de curadoria negado no serviço.', 403);
         }
 
+        if (params.automated) {
+            throw new CurationError('CURATION_ACCESS_DENIED', 'Publicação exige aprovação humana autorizada.', 403);
+        }
+
         const candidateRef = db.collection('globalLibraryCandidates').doc(safeCandidateId);
         const occurrenceRef = candidateRef.collection('occurrences').doc(safeOccurrenceId);
         const reviewLogsCollection = candidateRef.collection('reviewLogs');
@@ -104,13 +121,6 @@ export class CurationApprovalService {
                 }
                 throw new CurationError('IDEMPOTENCY_CONFLICT', 'Candidata já foi aprovada por outra requisição.', 409);
             }
-            if (params.automated && (
-                candidateData.classification !== 'likely_unique' ||
-                candidateData.occurrenceCount !== 1 ||
-                (candidateData.analysisSummary?.warningCodes || []).length > 0
-            )) {
-                throw new CurationError('CANDIDATE_STATE_INVALID', 'Publicação automática exige candidata inédita e verificável.', 409);
-            }
             if (!['pending_review', 'likely_unique'].includes(candidateData.status)) {
                 throw new CurationError('CANDIDATE_STATE_INVALID', `Estado da candidata não permite aprovação. (Estado atual: ${candidateData.status})`, 400);
             }
@@ -121,8 +131,34 @@ export class CurationApprovalService {
             }
             const occData = occSnap.data() as any;
             const snapshot = occData.snapshot;
+            let refreshProposalRef: any = null;
+            let refreshRights: any = null;
+            if (candidateData.isolatedRefreshedCandidate) {
+                if (candidateData.classification !== 'likely_unique') throw new CurationError('CANDIDATE_STATE_INVALID','A candidata atualizada exige análise de semelhança antes de publicação.',409);
+                const reviewedDigest = occData.discovery?.sourceSnapshotDigest;
+                if (process.env.MUSICSCALE_LIBRARY_REVISION_PUBLICATION_ENABLED !== 'true' ||
+                    !['ceo','admin','global_admin','ecosystem_owner','founder'].includes(decodedToken.systemRole) ||
+                    !reviewedDigest || params.reviewedSourceDigest !== reviewedDigest ||
+                    !/^[a-f0-9]{64}$/.test(candidateData.refreshProposalId || ''))
+                    throw new CurationError('SOURCE_REVISION_CHANGED','Reabra a candidata e confira a revisão e os direitos.',409);
+                refreshProposalRef = db.collection('globalLibraryRevisionProposals').doc(candidateData.refreshProposalId);
+                const refreshProposal = await t.get(refreshProposalRef);
+                const p = refreshProposal.exists ? refreshProposal.data() : null;
+                refreshRights = p?.rights;
+                if (p?.status !== 'authorized' || p.refreshedCandidateId !== safeCandidateId ||
+                    p.organizationId !== occData.source?.organizationId || p.songId !== occData.source?.songId ||
+                    refreshRights?.status !== 'authorized' || refreshRights.scope !== 'global_publication' ||
+                    refreshRights.sourceDigest !== reviewedDigest ||
+                    // Time-limited publication remains blocked until expiration and takedown enforcement is certified.
+                    refreshRights.validUntil !== null)
+                    throw new CurationError('SOURCE_REVISION_CHANGED','Autorização da revisão não está mais válida.',409);
+            }
 
             const occurrencesSnap = await t.get(candidateRef.collection('occurrences'));
+            for(const orgId of new Set<string>(occurrencesSnap.docs.map((doc:any)=>doc.data()?.source?.organizationId))) {
+                if(!await organizationAllowsLibrarySharing(db,orgId,t))throw new CurationError('SHARING_NOT_AUTHORIZED','Compartilhamento não autorizado pela organização.',409);
+            }
+            if (refreshProposalRef && (occurrencesSnap.docs.length !== 1 || occurrencesSnap.docs[0].id !== safeOccurrenceId)) throw new CurationError('SOURCE_OCCURRENCE_CONFLICT','A candidata atualizada deve manter uma única ocorrência.',409);
 
             const canonical = candidateData.canonicalIdentity;
             if (!canonical) {
@@ -173,6 +209,8 @@ export class CurationApprovalService {
                 normalizedOptionalString(occData.source.songId, 'source.songId', 'OCCURRENCE_SNAPSHOT_INVALID');
             }
 
+            try { await assertNoRightsRestriction(db,t,snapshot); }
+            catch(err) { if(err instanceof Error && err.message==='RIGHTS_RESTRICTION_REVIEW_REQUIRED') throw new CurationError('RIGHTS_RESTRICTION_REVIEW_REQUIRED','O conteúdo corresponde a uma restrição autoral e exige revisão específica.',409); throw err; }
             const reservationRef = db.collection('globalSongs_reservations').doc(reservationId);
             const reservationSnap = await t.get(reservationRef);
             // A single canonical title+artist reservation is shared by manual
@@ -189,21 +227,26 @@ export class CurationApprovalService {
             const logSnap = await t.get(logRef);
 
             // Read all local songs
-            const sourceSongMap = new Map<string, { songRef: any, songSnap: any, sourceOrg: string }>();
+            const sourceSongMap = new Map<string, { songRef: any, songSnap: any, sourceOrg: string, digests: Set<string> }>();
             for (const occDoc of occurrencesSnap.docs) {
                 const oData = occDoc.data() as any;
                 const sourceOrg = normalizedOptionalString(oData.source?.organizationId, 'source.organizationId', 'OCCURRENCE_SNAPSHOT_INVALID');
                 const sourceSongId = normalizedOptionalString(oData.source?.songId, 'source.songId', 'OCCURRENCE_SNAPSHOT_INVALID');
+                const digest = oData.discovery?.sourceSnapshotDigest;
+                if (digest !== undefined && (typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest) || !sourceOrg || !sourceSongId)) {
+                    throw new CurationError('OCCURRENCE_SNAPSHOT_INVALID', 'Evidência de revisão da origem inválida.', 400);
+                }
                 if (sourceOrg && sourceSongId) {
                     if (sourceSongMap.has(sourceSongId)) {
                         if (sourceSongMap.get(sourceSongId)!.sourceOrg !== sourceOrg) {
                             throw new CurationError('SOURCE_OCCURRENCE_CONFLICT', 'Mesmo songId com múltiplas organizações.', 409);
                         }
+                        if (digest) sourceSongMap.get(sourceSongId)!.digests.add(digest);
                         continue; // Already processed
                     }
                     const songRef = db.collection('songs').doc(sourceSongId);
                     const songSnap = await t.get(songRef);
-                    sourceSongMap.set(sourceSongId, { songRef, songSnap, sourceOrg });
+                    sourceSongMap.set(sourceSongId, { songRef, songSnap, sourceOrg, digests: new Set(digest ? [digest] : []) });
                 }
             }
 
@@ -249,10 +292,45 @@ export class CurationApprovalService {
                 if (songData.organizationId !== item.sourceOrg) {
                     throw new CurationError('SOURCE_ORGANIZATION_MISMATCH', `Música de origem não pertence à organização informada.`, 403);
                 }
+                if (item.digests.size && (item.digests.size !== 1 || !item.digests.has(sourceSnapshotDigest(songData)))) {
+                    throw new CurationError('SOURCE_REVISION_CHANGED', 'A música de origem mudou após a análise. Atualize a proposta antes de aprovar.', 409);
+                }
                 if (songData.originGlobalSongId) {
                     throw new CurationError('DUPLICATE_GLOBAL_SONG',
                         'Música de origem já está vinculada à Biblioteca Viva.', 409,
                         songData.originGlobalSongId);
+                }
+            }
+
+            // The selected occurrence itself must be covered by the source
+            // recheck, even if a malformed legacy candidate omits it from the list.
+            const selectedDigest = occData.discovery?.sourceSnapshotDigest;
+            if (selectedDigest !== undefined) {
+                const selectedSource = sourceSongMap.get(occData.source?.songId);
+                if (!selectedSource || selectedSource.sourceOrg !== occData.source?.organizationId ||
+                    selectedDigest !== sourceSnapshotDigest(selectedSource.songSnap.data())) {
+                    throw new CurationError('SOURCE_REVISION_CHANGED', 'A versão selecionada mudou após a análise.', 409);
+                }
+            }
+
+            // Sharing permission is not a publication license. Bind the curator's
+            // attestation to the exact reviewed source and sanitized occurrence.
+            let publicationRights = refreshRights;
+            if (publicationRightsRequired() || params.rights !== undefined || refreshRights) {
+                const selectedSource = sourceSongMap.get(occData.source?.songId);
+                if (!selectedDigest || params.reviewedSourceDigest !== selectedDigest || !selectedSource ||
+                    !occurrencesSnap.docs.some((doc:any)=>doc.id===safeOccurrenceId) ||
+                    occurrencesSnap.docs.some((doc:any)=>!doc.data()?.discovery?.sourceSnapshotDigest) ||
+                    selectedSource.songSnap.data()?.archived || selectedSource.songSnap.data()?.deleted ||
+                    selectedSource.songSnap.data()?.isDraft)
+                    throw new CurationError('SOURCE_REVISION_CHANGED','A origem deve ser conferida novamente antes da publicação.',409);
+                const expectedSnapshot = refreshRights ? makeRefreshedSnapshot(selectedSource.songSnap.data()) :
+                    buildSanitizedSnapshot(selectedSource.songSnap.data());
+                if (sourceSnapshotDigest(snapshot) !== sourceSnapshotDigest({...expectedSnapshot}))
+                    throw new CurationError('SOURCE_REVISION_CHANGED','O conteúdo da ocorrência não corresponde à origem analisada.',409);
+                if (!refreshRights) {
+                    try { publicationRights = parsePublicationAttestation(params.rights); }
+                    catch { throw new CurationError('PUBLICATION_RIGHTS_REQUIRED','Confirme os direitos de publicação global e informe a evidência conferida.',409); }
                 }
             }
 
@@ -293,13 +371,7 @@ export class CurationApprovalService {
                 normalizedArtists: safeCanonical.normalizedArtists,
                 createdAt: admin.firestore.FieldValue.serverTimestamp(),
                 createdBy: safeUid,
-                publicationMethod: params.automated ? 'automatic_curation' : 'manual_curation',
-                contribution: {
-                    organizationId: occData.source?.organizationId || '',
-                    songId: occData.source?.songId || '',
-                    userId: originalAuthorUid,
-                    userName: originalAuthorName
-                },
+                publicationMethod: 'manual_curation',
                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
                 status: 'active',
                 importCount: 0
@@ -307,8 +379,26 @@ export class CurationApprovalService {
             const indexedGlobalSong = {
                 ...newGlobalSong,
                 ...buildGlobalSongSearchFields(newGlobalSong),
+                musicIdentity: ensureMusicIdentity(globalSongRef.id, newGlobalSong),
+                revision: 1,
+                ...(publicationRights ? {rightsStatus:'authorized',rightsValidUntil:publicationRights.validUntil} : {}),
             };
             t.set(globalSongRef, indexedGlobalSong);
+            if (publicationRights) t.set(db.collection('globalLibraryRightsGrants').doc(globalSongRef.id), {
+                globalSongId:globalSongRef.id, scope:'global_publication', status:'authorized',
+                basis:publicationRights.basis,evidenceRef:publicationRights.evidenceRef,
+                actorUid:safeUid,validUntil:null,sourceDigest:selectedDigest,
+                publishedDigest:sourceSnapshotDigest(indexedGlobalSong),createdAt:admin.firestore.FieldValue.serverTimestamp()
+            });
+            // Public catalog documents are readable by all authenticated tenants.
+            // Preserve provenance for authorized curation in a server-only record.
+            t.set(db.collection('globalLibraryContributionOrigins').doc(globalSongRef.id),{
+                organizationId: occData.source?.organizationId || '',
+                songId: occData.source?.songId || '',
+                userId: originalAuthorUid,
+                userName: originalAuthorName
+            });
+            if (refreshProposalRef) t.update(refreshProposalRef,{status:'approved',approvedBy:safeUid,approvedGlobalRevision:1,targetGlobalSongId:globalSongRef.id,updatedAt:Date.now()});
             t.set(uniqueRef, {
                 globalSongId: globalSongRef.id,
                 candidateId: safeCandidateId,
@@ -335,7 +425,7 @@ export class CurationApprovalService {
                 const serverTimestamp = admin.firestore.FieldValue.serverTimestamp();
                 const logData = {
                     eventType: 'approved',
-                    actorType: params.automated ? 'system' : 'admin',
+                    actorType: 'admin',
                     actorId: safeUid,
                     resultingGlobalSongId: globalSongRef.id,
                     schemaVersion: 1,
@@ -346,7 +436,7 @@ export class CurationApprovalService {
                         sourceSongId: occData.source?.songId || null,
                         sourceCandidateId: safeCandidateId,
                     },
-                    action: params.automated ? 'automatically_approved_as_unique' : 'approved_as_new',
+                    action: 'approved_as_new',
                     actorUid: safeUid,
                     createdAt: serverTimestamp
                 };

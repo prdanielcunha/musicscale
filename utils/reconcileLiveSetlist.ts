@@ -14,11 +14,16 @@ export function reconcileLiveSetlist(input: {
       !Array.isArray(ids) || !ids.includes(insertedId) || !ids.includes(playing.id) ||
       new Set(ids).size !== ids.length || new Set(current.songs.map(song => song.id)).size !== current.songs.length) return null;
   const byId = new Map(library.filter(song => song.organizationId === organizationId).map(song => [song.id, song]));
+  const retained = new Map(current.songs.filter(song => song.organizationId === organizationId).map(song => [song.id, song]));
   const order: PopulatedSong[] = [];
   for (const id of ids) {
     if (id === playing.id) { order.push(playing); continue; }
-    const canonical = byId.get(id);
+    const canonical = retained.get(id) || byId.get(id);
     if (!canonical) return null;
+    // Newly inserted members of a pinned setlist must have been resolved
+    // from the authoritative revision response, never the mutable library.
+    if(savedScale.readerRevisionIds&&!retained.has(id)&&
+      (canonical.readerRevisionUnavailable||canonical.readerRevisionId!==savedScale.readerRevisionIds[id]))return null;
     order.push(applyScaleSongSettings(canonical, savedScale.songSettings?.[id]));
   }
   return { ...current, songs: order, currentIndex: ids.indexOf(playing.id) };

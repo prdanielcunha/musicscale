@@ -1,3 +1,4 @@
+import { resolveConnectReaderSongs } from '../scale/scaleReaderRevision.js';
 import crypto from 'crypto';
 import { resolveOrganizationAuthorization } from '../organizationAuthorization.js';
 import { buildEffectiveAccessContext, hasMusicScaleCapability } from '../../../utils/rbac.js';
@@ -333,9 +334,10 @@ export function createConnectNextScheduleRepertoireReadHandler(
 
       const scale = selection.scale;
       const songIds = uniqueSongIds(scale.songIds);
-      const songs = songIds.length > 0
+      const canonicalSongs = songIds.length > 0
         ? await loadSongs(organizationId, songIds, deps.db)
         : [];
+      const songs=await resolveConnectReaderSongs(deps.db,organizationId,scale,canonicalSongs);
       const songsById = new Map(songs.map((song) => [song.id, song]));
       const settings = scale.songSettings && typeof scale.songSettings === 'object'
         ? scale.songSettings

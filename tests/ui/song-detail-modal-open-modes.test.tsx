@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useMusic } from '../../contexts/MusicDataContext';
 import SongDetailModal from '../../components/songs/SongDetailModal';
 
 // Mock contexts and hooks
@@ -14,6 +15,7 @@ vi.mock('../../contexts/MusicDataContext', () => ({
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: vi.fn(() => ({
     userProfile: { uid: 'user123', organizationId: 'org123' },
+    user: { uid: 'user123' }, effectiveOrganizationId: 'org123',
   })),
 }));
 
@@ -49,8 +51,9 @@ vi.mock('../../components/common/Metronome', () => ({
 
 // Mock ChordsViewerModal, LyricsViewerModal, WebViewerModal
 vi.mock('../../components/songs/ChordsViewerModal', () => ({
-  default: ({ isOpen, onClose }: any) => isOpen ? (
-    <div data-testid="mock-chords-viewer">
+  default: ({ isOpen, onClose, song, pinContent }: any) => isOpen ? (
+    <div data-testid="mock-chords-viewer" data-pinned={pinContent}>
+      <span data-testid="reader-chart">{song?.chords}</span>
       Chords Viewer
       <button onClick={onClose} data-testid="close-chords-btn">Close Chords</button>
     </div>
@@ -77,6 +80,7 @@ vi.mock('../../components/common/WebViewerModal', () => ({
 
 const mockSong = {
   id: 'song123',
+  organizationId: 'org123',
   title: 'Minha Música',
   artist: 'Meu Artista',
   key: 'C',
@@ -96,6 +100,7 @@ describe('SongDetailModal Open Modes', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useMusic).mockReturnValue({ songs: [], populatedScales: [] } as any);
   });
 
   it('deve abrir no modo de detalhes por padrão (openMode não especificado)', () => {
@@ -176,4 +181,37 @@ describe('SongDetailModal Open Modes', () => {
     expect(screen.getByTestId('mock-web-viewer')).toBeInTheDocument();
     expect(screen.queryByTestId('mock-chords-viewer')).not.toBeInTheDocument();
   });
+  it('keeps the whole scale session stable through live updates and next/previous navigation', () => {
+    const first = {...mockSong, chords: 'C G\nOriginal one'};
+    const second = {...mockSong, id: 'song456', chords: 'C F\nOriginal two'};
+    const props = {onClose: mockOnClose, onEdit: mockOnEdit, onDelete: mockOnDelete,
+      onCreateScale: mockOnCreateScale, onNavigate: mockOnNavigate, openMode: 'chords' as const};
+    const context = {scaleId: 'scale1', currentIndex: 0, songs: [first, second]} as any;
+    const view = render(<SongDetailModal {...props} song={first as any} scaleContext={context} />);
+    expect(screen.getByTestId('mock-chords-viewer')).toHaveAttribute('data-pinned', 'true');
+    expect(screen.getByTestId('reader-chart')).toHaveTextContent('Original one');
+    const changed = [{...first, chords: 'C G\nUpdated one'}, {...second, chords: 'C F\nUpdated two'}];
+    vi.mocked(useMusic).mockReturnValue({songs: changed, populatedScales: []} as any);
+    view.rerender(<SongDetailModal {...props} song={changed[0] as any} scaleContext={{...context, songs: changed}} />);
+    expect(screen.getByTestId('reader-chart')).toHaveTextContent('Original one');
+    view.rerender(<SongDetailModal {...props} song={changed[1] as any} scaleContext={{...context, currentIndex: 1, songs: changed}} />);
+    expect(screen.getByTestId('reader-chart')).toHaveTextContent('Original two');
+    view.rerender(<SongDetailModal {...props} song={changed[0] as any} scaleContext={{...context, songs: changed}} />);
+    expect(screen.getByTestId('reader-chart')).toHaveTextContent('Original one');
+    view.rerender(<SongDetailModal {...props} song={changed[0] as any} scaleContext={{...context, scaleId: 'scale2', songs: changed}} />);
+    expect(screen.getByTestId('reader-chart')).toHaveTextContent('Updated one');
+  });
+
+  it('pins a standalone performance reader as well as scale readers', () => {
+    const initial = {...mockSong, chords: 'C G\nSession content'};
+    const props = {onClose: mockOnClose, onEdit: mockOnEdit, onDelete: mockOnDelete,
+      onCreateScale: mockOnCreateScale, onNavigate: mockOnNavigate, openMode: 'performance' as const};
+    const view = render(<SongDetailModal {...props} song={initial as any} scaleContext={null} />);
+    expect(screen.getByTestId('mock-chords-viewer')).toHaveAttribute('data-pinned', 'true');
+    const updated = {...initial, chords: 'C G\nNew content'};
+    vi.mocked(useMusic).mockReturnValue({songs: [updated], populatedScales: []} as any);
+    view.rerender(<SongDetailModal {...props} song={updated as any} scaleContext={null} />);
+    expect(screen.getByTestId('reader-chart')).toHaveTextContent('Session content');
+  });
+
 });

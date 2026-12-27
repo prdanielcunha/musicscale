@@ -196,6 +196,7 @@ interface ChordsViewerModalProps {
   song: PopulatedSong | null;
   onSave: (data: { songId: string; chords: string }) => Promise<void>;
   onSongUpdate?: (updatedSong: PopulatedSong) => void;
+  pinContent?: boolean;
   isSubmitting: boolean;
   scaleContext: ScaleSongNavigationContext | null;
   onNavigate: (direction: "next" | "previous" | number) => void;
@@ -206,7 +207,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   onClose,
   song,
   onSave,
-  onSongUpdate, onShowLyrics, onOpenLiveSearch, liveSearchOpen = false,
+  onSongUpdate, pinContent = false, onShowLyrics, onOpenLiveSearch, liveSearchOpen = false,
   isSubmitting,
   scaleContext,
   onNavigate,
@@ -290,12 +291,13 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   const activeScale = scales.find(item => item.id === scaleContext?.scaleId && item.organizationId === effectiveOrganizationId);
   const scaleKey = activeScale?.songSettings?.[song?.id || '']?.key;
   // Keep a successful repertoire write visible while the live snapshot catches up.
-  const canonicalPerformanceSong = useMemo(() => {
+  const liveCanonicalPerformanceSong = useMemo(() => {
     const source = canonicalSong || song;
     const pending = confirmed?.repertoire;
     return source && pending && getEffectiveKey(source) === pending.expectedKey &&
       (source.chords || '') === pending.expectedChords ? { ...source, ...pending.patch } : source;
   }, [canonicalSong, song, confirmed]);
+  const canonicalPerformanceSong = pinContent ? song : liveCanonicalPerformanceSong;
   const operationScopeRef = useRef(operationScope);
   operationScopeRef.current = operationScope;
   const canSaveScaleKey = !!(permissions?.manageScales || permissions?.['musicscale.scales.manage']);
@@ -1078,12 +1080,28 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
   // Dismiss only the current suggestion; another key/song gets a fresh prompt.
   useEffect(() => { setKeySaveDismissed(false); }, [effectivePerformanceKey, operationScope, isOpen]);
 
+  const adoptEditedChart = (chords: string, scopeAtStart: string) => {
+    if (!pinContent || !song || !canonicalSong || operationScopeRef.current !== scopeAtStart) return;
+    const metadata = { ...canonicalSong.metadata };
+    delete metadata.chordContentKey;
+    delete metadata.normalizedToConcertKey;
+    const chart = applyScaleSongSettings({ ...canonicalSong, chords, metadata }, { key: effectivePerformanceKey });
+    // An explicit chart edit does not adopt unrelated background lyric changes.
+    onSongUpdate?.({ ...song, chords: chart.chords, key: chart.key, selectedKey: chart.selectedKey,
+      metadata: { ...song.metadata, chordContentKey: chart.metadata?.chordContentKey,
+        normalizedToConcertKey: chart.metadata?.normalizedToConcertKey } });
+  };
   const openKeyReview = () => {
-    const canonical = librarySongs.find(item => item.id === song?.id);
+    const canonical = canonicalSong;
     if (!canonical || !song) return;
     setActiveTab("none");
+    const scopeAtStart = operationScope;
     openPersistedChordKeyRepair(canonical, updatedSong => {
-      onSongUpdate?.(applyScaleSongSettings(updatedSong, { key: effectivePerformanceKey }));
+      if (operationScopeRef.current !== scopeAtStart) return;
+      const projected = applyScaleSongSettings(updatedSong, { key: effectivePerformanceKey });
+      onSongUpdate?.(pinContent ? { ...song, chords: projected.chords, key: projected.key, selectedKey: projected.selectedKey,
+        metadata: { ...song.metadata, chordContentKey: projected.metadata?.chordContentKey,
+          normalizedToConcertKey: projected.metadata?.normalizedToConcertKey } } : projected);
       void refreshData();
     });
   };
@@ -1097,7 +1115,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
       if (canRepairChordKey) openKeyReview();
       return;
     }
-    const canonical = canonicalSong && canonicalPerformanceSong;
+    const canonical = canonicalSong && liveCanonicalPerformanceSong;
     if (!canonical || canonical.organizationId !== effectiveOrganizationId) {
       toast({ type: 'error', message: t('premiumV2.performance.keySaveError') });
       return;
@@ -1327,7 +1345,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
 
   if (!isOpen || !song) return null;
 
-  const materialSong = { ...song, scores: canonicalPerformanceSong?.scores ?? song.scores };
+  const materialSong = { ...song, scores: liveCanonicalPerformanceSong?.scores ?? song.scores };
   const scoreCount = mergeScoreDescriptors(materialSong.scores || [], materialSnapshot?.scope === operationScope ? materialSnapshot.scores : []).length;
   const openMaterials = () => {
     setActiveTab("none");
@@ -1895,7 +1913,7 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
           <div className="flex flex-wrap items-center gap-1 border-t border-white/10 pt-2">
               {!isEditing && canManageChords && <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-100 hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-sky-300" onClick={() => {
                 setActiveTab("none");
-                setEditedChords(canonicalPerformanceSong?.chords || song.chords);
+                setEditedChords(liveCanonicalPerformanceSong?.chords || song.chords);
                 closeStageTool();
                 setIsEditing(true);
                 setIsUIVisible(true);
@@ -1915,7 +1933,9 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
                 onClick={async () => {
                   if (window.confirm(t("premiumV2.performance.restoreOriginalConfirm"))) {
                     try {
+                      const scopeAtStart = operationScope;
                       await onSave({ songId: song.id, chords: originalBackup.chords });
+                      adoptEditedChart(originalBackup.chords, scopeAtStart);
                       setOriginalBackup(null);
                     } catch {
                       toast({ type: 'error', message: t('premiumV2.performance.keySaveError') });
@@ -2149,8 +2169,10 @@ const ChordsViewerModal: React.FC<ChordsViewerModalProps> = ({
             variant="primary"
             onClick={async () => {
               try {
-                const canonical = librarySongs.find(item => item.id === song.id);
+                const canonical = canonicalSong;
+                const scopeAtStart = operationScope;
                 await onSave({ songId: song.id, chords: editedChords.trim() });
+                adoptEditedChart(editedChords.trim(), scopeAtStart);
                 setOriginalBackup({ songId: song.id, organizationId: effectiveOrganizationId, chords: canonical?.chords || song.chords || '' });
                 setIsEditing(false);
               } catch {
