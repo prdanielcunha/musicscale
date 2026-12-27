@@ -548,6 +548,28 @@ describe(hasEmulatorHost ? 'Firestore Rules Security Certification (Etapa 10)' :
     });
   });
 
+  describe.skipIf(!hasEmulatorHost)('Scale reader revision authority', () => {
+    it('allows ordinary edits but denies client version creation, replacement and unpinned insertion',async()=>{
+      const revision='a'.repeat(64);
+      await testEnv.withSecurityRulesDisabled(async context=>{
+        const adminDb=context.firestore();
+        await adminDb.doc('organizations/org-pin').set({status:'active',ownerUid:'owner-pin'});
+        await adminDb.doc('organizations/org-pin/members/leader-pin').set({
+          uid:'leader-pin',organizationId:'org-pin',status:'active',organizationRole:'leader'});
+        await adminDb.doc('scales/pin-scale').set({organizationId:'org-pin',status:'published',songIds:['s1'],
+          readerRevisionIds:{s1:revision}});
+        await adminDb.doc('scaleReaderRevisions/'+revision).set({organizationId:'org-pin',songId:'s1'});
+      });
+      const db=getAuthedFirestore({uid:'leader-pin'});
+      await assertSucceeds(db.doc('scales/pin-scale').update({observations:'new notes'}));
+      await assertFails(db.doc('scales/pin-scale').update({readerRevisionIds:{s1:'b'.repeat(64)}}));
+      await assertFails(db.doc('scales/pin-scale').update({songIds:['s1','s2']}));
+      await assertFails(db.doc('scales/new-pin').set({organizationId:'org-pin',songIds:['s1'],readerRevisionIds:{s1:revision}}));
+      await assertFails(db.doc('scaleReaderRevisions/'+revision).get());
+      await assertFails(db.doc('scaleReaderRevisions/'+revision).set({organizationId:'org-pin',songId:'s1'}));
+    });
+  });
+
   describe.skipIf(!hasEmulatorHost)('1e. Canonical membership launch boundaries', () => {
     it('allows an active canonical leader to create the first scale', async () => {
       await testEnv.withSecurityRulesDisabled(async (context) => {

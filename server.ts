@@ -1,3 +1,5 @@
+import { registerScaleReaderMigration } from './services/server/scale/scaleReaderMigration.js';
+import { registerScaleReaderRevisionRoute } from './services/server/scale/scaleReaderRevisionRoute.js';
 import { sourceSnapshotDigest } from './utils/songDiscovery/sourceRevisionFingerprint.js';
 import { prepareGlobalRevisionHistory } from './services/server/libraryRevisionHistory.js';
 import { registerLibraryRelatedPublication } from './services/server/libraryRelatedPublication.js';
@@ -4765,6 +4767,8 @@ app.post(
   registerPendingCandidateRefresh(app, db, admin, requireEcosystemRole);
   registerLibraryRightsRestriction(app, db, admin, requireEcosystemRole);
   registerLibrarySyncPreview(app, db, auth, resolveOrganizationAuthorization, () => admin.firestore.FieldValue.serverTimestamp());
+  registerScaleReaderRevisionRoute(app, db, auth, resolveOrganizationAuthorization);
+  registerScaleReaderMigration(app, db, admin, requireEcosystemRole);
   registerLibrarySharingPreferences(app, db, auth, resolveOrganizationAuthorization, () => admin.firestore.FieldValue.serverTimestamp());
   registerLibraryRelatedPublication(app, db, admin, requireEcosystemRole);
 

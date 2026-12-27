@@ -1,3 +1,4 @@
+import { sanitizeCachedReaderSong } from '../../utils/scaleReaderRevisionProjection';
 import type {
   CreatedBy,
   EventName,
@@ -64,7 +65,7 @@ export function sanitizeStageSong(song: PopulatedSong, organizationId: string): 
     chordsCreatedBy: _chordsCreatedBy,
     chordsLastModifiedBy: _chordsLastModifiedBy,
     ...rest
-  } = song;
+  } = sanitizeCachedReaderSong(song);
 
   return {
     ...rest,
@@ -280,7 +281,7 @@ export async function readOfflineStageReadCache(
 
   const songs = scopedSongRows.map((row) => row.data);
   const populatedScales = scopedScaleRows
-    .map((row) => row.data)
+    .map((row) => ({...row.data,songs:row.data.songs.map(song=>sanitizeCachedReaderSong(song,now))}))
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   const eventTypes = uniqueById(populatedScales.map((scale) => scale.eventType).filter(Boolean));

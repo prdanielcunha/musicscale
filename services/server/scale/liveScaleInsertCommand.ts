@@ -1,3 +1,4 @@
+import { prepareScaleReaderRevisionPins } from './scaleReaderRevision.js';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import type { Scale, Song } from '../../../types.js';
 import { IdempotencyService } from '../bandScale/idempotencyService.js';
@@ -83,8 +84,11 @@ export async function insertLiveScaleSong(params: {
     const song = { ...songSnap.data(), id: songSnap.id } as Song;
     const planned = planLiveScaleInsert(orgId, scale, song, request);
     if (planned.changed) {
+      const pinPlan=await prepareScaleReaderRevisionPins(db,transaction,orgId,scale,planned.songIds,FieldValue.serverTimestamp());
+      pinPlan?.write();
       transaction.update(scaleRef, {
         songIds: planned.songIds,
+        ...(pinPlan ? {readerRevisionIds:pinPlan.readerRevisionIds} : {}),
         updatedAt: FieldValue.serverTimestamp(),
         lastModifiedAt: FieldValue.serverTimestamp(),
         lastModifiedBy: { uid: authUid, displayName: user.displayName || user.name || null, photoURL: user.photoURL || null },

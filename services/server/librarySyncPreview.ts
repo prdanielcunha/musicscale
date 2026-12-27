@@ -7,6 +7,7 @@ import { sourceSnapshotDigest } from '../../utils/songDiscovery/sourceRevisionFi
 import { resolveChordContentSourceKey } from '../../utils/chordEngine.js';
 import { compareLibraryRevisions } from '../../utils/songDiscovery/librarySyncComparison.js';
 import { globalRevisionIntegrityDigest } from './libraryRevisionHistory.js';
+import { readScaleReaderRevision } from './scale/scaleReaderRevision.js';
 
 const validId=(v:unknown):v is string=>typeof v==='string'&&v.length>0&&v.length<=512&&v!=='.'&&v!=='..'&&!/[\/\x00-\x1f\x7f]/.test(v);
 const validDigest=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -62,11 +63,23 @@ async function prepareApply(db:any,tx:any,state:SyncState,organizationId:string,
   const {local,current,globalId,base}=state;
   // A rights notice alone is not permission to distribute a new revision.
   if(current.rightsStatus!=='authorized'||current.rightsValidUntil!==null||
-    local.isDraft||local.sourceType==='medley'||local.lastScheduledAt||local.lastPlayed)return null;
+    local.isDraft||local.sourceType==='medley')return null;
   // No tenant scan; globally unique song IDs and indexed array membership.
   // Fail closed even for a draft, historic scale or an inconsistent tenant record.
-  const refs=await tx.get(db.collection('scales').where('songIds','array-contains',songId).limit(1));
-  if(!refs.empty)return null;
+  const allowPinned=process.env.MUSICSCALE_LIBRARY_SYNC_FOR_PINNED_SCALES_ENABLED==='true';
+  if(!allowPinned&&(local.lastScheduledAt||local.lastPlayed))return null;
+  const refs=await tx.get(db.collection('scales').where('songIds','array-contains',songId).limit(allowPinned?51:1));
+  if(!refs.empty){
+    if(!allowPinned||!Array.isArray(refs.docs)||refs.docs.length>50)return null;
+    for(const doc of refs.docs){
+      const scale={...doc.data(),id:doc.id};
+      const pin=scale.readerRevisionIds?.[songId];
+      // Fail closed for historic references, cross-tenant anomalies and
+      // legacy/draft scales without a verified immutable revision.
+      if(scale.organizationId!==organizationId||!pin||
+        !await readScaleReaderRevision(db,tx,organizationId,scale,songId,pin))return null;
+    }
+  }else if(local.lastScheduledAt||local.lastPlayed)return null;
   await assertNoRightsRestriction(db,tx,current);
   const localKey=verifiedContentKey(local),catalogKey=verifiedContentKey(current,true);
   const chartEligible=!!localKey&&localKey===catalogKey&&

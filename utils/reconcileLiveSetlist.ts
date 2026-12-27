@@ -20,6 +20,10 @@ export function reconcileLiveSetlist(input: {
     if (id === playing.id) { order.push(playing); continue; }
     const canonical = retained.get(id) || byId.get(id);
     if (!canonical) return null;
+    // Newly inserted members of a pinned setlist must have been resolved
+    // from the authoritative revision response, never the mutable library.
+    if(savedScale.readerRevisionIds&&!retained.has(id)&&
+      (canonical.readerRevisionUnavailable||canonical.readerRevisionId!==savedScale.readerRevisionIds[id]))return null;
     order.push(applyScaleSongSettings(canonical, savedScale.songSettings?.[id]));
   }
   return { ...current, songs: order, currentIndex: ids.indexOf(playing.id) };

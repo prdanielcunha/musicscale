@@ -646,9 +646,19 @@ service cloud.firestore {
     }
     match /scales/{scaleId} {
       allow read: if isAuthenticated() && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', ''));
-      allow create: if isAuthenticated() && (hasCanonicalLiveSessionAuthority(incoming().get('organizationId', '')) || hasCanonicalPermission(incoming().get('organizationId', ''), 'canManageScales') || hasLegacyUsersOnlyPermission(incoming().get('organizationId', ''), 'canManageScales') || hasPermission(incoming().get('organizationId', ''), 'canManageScales')) && isOrgActive(incoming().get('organizationId', ''));
-      allow update: if isAuthenticated() && (hasCanonicalLiveSessionAuthority(resource.data.get('organizationId', '')) || hasPermission(resource.data.get('organizationId', ''), 'canManageScales')) && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', '')) && (!('organizationId' in request.resource.data) || request.resource.data.get('organizationId', '') == resource.data.get('organizationId', ''));
+      allow create: if isAuthenticated() && (hasCanonicalLiveSessionAuthority(incoming().get('organizationId', '')) || hasCanonicalPermission(incoming().get('organizationId', ''), 'canManageScales') || hasLegacyUsersOnlyPermission(incoming().get('organizationId', ''), 'canManageScales') || hasPermission(incoming().get('organizationId', ''), 'canManageScales')) && isOrgActive(incoming().get('organizationId', '')) && !incoming().keys().hasAny(['readerRevisionIds']);
+      allow update: if isAuthenticated() && (hasCanonicalLiveSessionAuthority(resource.data.get('organizationId', '')) || hasPermission(resource.data.get('organizationId', ''), 'canManageScales')) && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', '')) && (!('organizationId' in request.resource.data) || request.resource.data.get('organizationId', '') == resource.data.get('organizationId', '')) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['readerRevisionIds'])
+        && (!('readerRevisionIds' in resource.data) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['songIds'])
+          || request.resource.data.songIds.toSet().difference(resource.data.readerRevisionIds.keys().toSet()).size() == 0);
       allow delete: if isAuthenticated() && (hasCanonicalLiveSessionAuthority(resource.data.get('organizationId', '')) || hasPermission(resource.data.get('organizationId', ''), 'canManageScales')) && checkOrgAccess(resource.data.get('organizationId', '')) && isOrgActive(resource.data.get('organizationId', ''));
+    }
+
+    // Immutable, tenant-scoped chart snapshots are resolved by the authenticated server.
+    match /scaleReaderRevisions/{revisionId} {
+      allow read, write: if false;
+    }
+    match /scaleReaderMigrationReceipts/{receiptId} {
+      allow read, write: if false;
     }
 
     match /bandScales/{scaleId} {

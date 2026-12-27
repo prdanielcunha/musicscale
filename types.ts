@@ -320,6 +320,9 @@ export interface ScoreDescriptor {
 
 export interface PopulatedSong extends Song {
     tags: Tag[];
+    readerRevisionId?: string;
+    readerRevisionUnavailable?: boolean;
+    readerRevisionOfflineAllowedUntil?: number;
 }
 
 export interface ScaleSongNavigationContext {
@@ -522,6 +525,8 @@ export interface Scale {
   durationMinutes?: number;
   status?: 'draft' | 'published' | 'cancelled' | 'completed';
   publishRevision?: number;
+  /** Server-managed immutable Performance Mode content references. */
+  readerRevisionIds?: Record<string, string>;
   eventAssignments?: EventAssignment[];
   observations: string;
   songIds: string[];
@@ -618,6 +623,8 @@ export interface PopulatedScale {
   durationMinutes?: number;
   status?: 'draft' | 'published' | 'cancelled' | 'completed';
   publishRevision?: number;
+  /** Server-managed immutable Performance Mode content references. */
+  readerRevisionIds?: Record<string, string>;
   eventAssignments?: EventAssignment[];
   observations: string;
   songs: PopulatedSong[];

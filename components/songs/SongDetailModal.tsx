@@ -59,6 +59,7 @@ import { saveLiveScaleInsertion, LiveScaleInsertApiError } from "../../services/
 import { doc, getDocFromServer } from "firebase/firestore";
 import { db } from "../../services/firebase";
 import { reconcileLiveSetlist } from "../../utils/reconcileLiveSetlist";
+import { projectScaleReaderSong } from "../../utils/scaleReaderRevisionProjection";
 
 // Icons
 const EditIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
@@ -375,7 +376,30 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
       const snapshot = await getDocFromServer(doc(db, "scales", scaleId));
       if (!snapshot.exists() || latestLiveScope.current !== scope) return { changed: result.changed, reconciled: false };
       const savedScale = { ...snapshot.data(), id: snapshot.id } as Scale;
-      const next = reconcileLiveSetlist({ organizationId, savedScale, current: scaleContext, library: songs, insertedId: candidate.id });
+      let resolvedLibrary=songs;
+      if(savedScale.readerRevisionIds){
+        const existing=new Set(scaleContext.songs.map(item=>item.id));
+        const additions=savedScale.songIds.filter(id=>!existing.has(id)).map(id=>({
+          scaleId,songId:id,revisionId:savedScale.readerRevisionIds![id]}));
+        if(additions.some(item=>!item.revisionId))return {changed:result.changed,reconciled:false};
+        const resolved=new Map<string,PopulatedSong>();
+        const token=await user.getIdToken();
+        for(let i=0;i<additions.length;i+=16){
+          const response=await fetch('/api/orgs/'+encodeURIComponent(organizationId)+'/scale-reader-revisions',{
+            method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',
+            body:JSON.stringify({items:additions.slice(i,i+16)})});
+          if(!response.ok||latestLiveScope.current!==scope)return {changed:result.changed,reconciled:false};
+          const data=await response.json();
+          if(data.organizationId!==organizationId||data.success!==true||!Array.isArray(data.revisions))return {changed:result.changed,reconciled:false};
+          for(const row of data.revisions){
+            const canonical=songs.find(item=>item.id===row.songId&&item.organizationId===organizationId);
+            if(canonical&&row.scaleId===scaleId&&row.revisionId===savedScale.readerRevisionIds[row.songId])
+              resolved.set(row.songId,projectScaleReaderSong(canonical,savedScale,row.version));
+          }
+        }
+        resolvedLibrary=songs.map(item=>resolved.get(item.id)||item);
+      }
+      const next = reconcileLiveSetlist({ organizationId, savedScale, current: scaleContext, library: resolvedLibrary, insertedId: candidate.id });
       const reconciled = !!next && !!onReconcileLiveSetlist?.({ organizationId, actorUid, scaleId, currentSongId: currentAnchor }, next, readerFormat);
       return { changed: result.changed, reconciled };
     } catch (error) {
@@ -464,7 +488,15 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
           snapshots.set(initialSong.id, standaloneSource || initialSong);
         }
         resolvedSong = snapshots.get(initialSong.id)!;
-        const selection = JSON.stringify([readerSessionScope, initialSong.id, requestedMode]);
+        // A known rights/integrity denial takes precedence over the in-memory
+        // session. Rehydrate an unavailable snapshot only from its exact pin.
+        const latestPinned = activeScale?.readerRevisionIds && activeScale.songs?.find(item=>
+          item.id===initialSong.id&&item.organizationId===effectiveOrganizationId);
+        if(latestPinned&&(latestPinned.readerRevisionUnavailable||
+          (resolvedSong.readerRevisionUnavailable&&latestPinned.readerRevisionId===resolvedSong.readerRevisionId))){
+          resolvedSong=latestPinned;snapshots.set(initialSong.id,latestPinned);
+        }
+        const selection = JSON.stringify([readerSessionScope, initialSong.id, requestedMode,!!resolvedSong.readerRevisionUnavailable]);
         // Refreshing the library must not reopen the reader or reset its mode.
         if (lastReaderSelection.current === selection) return;
         lastReaderSelection.current = selection;
@@ -477,6 +509,10 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
           : canonicalSong;
       }
       setSong(resolvedSong);
+      if(resolvedSong.readerRevisionUnavailable){
+        setIsChordsViewerOpen(false);setIsLyricsViewerOpen(false);setIsWebViewerOpen(false);
+        return;
+      }
 
       const preferred = scaleContext?.personalPreparation ? preferredReader.current : null;
       const canUsePreference = preferred === "lyrics" ? !!getReadableLyrics(resolvedSong) : preferred === "chords" && !!resolvedSong.chords;
@@ -516,7 +552,7 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
       setIsLyricsViewerOpen(false);
       setIsTechnicalPartsOpen(false);
     }
-  }, [initialSong, songs, startInPerformanceMode, openMode, scaleContext, preferenceKey, readerSessionScope, effectiveOrganizationId]);
+  }, [initialSong, songs, startInPerformanceMode, openMode, scaleContext, preferenceKey, readerSessionScope, effectiveOrganizationId, activeScale]);
 
   const handleClosePerformance = () => {
     setIsChordsViewerOpen(false);
@@ -730,6 +766,9 @@ const SongDetailModal: React.FC<SongDetailModalProps> = ({
         <div className="flex-1 overflow-y-auto custom-scrollbar relative z-10 pb-[90px] md:pb-[100px]">
            <div className="p-5 md:p-8 space-y-8">
               
+              {song.readerRevisionUnavailable&&<p role="alert" className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 text-sm text-amber-100">
+                {t('curation.restore.readerUnavailable',{defaultValue:'A revisão fixada nesta escala está indisponível. Atualize a conexão ou procure o administrador.'})}
+              </p>}
               {/* Resumo Musical / Metadados */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                  <div className="bg-white/[0.03] border border-white/[0.06] rounded-2xl p-4 flex flex-col justify-center items-center relative overflow-hidden group">
