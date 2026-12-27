@@ -361,6 +361,10 @@ async function openAssistant(page: Page) {
   await expect(panel.getByPlaceholder(/Me conta o que aconteceu/)).toBeVisible();
   await expect(panel.getByRole('button', { name: /Não sei o que está acontecendo/ })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Falar com uma pessoa' })).toBeVisible();
+  // Beta.7: atalhos novos visíveis na primeira tela do assistente.
+  await expect(panel.getByRole('button', { name: /Domingo pronto em 1 minuto/ })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /Saúde da equipe/ })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /Relatório do ministro/ })).toBeVisible();
   return panel;
 }
 

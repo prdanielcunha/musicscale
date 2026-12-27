@@ -10,6 +10,8 @@ import { useOptionalApi } from '../../contexts/ApiContext';
 import type { BandScale, EventAssignmentResponse, EventType, FixedBandScale, Instrument, Location, Role, Scale, Song, UserProfile } from '../../types';
 import { CreateStudioPanel, type CreateMode, type CreateStudioActions } from './CreateStudioPanel';
 import { CompleteStudioPanel, type CompleteMode, type CompleteStudioActions } from './CompleteStudioPanel';
+import { Beta7StudioPanel, type Beta7Mode } from './Beta7StudioPanel';
+import { requestAssistantAi } from '../../lib/smartAssistant/adapters';
 import {
   buildCompleteProactiveAlerts, knowledgeFromLearning, matchApprovedKnowledge,
   readApprovedKnowledgeLocally, saveApprovedKnowledgeLocally,
@@ -130,6 +132,7 @@ type Step =
   | 'metrics'
   | 'create'
   | 'complete'
+  | 'beta7'
   | 'message';
 
 export interface SmartAssistantExpandedActions {
@@ -241,6 +244,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   const [createMode, setCreateMode] = useState<CreateMode>('scale');
   const [createInitialText, setCreateInitialText] = useState('');
   const [completeMode, setCompleteMode] = useState<CompleteMode>('medley');
+  const [beta7Mode, setBeta7Mode] = useState<Beta7Mode>('sunday');
   const [knowledgeTrigger, setKnowledgeTrigger] = useState('');
   const [knowledgeAnswer, setKnowledgeAnswer] = useState('');
   const [knowledgeDone, setKnowledgeDone] = useState(false);
@@ -714,6 +718,17 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
       return;
     }
     const normalizedIntent = text.toLowerCase();
+    const beta7Intent: Beta7Mode | null = /(domingo pronto|prepara.*domingo|monta.*domingo|escala de domingo)/.test(normalizedIntent) ? 'sunday'
+      : /(saúde da equipe|saude da equipe|sobrecarga|rodízio|rodizio|quem sumiu|nunca.*chamad)/.test(normalizedIntent) ? 'team'
+      : /(relatório do ministro|relatorio do ministro|relatório do mês|relatorio do mes|memória da igreja|memoria da igreja|mais cantadas)/.test(normalizedIntent) ? 'report'
+      : /(primeira escala|começar do zero|comecar do zero|igreja nova|onboarding|repertório inicial|repertorio inicial)/.test(normalizedIntent) ? 'onboarding' : null;
+    if (beta7Intent) {
+      setBeta7Mode(beta7Intent);
+      setCreateInitialText(text);
+      logCase('case_started', { problemId: 'create_scale_event', summary: `beta7_${beta7Intent}` });
+      setStep('beta7');
+      return;
+    }
     const completeIntent: CompleteMode | null = /medley/.test(normalizedIntent) ? 'medley'
       : /(direção ao vivo|direcao ao vivo|ao vivo|live)/.test(normalizedIntent) ? 'live'
       : /(ensaio|ensaiar)/.test(normalizedIntent) ? 'rehearsal'
@@ -747,6 +762,46 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
       return;
     }
     if (problem === 'other') {
+      const plan = (planInfo?.plan || '').toLowerCase();
+      const status = (planInfo?.status || '').toLowerCase();
+      const isPro = ['pro', 'premium', 'pro_unlimited'].includes(plan)
+        && ['active', 'trialing'].includes(status);
+      if (isPro && text.trim()) {
+        // NestAI (servidor, gate Pro + balde assistant): só entende e
+        // propõe; qualquer falha cai no caminho determinístico abaixo.
+        void requestAssistantAi({
+          mode: 'interpret', organizationId: context.organizationId,
+          text, route: context.route,
+          formationNames: formations.map((f) => f.name),
+        }).then((ai) => {
+          if (ai.source === 'nestai' && ai.intent && ai.intent !== 'unknown'
+            && (ai.confidence || 0) >= 0.5) {
+            logCase('resolved', { summary: 'nestai_interpret', actionExecuted: ai.intent });
+            if (ai.intent === 'create.scale' || ai.intent === 'create.fixed_formation') {
+              setCreateMode('scale'); setCreateInitialText(text); setStep('create');
+            } else if (ai.intent === 'create.song') {
+              setCreateMode('song'); setCreateInitialText(text); setStep('create');
+            } else if (ai.intent === 'suggest.songs') {
+              setBeta7Mode('sunday'); setStep('beta7');
+            } else if (ai.intent === 'presence.next_scale') {
+              setStep('presence');
+            } else if (ai.intent === 'team.invite_guide') {
+              setCompleteMode('inviteSmart'); setCreateInitialText(text); setStep('complete');
+            } else if (ai.intent === 'human_handoff') {
+              setStep('human');
+            } else {
+              setMessage(ai.clarifyingQuestion || t('smartAssistant.unsupported'));
+              setStep('message');
+            }
+            return;
+          }
+          signal({ kind: 'not_understood', text });
+          logCase('not_understood', { summary: text });
+          setMessage(ai.clarifyingQuestion || t('smartAssistant.unsupported'));
+          setStep('message');
+        });
+        return;
+      }
       signal({ kind: 'not_understood', text });
       logCase('not_understood', { summary: text });
       setMessage(t('smartAssistant.unsupported'));
@@ -1230,6 +1285,24 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                   </button>
                 ))}
               </div>
+              <div className="mt-2 grid grid-cols-1 gap-2">
+                {([
+                  { mode: 'sunday' as Beta7Mode, title: t('smartAssistant.beta7SundayShortcut'), hint: t('smartAssistant.beta7SundayShortcutHint') },
+                  { mode: 'team' as Beta7Mode, title: t('smartAssistant.beta7TeamShortcut'), hint: t('smartAssistant.beta7TeamShortcutHint') },
+                  { mode: 'report' as Beta7Mode, title: t('smartAssistant.beta7ReportShortcut'), hint: t('smartAssistant.beta7ReportShortcutHint') },
+                  { mode: 'onboarding' as Beta7Mode, title: t('smartAssistant.beta7OnboardingShortcut'), hint: t('smartAssistant.beta7OnboardingShortcutHint') },
+                ]).map(({ mode, title, hint }) => (
+                  <button key={mode} type="button" onClick={() => {
+                    setBeta7Mode(mode); setCreateInitialText(text); setFeedbackGiven(undefined);
+                    logCase('case_started', { problemId: 'create_scale_event', entryChannel: 'problem_phrase', summary: `beta7_${mode}` });
+                    setStep('beta7');
+                  }} className="flex min-h-[52px] items-center gap-3 rounded-2xl border border-cyan-400/30 bg-gradient-to-r from-fuchsia-500/[0.06] via-indigo-500/[0.06] to-cyan-500/[0.06] px-4 py-2.5 text-left transition hover:border-cyan-400/60">
+                    <Sparkles className="h-5 w-5 flex-none text-cyan-500" aria-hidden />
+                    <span><span className="block text-sm font-bold text-slate-900 dark:text-white">{title}</span>
+                    <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{hint}</span></span>
+                  </button>
+                ))}
+              </div>
               {alerts.length > 0 && (
                 <button type="button" onClick={() => setStep('alerts')}
                   className="mt-3 w-full rounded-2xl border border-dashed border-cyan-400/50 bg-cyan-400/[0.06] px-4 py-3 text-left">
@@ -1431,6 +1504,36 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
               onBack={() => setStep('ask')}
               onAfterAction={onAfterAction}
               onNavigate={onNavigate}
+            />
+            {feedbackBlock}
+          </>
+        )}
+
+        {step === 'beta7' && (
+          <>
+            <Beta7StudioPanel
+              key={beta7Mode}
+              mode={beta7Mode}
+              organizationId={context.organizationId}
+              organizationName={organizationName}
+              canManageScales={context.canManageScales}
+              canManageMembers={context.canManageMembers}
+              canManageSongs={!!context.canManageSongs}
+              users={users}
+              instruments={instruments}
+              formations={formations}
+              scales={scales}
+              bandScales={bandScales}
+              songs={songs}
+              eventTypes={eventTypes}
+              locations={locations}
+              responsesByScaleId={responsesByScaleId}
+              actions={createActions}
+              onLog={(problemId, actionExecuted) => logCase(
+                actionExecuted ? 'resolved' : 'case_started',
+                { problemId, summary: `beta7_${beta7Mode}`, actionExecuted },
+              )}
+              onAfterAction={onAfterAction}
             />
             {feedbackBlock}
           </>

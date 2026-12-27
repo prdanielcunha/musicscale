@@ -1,0 +1,368 @@
+import type {
+  BandMember, BandScale, FixedBandScale, Scale, Song, UserProfile,
+} from '../../types';
+import {
+  buildCreateScalePlan, mostUsedSundayFormation, normalizeText,
+  type CreateScalePlan,
+} from './createStudio';
+
+/**
+ * Beta.7 — domingo pronto, saúde da equipe, relatório/memória e onboarding.
+ * Funções puras: montam prévia a partir dos dados que a pessoa já pode ver
+ * na própria igreja. Nada aqui grava, publica ou envia mensagem; a UI só
+ * executa após confirmação explícita, e publicar continua separado.
+ */
+
+const dayMs = 86400000;
+const parseDate = (date: string) => Date.parse(`${date}T12:00:00Z`);
+const isoDate = (time: number) => new Date(time).toISOString().slice(0, 10);
+const scopedScales = (scales: readonly Scale[], organizationId: string) =>
+  scales.filter((s) => !s.organizationId || s.organizationId === organizationId)
+    .filter((s) => s.status !== 'cancelled');
+
+export function nextSundayDate(now = new Date()): string {
+  const base = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12));
+  const delta = (7 - base.getUTCDay()) % 7 || 7;
+  return isoDate(base.getTime() + delta * dayMs);
+}
+
+export interface SundaySongPick { song: Song; reason: 'known_rested' | 'known' | 'fresh'; recentUses: number }
+export interface SundayReadyPlan {
+  date: string; time: string;
+  formation?: FixedBandScale; formationUseCount: number;
+  assignments: BandMember[];
+  existingScale?: Scale;
+  presence: { accepted: number; maybe: number; declined: number; pending: number };
+  songs: SundaySongPick[];
+  rehearsal: { date: string; time: string; checklist: string[] };
+  /** Plano de rascunho (nunca publica). null quando falta base p/ gravar. */
+  draftPlan: CreateScalePlan | null;
+  missing: Array<'formation' | 'songs' | 'event_type' | 'location'>;
+}
+
+/** Músicas do histórico sem repetir demais: conhecidas, descansadas, tom junto. */
+export function pickSundaySongs(params: {
+  scales: readonly Scale[]; songs: readonly Song[]; organizationId: string;
+  date: string; count?: number;
+}): SundaySongPick[] {
+  const target = parseDate(params.date);
+  const recent = new Map<string, number>();
+  const total = new Map<string, number>();
+  const lastUsed = new Map<string, number>();
+  for (const scale of scopedScales(params.scales, params.organizationId)) {
+    const when = parseDate(scale.date);
+    if (!Number.isFinite(when) || when >= target) continue;
+    for (const id of new Set(scale.songIds || [])) {
+      total.set(id, (total.get(id) || 0) + 1);
+      if (target - when <= 21 * dayMs) recent.set(id, (recent.get(id) || 0) + 1);
+      if (when > (lastUsed.get(id) || 0)) lastUsed.set(id, when);
+    }
+  }
+  const pool = params.songs.filter((s) => s.status !== 'inactive'
+    && (!s.organizationId || s.organizationId === params.organizationId));
+  const scored = pool.map((song) => {
+    const recentUses = recent.get(song.id) || 0;
+    const uses = total.get(song.id) || 0;
+    const restedDays = lastUsed.has(song.id)
+      ? Math.round((target - (lastUsed.get(song.id) as number)) / dayMs) : 999;
+    // Conhecida e descansada primeiro; repetida nas últimas 3 semanas cai.
+    const score = Math.min(uses, 6) * 2 + Math.min(restedDays, 60) / 10 - recentUses * 9;
+    return {
+      song, recentUses, score,
+      reason: (uses === 0 ? 'fresh' : recentUses === 0 ? 'known_rested' : 'known') as SundaySongPick['reason'],
+    };
+  }).sort((a, b) => b.score - a.score || a.song.title.localeCompare(b.song.title));
+  const chosen: SundaySongPick[] = [];
+  const usedKeys = new Set<string>();
+  for (const item of scored) {
+    if (chosen.length >= (params.count ?? 5)) break;
+    const key = (item.song.selectedKey || item.song.key || '').toUpperCase();
+    // Evita sequência no mesmo tom quando há alternativa descansada.
+    if (key && usedKeys.has(key) && chosen.length < scored.length - 1
+      && scored.some((s) => !chosen.includes(s) && s.recentUses === 0
+        && (s.song.selectedKey || s.song.key || '').toUpperCase() !== key)) continue;
+    chosen.push({ song: item.song, reason: item.reason, recentUses: item.recentUses });
+    if (key) usedKeys.add(key);
+  }
+  for (const item of scored) {
+    if (chosen.length >= (params.count ?? 5)) break;
+    if (!chosen.some((c) => c.song.id === item.song.id)) {
+      chosen.push({ song: item.song, reason: item.reason, recentUses: item.recentUses });
+    }
+  }
+  return chosen;
+}
+
+export function buildSundayReadyPlan(params: {
+  organizationId: string; formations: FixedBandScale[]; scales: Scale[];
+  bandScales: BandScale[]; songs: Song[];
+  eventTypeId?: string; locationId?: string;
+  responses?: Array<{ userId: string; status: string }>;
+  now?: Date;
+}): SundayReadyPlan {
+  const date = nextSundayDate(params.now);
+  const scoped = scopedScales(params.scales, params.organizationId);
+  const existingScale = scoped.find((s) => s.date === date);
+  const match = mostUsedSundayFormation(params);
+  const bandById = new Map(params.bandScales.map((b) => [b.id, b]));
+  const existingBand = existingScale?.bandScaleId
+    ? bandById.get(existingScale.bandScaleId) : undefined;
+  const assignments = existingBand?.assignments?.length
+    ? existingBand.assignments
+    : (existingScale?.eventAssignments || []).filter((a) => a.active !== false)
+      .map((a) => ({ userId: a.userId, instrumentId: a.functionId }));
+  const finalAssignments = assignments.length ? assignments : (match?.formation.assignments || []);
+  const time = existingScale?.time
+    || [...scoped].filter((s) => new Date(`${s.date}T12:00:00Z`).getUTCDay() === 0 && s.time)
+      .sort((a, b) => b.date.localeCompare(a.date))[0]?.time || '18:00';
+  const byId = new Map(params.songs.map((s) => [s.id, s]));
+  const existingSongs = (existingScale?.songIds || [])
+    .map((id) => byId.get(id)).filter(Boolean) as Song[];
+  const songs = existingSongs.length
+    ? existingSongs.map((song) => ({ song, reason: 'known' as const, recentUses: 0 }))
+    : pickSundaySongs({ ...params, date });
+  const responses = params.responses || [];
+  const presence = {
+    accepted: responses.filter((r) => r.status === 'accepted').length,
+    maybe: responses.filter((r) => r.status === 'maybe').length,
+    declined: responses.filter((r) => r.status === 'declined').length,
+    pending: Math.max(0, finalAssignments.length - responses.length),
+  };
+  const rehearsalDate = isoDate(parseDate(date) - dayMs);
+  const missing: SundayReadyPlan['missing'] = [];
+  if (!finalAssignments.length) missing.push('formation');
+  if (!songs.length) missing.push('songs');
+  if (!params.eventTypeId && !existingScale?.eventTypeId) missing.push('event_type');
+  if (!params.locationId && !existingScale?.locationId) missing.push('location');
+  const draftPlan = !existingScale && !missing.length
+    ? buildCreateScalePlan({
+      organizationId: params.organizationId,
+      source: match && finalAssignments === match.formation.assignments
+        ? { kind: 'existing_fixed', formationId: match.formation.id, formationName: match.formation.name }
+        : { kind: 'event_only' },
+      assignments: finalAssignments,
+      event: {
+        date, time,
+        eventTypeId: params.eventTypeId as string,
+        locationId: params.locationId as string,
+        songIds: songs.map((s) => s.song.id),
+      },
+      markSpecialtyFor: [],
+    })
+    : null;
+  return {
+    date, time, formation: match?.formation, formationUseCount: match?.useCount || 0,
+    assignments: finalAssignments, existingScale, presence, songs,
+    rehearsal: {
+      date: existingScale?.rehearsalDate || rehearsalDate,
+      time: existingScale?.rehearsalTime || '17:00',
+      checklist: [
+        'Passar as transições na ordem do domingo',
+        'Conferir tom e andamento de cada música',
+        'Confirmar quem começa e quem encerra',
+        'Testar retorno, pads e metrônomo',
+      ],
+    },
+    draftPlan, missing,
+  };
+}
+
+/* ---------------- Saúde da equipe (sugestão, nunca cobrança) ---------------- */
+
+export interface PersonLoad {
+  user: UserProfile; calls60d: number; lastCalledDate?: string;
+  kind: 'overloaded' | 'away' | 'never_called' | 'balanced';
+}
+export interface TeamHealth {
+  people: PersonLoad[];
+  overloaded: PersonLoad[]; away: PersonLoad[]; neverCalled: PersonLoad[];
+  /** Rodízio justo: mesmas funções da fixa de domingo, gente menos chamada. */
+  rotation: BandMember[]; rotationChanges: number;
+  draftPlan: CreateScalePlan | null;
+}
+
+export function buildTeamHealth(params: {
+  organizationId: string; users: UserProfile[]; formations: FixedBandScale[];
+  scales: Scale[]; bandScales: BandScale[]; songs: Song[];
+  eventTypeId?: string; locationId?: string; now?: Date;
+}): TeamHealth {
+  const now = params.now ?? new Date();
+  const today = isoDate(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12));
+  const bandById = new Map(params.bandScales.map((b) => [b.id, b]));
+  const calls = new Map<string, { recent: number; last?: string; ever: number }>();
+  for (const scale of scopedScales(params.scales, params.organizationId)) {
+    if (scale.date > today) continue;
+    const band = scale.bandScaleId ? bandById.get(scale.bandScaleId) : undefined;
+    const members = band?.assignments?.length ? band.assignments
+      : (scale.eventAssignments || []).filter((a) => a.active !== false)
+        .map((a) => ({ userId: a.userId, instrumentId: a.functionId }));
+    for (const userId of new Set(members.map((m) => m.userId))) {
+      const cur = calls.get(userId) || { recent: 0, ever: 0 };
+      cur.ever += 1;
+      if (parseDate(today) - parseDate(scale.date) <= 60 * dayMs) cur.recent += 1;
+      if (!cur.last || scale.date > cur.last) cur.last = scale.date;
+      calls.set(userId, cur);
+    }
+  }
+  const people: PersonLoad[] = params.users
+    .filter((u) => !u.organizationId || u.organizationId === params.organizationId)
+    .map((user) => {
+      const info = calls.get(user.uid) || { recent: 0, ever: 0 };
+      const kind: PersonLoad['kind'] = info.ever === 0 ? 'never_called'
+        : info.recent >= 6 ? 'overloaded'
+          : info.last && parseDate(today) - parseDate(info.last) > 45 * dayMs ? 'away'
+            : 'balanced';
+      return { user, calls60d: info.recent, lastCalledDate: info.last, kind };
+    }).sort((a, b) => b.calls60d - a.calls60d
+      || (a.user.displayName || '').localeCompare(b.user.displayName || ''));
+  const loadOf = (uid: string) => calls.get(uid)?.recent || 0;
+  const base = mostUsedSundayFormation(params)?.formation;
+  const rotation: BandMember[] = [];
+  const taken = new Set<string>();
+  for (const slot of base?.assignments || []) {
+    const candidates = params.users.filter((u) =>
+      (u.specialtyIds || []).includes(slot.instrumentId) && !taken.has(u.uid))
+      .sort((a, b) => loadOf(a.uid) - loadOf(b.uid)
+        || (a.displayName || '').localeCompare(b.displayName || ''));
+    const pick = candidates[0]
+      || (!taken.has(slot.userId) ? params.users.find((u) => u.uid === slot.userId) : undefined);
+    if (pick) { rotation.push({ userId: pick.uid, instrumentId: slot.instrumentId }); taken.add(pick.uid); }
+  }
+  const rotationChanges = rotation.filter((r, i) => base && r.userId !== base.assignments[i]?.userId).length;
+  const sunday = buildSundayReadyPlan(params);
+  const draftPlan = rotation.length && sunday.songs.length
+    && params.eventTypeId && params.locationId && !sunday.existingScale
+    ? buildCreateScalePlan({
+      organizationId: params.organizationId, source: { kind: 'event_only' },
+      assignments: rotation,
+      event: {
+        date: sunday.date, time: sunday.time,
+        eventTypeId: params.eventTypeId, locationId: params.locationId,
+        songIds: sunday.songs.map((s) => s.song.id),
+      },
+      markSpecialtyFor: [],
+    })
+    : null;
+  return {
+    people,
+    overloaded: people.filter((p) => p.kind === 'overloaded'),
+    away: people.filter((p) => p.kind === 'away'),
+    neverCalled: people.filter((p) => p.kind === 'never_called'),
+    rotation, rotationChanges, draftPlan,
+  };
+}
+
+/* ------------- Relatório do ministro + memória da igreja ------------- */
+
+export interface MinisterReport {
+  monthLabel: string; celebrations: number; published: number; drafts: number;
+  topSongs: Array<{ song: Song; uses: number }>;
+  topPeople: Array<{ user: UserProfile; calls: number }>;
+  customs: string[];
+  shareText: string;
+}
+
+export function buildMinisterReport(params: {
+  organizationId: string; organizationName?: string; users: UserProfile[];
+  formations: FixedBandScale[]; scales: Scale[]; bandScales: BandScale[];
+  songs: Song[]; approvedCustoms?: string[]; now?: Date;
+}): MinisterReport {
+  const now = params.now ?? new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const monthLabel = now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const scoped = scopedScales(params.scales, params.organizationId);
+  const inMonth = scoped.filter((s) => s.date.startsWith(month));
+  const songUses = new Map<string, number>();
+  for (const scale of inMonth) {
+    for (const id of new Set(scale.songIds || [])) songUses.set(id, (songUses.get(id) || 0) + 1);
+  }
+  const byId = new Map(params.songs.map((s) => [s.id, s]));
+  const topSongs = [...songUses.entries()]
+    .map(([id, uses]) => ({ song: byId.get(id) as Song, uses }))
+    .filter((x) => x.song)
+    .sort((a, b) => b.uses - a.uses || a.song.title.localeCompare(b.song.title)).slice(0, 5);
+  const bandById = new Map(params.bandScales.map((b) => [b.id, b]));
+  const personCalls = new Map<string, number>();
+  for (const scale of inMonth) {
+    const band = scale.bandScaleId ? bandById.get(scale.bandScaleId) : undefined;
+    const members = band?.assignments?.length ? band.assignments.map((a) => a.userId)
+      : (scale.eventAssignments || []).filter((a) => a.active !== false).map((a) => a.userId);
+    for (const uid of new Set(members)) personCalls.set(uid, (personCalls.get(uid) || 0) + 1);
+  }
+  const userById = new Map(params.users.map((u) => [u.uid, u]));
+  const topPeople = [...personCalls.entries()]
+    .map(([uid, calls]) => ({ user: userById.get(uid) as UserProfile, calls }))
+    .filter((x) => x.user)
+    .sort((a, b) => b.calls - a.calls).slice(0, 5);
+  const customs: string[] = [];
+  const sundayFormation = mostUsedSundayFormation(params);
+  if (sundayFormation) {
+    customs.push(`Formação de domingo mais usada: ${sundayFormation.formation.name} (${sundayFormation.useCount} culto(s))`);
+  }
+  const sundayTimes = scoped.filter((s) => s.time
+    && new Date(`${s.date}T12:00:00Z`).getUTCDay() === 0).map((s) => s.time as string);
+  if (sundayTimes.length) {
+    const counts = new Map<string, number>();
+    sundayTimes.forEach((t) => counts.set(t, (counts.get(t) || 0) + 1));
+    const usual = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    customs.push(`Horário costumeiro de domingo: ${usual[0]}`);
+  }
+  const withRehearsal = scoped.filter((s) => s.rehearsalDate).length;
+  if (withRehearsal) customs.push(`Ensaio marcado em ${withRehearsal} escala(s) do histórico`);
+  const keyCounts = new Map<string, number>();
+  for (const { song, uses } of topSongs) {
+    const key = song.selectedKey || song.key;
+    if (key) keyCounts.set(key, (keyCounts.get(key) || 0) + uses);
+  }
+  const topKey = [...keyCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (topKey) customs.push(`Tom mais cantado no mês: ${topKey[0]}`);
+  for (const approved of params.approvedCustoms || []) {
+    const clean = approved.trim().slice(0, 200);
+    if (clean && !customs.some((c) => normalizeText(c) === normalizeText(clean))) {
+      customs.push(`Aprovado pela equipe: ${clean}`);
+    }
+  }
+  const lines = [
+    `Relatório do ministro — ${params.organizationName || 'nossa igreja'} · ${monthLabel}`,
+    `Cultos/escalas no mês: ${inMonth.length} (${inMonth.filter((s) => s.status === 'published').length} publicada(s))`,
+    topSongs.length
+      ? `Mais cantadas: ${topSongs.map((x) => `${x.song.title} (${x.uses}x, tom ${x.song.selectedKey || x.song.key || '—'})`).join('; ')}`
+      : 'Mais cantadas: ainda sem histórico neste mês',
+    topPeople.length
+      ? `Quem mais serviu: ${topPeople.map((x) => `${x.user.displayName || 'Integrante'} (${x.calls}x)`).join('; ')}`
+      : 'Quem mais serviu: ainda sem histórico neste mês',
+    customs.length ? `Costumes da casa: ${customs.join(' · ')}` : '',
+  ].filter(Boolean);
+  return {
+    monthLabel, celebrations: inMonth.length,
+    published: inMonth.filter((s) => s.status === 'published').length,
+    drafts: inMonth.filter((s) => s.status === 'draft').length,
+    topSongs, topPeople, customs, shareText: lines.join('\n'),
+  };
+}
+
+/* ---------------- Onboarding que cria junto ---------------- */
+
+export interface OnboardingState {
+  needsFormation: boolean; needsSongs: boolean; needsFirstScale: boolean;
+  suggestedFormationName: string; starterSongTitles: string[];
+}
+export const STARTER_SONG_TITLES = [
+  'Grandes Coisas', 'Teu Amor Não Falha', 'Vem Espírito Santo',
+  'Santo Espírito', 'Agnus Dei', 'Oceanos',
+];
+export function onboardingState(params: {
+  organizationId: string; formations: FixedBandScale[]; scales: Scale[]; songs: Song[];
+}): OnboardingState {
+  const scoped = scopedScales(params.scales, params.organizationId);
+  const ownSongs = params.songs.filter((s) => s.status !== 'inactive'
+    && (!s.organizationId || s.organizationId === params.organizationId));
+  const existingTitles = new Set(ownSongs.map((s) => normalizeText(s.title)));
+  return {
+    needsFormation: params.formations.length === 0,
+    needsSongs: ownSongs.length < 3,
+    needsFirstScale: scoped.length === 0,
+    suggestedFormationName: 'Equipe de domingo',
+    starterSongTitles: STARTER_SONG_TITLES.filter((t) => !existingTitles.has(normalizeText(t))),
+  };
+}
