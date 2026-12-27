@@ -31,6 +31,9 @@ import {
   type SongDraft,
 } from '../../lib/smartAssistant/createStudio';
 import type { AssistantProblemId } from '../../lib/smartAssistant/easyInput';
+import {
+  applyAssignmentCorrection, parseConversationCorrection,
+} from '../../lib/smartAssistant/completeStudio';
 
 export type CreateMode = 'scale' | 'song' | 'suggest' | 'guide';
 
@@ -132,6 +135,7 @@ export const CreateStudioPanel: React.FC<Props> = (props) => {
   const [songDraft, setSongDraft] = useState<SongDraft | undefined>();
   const [savedSongTitle, setSavedSongTitle] = useState('');
   const [confirmUpdateSongId, setConfirmUpdateSongId] = useState('');
+  const [correctionText, setCorrectionText] = useState('');
   const loggedRef = useRef<Set<string>>(new Set());
 
   const catalog = useMemo(() => composeSpecialtyCatalog(instruments), [instruments]);
@@ -343,6 +347,40 @@ export const CreateStudioPanel: React.FC<Props> = (props) => {
     }
   };
 
+  const applyCorrection = () => {
+    const correction = parseConversationCorrection(correctionText);
+    if (correction.kind === 'change_time') {
+      setTime(correction.time);
+      setNotice(t('smartAssistant.completeCorrectionDone'));
+      setCorrectionText('');
+      return;
+    }
+    const result = applyAssignmentCorrection({
+      assignments, correction, users, instruments,
+      organizationId: props.organizationId,
+    });
+    if (result.applied) {
+      setAssignments(result.assignments);
+      setNotice(t('smartAssistant.completeCorrectionDone'));
+      setCorrectionText('');
+    } else {
+      setNotice(t('smartAssistant.completeCorrectionFailed'));
+    }
+  };
+  const correctionBox = (
+    <div className={`${cardClass} space-y-2`}>
+      <p className="text-sm font-black">{t('smartAssistant.completeCorrection')}</p>
+      <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+        {t('smartAssistant.completeCorrectionHint')}
+      </p>
+      <input value={correctionText} onChange={(e) => setCorrectionText(e.target.value)}
+        className={inputClass} aria-label={t('smartAssistant.completeCorrection')} />
+      <button type="button" className={ghostBtn} disabled={!correctionText.trim()} onClick={applyCorrection}>
+        {t('smartAssistant.completeCorrectionApply')}
+      </button>
+    </div>
+  );
+
   const formationList = (items: BandMember[], highlightUid?: string) => (
     <ul className="space-y-1.5">
       {items.map((item, index) => (
@@ -418,9 +456,10 @@ export const CreateStudioPanel: React.FC<Props> = (props) => {
             </p>
             {items.map((tip) => songRow(
               tip.kind === 'overused_swap' && tip.swapSong ? tip.swapSong : tip.song,
-              t('smartAssistant.songTipUses', {
+              [t('smartAssistant.songTipUses', {
                 count: tip.useCount, date: tip.lastUsedDate || '—',
-              }),
+              }), (tip.song.originGlobalSongId || tip.song.isNew)
+                ? t('smartAssistant.completeLibraryViva') : ''].filter(Boolean).join(' · '),
             ))}
           </div>
         );
@@ -732,6 +771,7 @@ export const CreateStudioPanel: React.FC<Props> = (props) => {
               </select>
             </label>
           </div>
+          {correctionBox}
           {conflicts.map((warning, index) => (
             <p key={index} role="status" className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
               {t(warning.kind === 'declined_same_day'
@@ -823,6 +863,7 @@ export const CreateStudioPanel: React.FC<Props> = (props) => {
               </p>
             )}
           </div>
+          {correctionBox}
           {missingSpecialty.length > 0 && props.canManageMembers && (
             <div className={`${cardClass} space-y-2`}>
               {missingSpecialty.map((item) => (

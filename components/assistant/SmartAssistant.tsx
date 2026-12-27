@@ -2,11 +2,18 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUp, Bell, CalendarPlus, CalendarSearch, CheckCircle2, ClipboardPaste, Copy, Gauge, HelpCircle, ImagePlus, KeyRound, LifeBuoy, MessageCircle, Mic, Music2, Radio, ShieldCheck, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2, Upload, UserPlus, UserSearch, UserCheck, WifiOff, X } from 'lucide-react';
-import { useAuth } from '../../contexts/AuthContext';
+import { useAuth, useLimits } from '../../contexts/AuthContext';
+import { buildMedleyRepertoireSong, isSongForMedley } from '../../utils/medleyRepertoireSong';
+import { upsertMedleyRepertoireSong } from '../../services/medleyRepertoireWrite';
 import { useMusic } from '../../contexts/MusicDataContext';
 import { useOptionalApi } from '../../contexts/ApiContext';
-import type { BandScale, EventAssignmentResponse, EventType, FixedBandScale, Instrument, Location, Scale, Song, UserProfile } from '../../types';
+import type { BandScale, EventAssignmentResponse, EventType, FixedBandScale, Instrument, Location, Role, Scale, Song, UserProfile } from '../../types';
 import { CreateStudioPanel, type CreateMode, type CreateStudioActions } from './CreateStudioPanel';
+import { CompleteStudioPanel, type CompleteMode, type CompleteStudioActions } from './CompleteStudioPanel';
+import {
+  buildCompleteProactiveAlerts, knowledgeFromLearning, matchApprovedKnowledge,
+  readApprovedKnowledgeLocally, saveApprovedKnowledgeLocally,
+} from '../../lib/smartAssistant/completeStudio';
 import { detectPastedSongIntent, parseCreateScaleRequest } from '../../lib/smartAssistant/createStudio';
 import { useModals } from '../../contexts/ModalContext';
 import { useMusicScaleFeature } from '../../hooks/useMusicScaleEntitlements';
@@ -122,6 +129,7 @@ type Step =
   | 'guideTopic'
   | 'metrics'
   | 'create'
+  | 'complete'
   | 'message';
 
 export interface SmartAssistantExpandedActions {
@@ -152,6 +160,8 @@ export interface SmartAssistantShellProps {
   eventTypes?: EventType[];
   locations?: Location[];
   createActions?: CreateStudioActions;
+  completeActions?: CompleteStudioActions;
+  roles?: Role[];
   onNavigate: (path: string) => void;
   onAfterAction?: () => void;
   /** Métricas, fila de aprendizado e exportação: só administrador global/CEO. */
@@ -180,6 +190,8 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   eventTypes = [],
   locations = [],
   createActions,
+  completeActions,
+  roles = [],
   onNavigate,
   onAfterAction,
   canViewMetrics = false,
@@ -228,6 +240,10 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
   const [showMoreHelps, setShowMoreHelps] = useState(false);
   const [createMode, setCreateMode] = useState<CreateMode>('scale');
   const [createInitialText, setCreateInitialText] = useState('');
+  const [completeMode, setCompleteMode] = useState<CompleteMode>('medley');
+  const [knowledgeTrigger, setKnowledgeTrigger] = useState('');
+  const [knowledgeAnswer, setKnowledgeAnswer] = useState('');
+  const [knowledgeDone, setKnowledgeDone] = useState(false);
   const [metricsDays, setMetricsDays] = useState<7 | 30>(30);
   const [metricsEvents, setMetricsEvents] = useState<AssistantCaseEvent[] | null>(null);
   const [metricsError, setMetricsError] = useState(false);
@@ -266,12 +282,18 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
     actorUid: context.actorUid,
     organizationId: context.organizationId,
   }) : undefined, [nextPresenceScale, responsesByScaleId, context]);
-  const alerts = useMemo(() => alertsEnabled ? buildProactiveScaleAlerts({
+  const baseAlerts = useMemo(() => alertsEnabled ? buildProactiveScaleAlerts({
     scales,
     responsesByScaleId,
     organizationId: context.organizationId,
     dismissedIds: dismissedAlerts,
   }) : [], [alertsEnabled, scales, responsesByScaleId, context.organizationId, dismissedAlerts]);
+  const completeAlerts = useMemo(() => alertsEnabled ? buildCompleteProactiveAlerts({
+    scales, songs, organizationId: context.organizationId, dismissedIds: dismissedAlerts,
+  }) : [], [alertsEnabled, scales, songs, context.organizationId, dismissedAlerts]);
+  const alerts = useMemo(() => [...baseAlerts, ...completeAlerts]
+    .sort((a, b) => a.daysUntil - b.daysUntil).slice(0, 8),
+  [baseAlerts, completeAlerts]);
   const songResults = useMemo(() => searchOrganizationSongs({
     organizationId: context.organizationId, query: songQuery, songs, limit: 8,
   }), [context.organizationId, songQuery, songs]);
@@ -689,6 +711,27 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
       // Resumo minimizado: sem nomes de pessoas no banco de dúvidas.
       logCase('case_started', { problemId, summary: problemId });
       setStep('create');
+      return;
+    }
+    const normalizedIntent = text.toLowerCase();
+    const completeIntent: CompleteMode | null = /medley/.test(normalizedIntent) ? 'medley'
+      : /(direção ao vivo|direcao ao vivo|ao vivo|live)/.test(normalizedIntent) ? 'live'
+      : /(ensaio|ensaiar)/.test(normalizedIntent) ? 'rehearsal'
+      : /(convida|convidar|convite)/.test(normalizedIntent) ? 'inviteSmart' : null;
+    if (completeIntent) {
+      setCompleteMode(completeIntent);
+      setCreateInitialText(text);
+      logCase('case_started', { problemId: completeIntent === 'inviteSmart' ? 'invite' : 'create_scale_event', summary: completeIntent });
+      setStep('complete');
+      return;
+    }
+    const approvedKnowledge = matchApprovedKnowledge(
+      text, readApprovedKnowledgeLocally(context.organizationId), context.organizationId,
+    );
+    if (approvedKnowledge && problem === 'other') {
+      logCase('resolved', { summary: 'approved_knowledge', actionExecuted: 'approved_knowledge_used' });
+      setMessage(approvedKnowledge.answer);
+      setStep('message');
       return;
     }
     logCase('case_started', { problemId: problem === 'other' ? undefined : problem, summary: text.trim() || undefined });
@@ -1166,6 +1209,35 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                 ))}
               </div>
             </div>
+            <div className="rounded-[20px] border border-white/10 bg-white/[0.03] p-3">
+              <p className="text-sm font-black text-slate-900 dark:text-white">{t('smartAssistant.completeTitle')}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{t('smartAssistant.completeHint')}</p>
+              <div className="mt-3 grid grid-cols-1 gap-2">
+                {([
+                  { mode: 'medley' as CompleteMode, title: t('smartAssistant.completeMedleyShortcut'), hint: t('smartAssistant.completeMedleyShortcutHint') },
+                  { mode: 'live' as CompleteMode, title: t('smartAssistant.completeLiveShortcut'), hint: t('smartAssistant.completeLiveShortcutHint') },
+                  { mode: 'rehearsal' as CompleteMode, title: t('smartAssistant.completeRehearsalShortcut'), hint: t('smartAssistant.completeRehearsalShortcutHint') },
+                  { mode: 'inviteSmart' as CompleteMode, title: t('smartAssistant.completeInviteShortcut'), hint: t('smartAssistant.completeInviteShortcutHint') },
+                ]).map(({ mode, title, hint }) => (
+                  <button key={mode} type="button" onClick={() => {
+                    setCompleteMode(mode); setCreateInitialText(text); setFeedbackGiven(undefined);
+                    logCase('case_started', { problemId: mode === 'inviteSmart' ? 'invite' : 'create_scale_event', entryChannel: 'problem_phrase', summary: mode });
+                    setStep('complete');
+                  }} className="flex min-h-[52px] items-center gap-3 rounded-2xl border border-slate-200 bg-white/70 px-4 py-2.5 text-left transition hover:border-cyan-400/60 dark:border-white/10 dark:bg-white/[0.04]">
+                    <Sparkles className="h-5 w-5 flex-none text-cyan-500" aria-hidden />
+                    <span><span className="block text-sm font-bold text-slate-900 dark:text-white">{title}</span>
+                    <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{hint}</span></span>
+                  </button>
+                ))}
+              </div>
+              {alerts.length > 0 && (
+                <button type="button" onClick={() => setStep('alerts')}
+                  className="mt-3 w-full rounded-2xl border border-dashed border-cyan-400/50 bg-cyan-400/[0.06] px-4 py-3 text-left">
+                  <span className="block text-sm font-bold">{t('smartAssistant.completeProactiveTitle')} · {alerts.length}</span>
+                  <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{t('smartAssistant.completeProactiveHint')}</span>
+                </button>
+              )}
+            </div>
             <p className="pt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{t('smartAssistant.easyTitle')}</p>
             <div className="grid grid-cols-1 gap-2" role="group" aria-label={t('smartAssistant.easyTitle')}>
               {rankProblemsByUsage(
@@ -1332,6 +1404,33 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
               onAfterAction={onAfterAction}
               onOpenAiImport={onOpenAiImport}
               aiImportAllowed={aiImportAllowed}
+            />
+            {feedbackBlock}
+          </>
+        )}
+
+        {step === 'complete' && (
+          <>
+            <CompleteStudioPanel
+              key={`${completeMode}-${createInitialText}`}
+              mode={completeMode}
+              initialText={createInitialText}
+              organizationId={context.organizationId}
+              canManageScales={context.canManageScales}
+              canManageMembers={context.canManageMembers}
+              users={users}
+              instruments={instruments}
+              roles={roles}
+              scales={scales}
+              songs={songs}
+              actions={completeActions}
+              onLog={(problemId, actionExecuted) => logCase(
+                actionExecuted ? 'resolved' : 'case_started',
+                { problemId, summary: completeMode, actionExecuted },
+              )}
+              onBack={() => setStep('ask')}
+              onAfterAction={onAfterAction}
+              onNavigate={onNavigate}
             />
             {feedbackBlock}
           </>
@@ -1543,7 +1642,7 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
               <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{t('smartAssistant.alertsEmpty')}</p>
             ) : alerts.map((alert) => (
               <div key={alert.id} className="rounded-2xl border border-slate-200 p-4 dark:border-white/10">
-                <p className="text-sm font-bold">{t(`smartAssistant.${alert.kind === 'scale_without_songs' ? 'alertNoSongs' : alert.kind === 'scale_without_formation' ? 'alertNoFormation' : alert.kind === 'scale_without_vocal' ? 'alertNoVocal' : alert.kind === 'presence_pending' ? 'alertPresencePending' : alert.kind === 'presence_declined' ? 'alertPresenceDeclined' : 'alertConflict'}`)}</p>
+                <p className="text-sm font-bold">{t(`smartAssistant.${alert.kind === 'scale_without_songs' ? 'alertNoSongs' : alert.kind === 'scale_without_formation' ? 'alertNoFormation' : alert.kind === 'scale_without_vocal' ? 'alertNoVocal' : alert.kind === 'presence_pending' ? 'alertPresencePending' : alert.kind === 'presence_declined' ? 'alertPresenceDeclined' : alert.kind === 'draft_unpublished' ? 'alertDraftUnpublished' : alert.kind === 'missing_essential' ? 'alertMissingEssential' : alert.kind === 'repeated_song' ? 'alertRepeatedSong' : 'alertConflict'}`)}</p>
                 <p className="mt-1 text-xs text-slate-500">{t('smartAssistant.alertDetail', { date: alert.scaleDate })}</p>
                 <div className="mt-3 flex gap-2">
                   <button type="button" onClick={() => onNavigate(`/scales/${alert.scaleId}`)} className="rounded-xl bg-indigo-600 px-3 py-2 text-xs font-black text-white">{t('smartAssistant.openScale')}</button>
@@ -1603,6 +1702,37 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                 ))}
               </>
             )}
+            <div className="rounded-2xl border border-cyan-400/30 bg-cyan-500/[0.05] p-4">
+              <p className="text-sm font-black">{t('smartAssistant.learningKnowledgeTitle')}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{t('smartAssistant.learningKnowledgeHint')}</p>
+              <label className="mt-3 block text-xs font-bold">{t('smartAssistant.learningKnowledgeTrigger')}
+                <input value={knowledgeTrigger} onChange={(e) => setKnowledgeTrigger(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-white/[0.06]" />
+              </label>
+              <label className="mt-3 block text-xs font-bold">{t('smartAssistant.learningKnowledgeAnswer')}
+                <textarea value={knowledgeAnswer} onChange={(e) => setKnowledgeAnswer(e.target.value)} rows={3}
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-white/[0.06]" />
+              </label>
+              <button type="button" disabled={!knowledgeTrigger.trim() || !knowledgeAnswer.trim()}
+                className="mt-3 w-full rounded-2xl bg-gradient-to-r from-fuchsia-600 via-indigo-600 to-cyan-600 px-4 py-3 text-sm font-black text-white disabled:opacity-40"
+                onClick={() => {
+                  const item = knowledgeFromLearning({
+                    organizationId: context.organizationId,
+                    diagnosisCode: knowledgeTrigger,
+                    trigger: knowledgeTrigger,
+                    answer: knowledgeAnswer,
+                    approved: true,
+                  });
+                  if (item) {
+                    saveApprovedKnowledgeLocally(item);
+                    setKnowledgeDone(true);
+                    logCase('resolved', { summary: 'approved_knowledge', actionExecuted: 'knowledge_approved' });
+                  }
+                }}>
+                {t('smartAssistant.learningKnowledgeApprove')}
+              </button>
+              {knowledgeDone && <p role="status" className="mt-2 text-sm font-bold text-emerald-600 dark:text-emerald-300">{t('smartAssistant.learningKnowledgeDone')}</p>}
+            </div>
             <p className="text-xs leading-relaxed text-slate-500">{t('smartAssistant.learningNote')}</p>
           </>
         )}
@@ -1869,6 +1999,9 @@ export const SmartAssistantShell: React.FC<SmartAssistantShellProps> = ({
                       ))}
                     </div>
                   )}
+                  <p className="rounded-2xl border border-cyan-400/30 bg-cyan-500/[0.05] p-3 text-sm">
+                    <b>{t('smartAssistant.metricsQuota')}:</b> {t('smartAssistant.metricsQuotaOff')}
+                  </p>
                   <div className="flex gap-2">
                     <button type="button" onClick={() => downloadMetrics('csv')} className="min-h-[44px] flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-black dark:border-white/15">
                       {t('smartAssistant.metricsExportCsv')}
@@ -1953,11 +2086,12 @@ const SmartAssistant: React.FC = () => {
   const navigate = useNavigate();
   const { user, userProfile, permissions, effectiveOrganizationId, effectiveOrganizationName, entitlements, subscription, isGlobalAdmin, organization } = useAuth();
   const { t } = useTranslation();
-  const { allUsers, instruments, fixedBandScales, scales, bandScales, songs, eventTypes, locations, refreshData } = useMusic();
+  const { allUsers, roles, instruments, fixedBandScales, scales, bandScales, songs, eventTypes, locations, refreshData } = useMusic();
   const api = useOptionalApi();
   const responsesEnabled = useFeatureFlag('musicscale.scaleResponsesV1');
   const { openAiSongImport } = useModals();
   const aiImportAllowed = useMusicScaleFeature('aiImport');
+  const { limits } = useLimits();
   const [responsesByScaleId, setResponsesByScaleId] = useState<Record<string, EventAssignmentResponse[]>>({});
 
   const nextScale = useMemo(() => scales
@@ -2122,6 +2256,87 @@ const SmartAssistant: React.FC = () => {
               bandScaleId,
             },
           }, window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`);
+        },
+      }}
+      roles={roles}
+      completeActions={{
+        saveMedley: async (plan) => {
+          if (!permissions?.manageSongs) throw new Error('MEDLEY_PERMISSION_DENIED');
+          const currentSongs = await api.songs.list();
+          if (currentSongs.some((song) => song.organizationId !== effectiveOrganizationId)) {
+            throw new Error('MEDLEY_SCOPE_DENIED');
+          }
+          const existing = currentSongs.find((song) => isSongForMedley(song, plan.medley.id));
+          if (!existing && currentSongs.length >= limits.maxSongs) {
+            throw new Error('MEDLEY_REPERTOIRE_LIMIT');
+          }
+          const draft = buildMedleyRepertoireSong(
+            plan.medley,
+            `Medley ${plan.songs.map((song) => song.title).join(' + ')}`.slice(0, 160),
+            currentSongs,
+          );
+          const saved = await upsertMedleyRepertoireSong({
+            organizationId: effectiveOrganizationId,
+            userId: user.uid,
+            displayName: userProfile?.displayName,
+            photoURL: userProfile?.photoURL,
+            draft,
+            existingId: existing?.id,
+          });
+          if (plan.scale && permissions?.manageScales) {
+            const scale = await api.scales.getById(plan.scale.id);
+            if (scale && (!scale.organizationId || scale.organizationId === effectiveOrganizationId)
+              && !scale.songIds.includes(saved.id)) {
+              await api.scales.update(scale.id, { songIds: [...scale.songIds, saved.id] });
+            }
+          }
+        },
+        startLive: async (scaleId, mode, songIds) => {
+          if (!permissions?.manageScales) throw new Error('LIVE_PERMISSION_DENIED');
+          await api.upsertLiveSession(scaleId, {
+            mode,
+            leaderId: user.uid,
+            activeCue: null,
+            activeSongId: songIds[0] || null,
+            activeSection: null,
+            activeMedley: null,
+            songsOrder: songIds,
+            lastUpdated: Date.now(),
+          });
+        },
+        saveRehearsal: async (scaleId, rehearsalDate, rehearsalTime) => {
+          const scale = await api.scales.getById(scaleId);
+          if (!scale || (scale.organizationId && scale.organizationId !== effectiveOrganizationId)) {
+            throw new Error('SCALE_SCOPE_DENIED');
+          }
+          await api.scales.update(scaleId, { rehearsalDate, rehearsalTime });
+        },
+        createInviteLink: async (plan) => {
+          if (!permissions?.manageMembers) throw new Error('INVITE_PERMISSION_DENIED');
+          const idToken = await user.getIdToken();
+          const response = await fetch('/api/orgs/invite', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              organizationId: effectiveOrganizationId,
+              mode: 'link',
+              organizationRole: plan.organizationRole,
+              ...(plan.musicScaleRoleId ? { roleId: plan.musicScaleRoleId } : {}),
+            }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || data?.success !== true || typeof data.inviteUrl !== 'string') {
+            throw new Error(data?.reasonCode || data?.error || 'INVITE_CREATE_FAILED');
+          }
+          const url = new URL(data.inviteUrl);
+          if (url.protocol !== 'https:' || url.hostname !== 'musicscale.millionsnest.com'
+            || !url.pathname.startsWith('/join/') || !url.searchParams.get('token')) {
+            throw new Error('INVALID_HUB_RESPONSE');
+          }
+          return url.toString();
         },
       }}
       onNavigate={(path) => navigate(path)}

@@ -97,3 +97,52 @@ export function nestAiCreateGate(plan: string | undefined): {
   }
   return { enabled: false, reason: 'nestai_create_task_missing' };
 }
+
+/**
+ * Beta.6 — integrações sem custo adicional, prontas mas sem forçar ligação.
+ *
+ * Connect: existe proxy autenticado de rascunho oficial
+ * (`/api/v1/connect/support-draft`) e o WhatsApp com contexto já cai na caixa
+ * humana. Não existe contrato de escrita de caso com contexto do assistente;
+ * portanto a inbox direta continua desligada. Ligar exige contrato de escrita
+ * + credencial própria + teste ponta a ponta, sem desligar nada do Connect.
+ *
+ * NestAI: FREE_ONLY tem custo monetário zero, mas consome cota gratuita
+ * compartilhada. Sem tarefa `assistant.create`, gate Pro no servidor e teto
+ * mensal aprovado, nenhuma chamada nova é feita. O medidor abaixo é o desenho
+ * conservador pronto: reserva antes, aviso aos 80%, corte suave aos 100%.
+ *
+ * Hub MillionsNest: métricas/exportação já existem no assistente só para
+ * administrador global/CEO. Ligar no hub exige leitura autenticada lá e
+ * decisão de escopo; nenhum dado é exposto para usuário comum.
+ */
+export const CONNECT_SUPPORT_DRAFT_PROXY_READY = true;
+export const CONNECT_INBOX_CONTEXT_WRITE_READY = false;
+export const HUB_METRICS_EXPORT_READY = true;
+export const HUB_METRICS_LIVE_READ_ENABLED = false;
+export const NESTAI_ASSISTANT_MONTHLY_QUOTA_CAP_PROPOSAL = 100;
+export const NESTAI_ASSISTANT_QUOTA_WARNING_PERCENT = 80;
+
+export function nestAiAssistantQuotaGate(params: {
+  plan?: string; usedThisMonth: number; capApproved?: number | null;
+}): { enabled: false; reason: string; percent: number; warning: boolean; exhausted: boolean } {
+  const cap = params.capApproved ?? null;
+  const percent = cap && cap > 0
+    ? Math.min(100, Math.round((Math.max(0, params.usedThisMonth) / cap) * 100)) : 100;
+  if ((params.plan || '').toLowerCase() !== 'pro') {
+    return { enabled: false, reason: 'pro_plan_required', percent, warning: false, exhausted: false };
+  }
+  if (!cap || cap <= 0) {
+    return { enabled: false, reason: 'nestai_quota_cap_not_approved', percent, warning: false, exhausted: true };
+  }
+  if (params.usedThisMonth >= cap) {
+    return { enabled: false, reason: 'nestai_quota_exhausted_soft_fallback', percent, warning: false, exhausted: true };
+  }
+  return {
+    enabled: false,
+    reason: 'nestai_create_task_missing',
+    percent,
+    warning: percent >= NESTAI_ASSISTANT_QUOTA_WARNING_PERCENT,
+    exhausted: false,
+  };
+}
