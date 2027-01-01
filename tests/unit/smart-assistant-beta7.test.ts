@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { BandScale, FixedBandScale, Scale, Song, UserProfile } from '../../types';
 import {
-  buildMinisterReport, buildSundayReadyPlan, buildTeamHealth, nextSundayDate,
-  onboardingState, pickSundaySongs,
+  alternativeFormation, buildEditedSundayDraft, buildMinisterReport,
+  buildSundayReadyPlan, buildTeamHealth, nextSundayDate, nextWeekdayDate,
+  onboardingState, pickSundaySongs, presenceForAssignments, rehearsalForCult,
 } from '../../lib/smartAssistant/beta7Studio';
 import { canViewSmartAssistantMetrics } from '../../lib/smartAssistant/access';
 
@@ -144,5 +145,132 @@ describe('assistente beta.7', () => {
     expect(canViewSmartAssistantMetrics({ isGlobalAdmin: true })).toBe(true);
     expect(canViewSmartAssistantMetrics({ isGlobalAdmin: false })).toBe(false);
     expect(canViewSmartAssistantMetrics({})).toBe(false);
+  });
+});
+describe('domingo pronto editável (pedido de 01/01/2027)', () => {
+  it('aceita qualquer dia/horário e ensaio acompanha a data escolhida', () => {
+    // Quinta 2027-01-07 às 19:30; domingo de manhã 2027-01-03 às 09:00.
+    const thursday = buildSundayReadyPlan({
+      ...base, users, date: '2027-01-07', time: '19:30', now,
+    });
+    expect(thursday.date).toBe('2027-01-07');
+    expect(thursday.time).toBe('19:30');
+    expect(thursday.rehearsal).toMatchObject({ date: '2027-01-06', time: '18:30' });
+    expect(thursday.draftPlan?.event).toMatchObject({ date: '2027-01-07', time: '19:30' });
+    expect(rehearsalForCult('2027-01-03', '09:00'))
+      .toEqual({ date: '2027-01-02', time: '17:00' });
+    expect(rehearsalForCult('2027-01-03', '18:00'))
+      .toEqual({ date: '2027-01-02', time: '17:00' });
+    // Chips: próxima quarta/quinta a partir de domingo 2026-12-27.
+    expect(nextWeekdayDate(3, '19:30', now)).toBe('2026-12-30');
+    expect(nextWeekdayDate(4, '19:30', now)).toBe('2026-12-31');
+    expect(nextWeekdayDate(0, '09:00', now)).toBe('2027-01-03');
+  });
+
+  it('escala no mesmo dia em outro horário não bloqueia; no mesmo horário bloqueia', () => {
+    const morning = scale({ id: 'dom-manha', date: '2027-01-03', time: '09:00' });
+    const night = buildSundayReadyPlan({
+      ...base, users, scales: [...history, morning],
+      date: '2027-01-03', time: '18:00', now,
+    });
+    expect(night.existingScale).toBeUndefined();
+    expect(night.sameDayScales.map((s) => s.id)).toEqual(['dom-manha']);
+    expect(night.draftPlan).not.toBeNull();
+    const clash = buildSundayReadyPlan({
+      ...base, users, scales: [...history, morning],
+      date: '2027-01-03', time: '09:00', now,
+    });
+    expect(clash.existingScale?.id).toBe('dom-manha');
+    expect(clash.draftPlan).toBeNull();
+  });
+
+  it('presença reflete a formação atual, sem contagem velha', () => {
+    const responses = [
+      { userId: 'maria', status: 'accepted' },
+      { userId: 'joao', status: 'declined' },
+      { userId: 'fantasma', status: 'accepted' },
+    ];
+    expect(presenceForAssignments(formation.assignments, responses))
+      .toEqual({ accepted: 1, maybe: 0, declined: 1, pending: 0 });
+    // Removeu quem não podia e adicionou outra vocal: aguardando recalcula.
+    const edited = [
+      { userId: 'maria', instrumentId: 'vocal' },
+      { userId: 'ana', instrumentId: 'vocal' },
+      { userId: 'pedro', instrumentId: 'bateria' },
+    ];
+    expect(presenceForAssignments(edited, responses))
+      .toEqual({ accepted: 1, maybe: 0, declined: 0, pending: 2 });
+    expect(presenceForAssignments(edited, []))
+      .toEqual({ accepted: 0, maybe: 0, declined: 0, pending: 3 });
+  });
+
+  it('nova sugestão de formação usa gente real e preserva função repetida', () => {
+    const current = [
+      { userId: 'maria', instrumentId: 'vocal' },
+      { userId: 'ana', instrumentId: 'vocal' },
+      { userId: 'joao', instrumentId: 'bateria' },
+    ];
+    const next = alternativeFormation({
+      organizationId: 'org-1', formations: [formation], scales: history,
+      bandScales, users, current, variant: 1,
+    });
+    expect(next).toHaveLength(3);
+    expect(next.filter((a) => a.instrumentId === 'vocal')).toHaveLength(2);
+    expect(next.every((a) => users.some((u) => u.uid === a.userId))).toBe(true);
+    expect(new Set(next.map((a) => a.userId)).size).toBe(3);
+    // Outra formação fixa real tem prioridade sobre rodízio.
+    const other: FixedBandScale = {
+      ...formation, id: 'fixa-quinta', name: 'Equipe Quinta',
+      assignments: [{ userId: 'lucas', instrumentId: 'vocal' }],
+    };
+    expect(alternativeFormation({
+      organizationId: 'org-1', formations: [formation, other], scales: history,
+      bandScales, users, current: formation.assignments, variant: 1,
+    })).toEqual(other.assignments);
+  });
+
+  it('nova sugestão de músicas muda a seleção sem sair do repertório', () => {
+    const many = [...songs,
+      song('s6', 'Sexta', 'F'), song('s7', 'Sétima', 'Bb'), song('s8', 'Oitava', 'Eb')];
+    const first = pickSundaySongs({
+      scales: history, songs: many, organizationId: 'org-1', date: '2027-01-03',
+    }).map((p) => p.song.id);
+    const second = pickSundaySongs({
+      scales: history, songs: many, organizationId: 'org-1', date: '2027-01-03', variant: 1,
+    }).map((p) => p.song.id);
+    expect(second).not.toEqual(first);
+    expect(second.every((id) => many.some((s) => s.id === id))).toBe(true);
+    // Determinístico: mesma variant, mesma seleção.
+    expect(pickSundaySongs({
+      scales: history, songs: many, organizationId: 'org-1', date: '2027-01-03', variant: 1,
+    }).map((p) => p.song.id)).toEqual(second);
+  });
+
+  it('rascunho editado grava só a prévia aprovada e nunca duplica escala existente', () => {
+    const edited = buildEditedSundayDraft({
+      organizationId: 'org-1', date: '2027-01-07', time: '19:30',
+      assignments: [
+        { userId: 'maria', instrumentId: 'vocal' },
+        { userId: 'ana', instrumentId: 'vocal' },
+      ],
+      songIds: ['s2', 's4'], eventTypeId: 'culto', locationId: 'igreja',
+    });
+    expect(edited.draftPlan?.source.kind).toBe('event_only');
+    expect(edited.draftPlan?.assignments).toHaveLength(2);
+    expect(edited.draftPlan?.event?.songIds).toEqual(['s2', 's4']);
+    expect(edited.presence.pending).toBe(2);
+    const blocked = buildEditedSundayDraft({
+      organizationId: 'org-1', date: '2027-01-07', time: '19:30',
+      assignments: edited.draftPlan?.assignments || [], songIds: ['s2'],
+      eventTypeId: 'culto', locationId: 'igreja',
+      existingScale: scale({ id: 'ja-existe', date: '2027-01-07', time: '19:30' }),
+    });
+    expect(blocked.draftPlan).toBeNull();
+    const empty = buildEditedSundayDraft({
+      organizationId: 'org-1', date: '2027-01-07', time: '19:30',
+      assignments: [], songIds: [], eventTypeId: 'culto', locationId: 'igreja',
+    });
+    expect(empty.missing).toEqual(expect.arrayContaining(['formation', 'songs']));
+    expect(empty.draftPlan).toBeNull();
   });
 });
