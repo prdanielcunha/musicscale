@@ -51,7 +51,7 @@ export function pickSundaySongs(params: {
   scales: readonly Scale[]; songs: readonly Song[]; organizationId: string;
   date: string; count?: number; variant?: number; excludeIds?: string[];
 }): SundaySongPick[] {
-  const target = parseDate(params.date);
+  const target = params.date ? parseDate(params.date) : Number.POSITIVE_INFINITY;
   const recent = new Map<string, number>();
   const total = new Map<string, number>();
   const lastUsed = new Map<string, number>();
@@ -136,6 +136,7 @@ export function presenceForAssignments(
  * véspera; culto de manhã ensaia na véspera às 17h, culto à noite uma hora
  * antes do horário do culto na véspera (entre 17h e 19h30). */
 export function rehearsalForCult(date: string, time: string): { date: string; time: string } {
+  if (!date || !time) return { date: '', time: '' };
   const rehearsalDate = isoDate(parseDate(date) - dayMs);
   const [hour = 18, minute = 0] = time.split(':').map(Number);
   if (hour < 12) return { date: rehearsalDate, time: '17:00' };
@@ -145,12 +146,88 @@ export function rehearsalForCult(date: string, time: string): { date: string; ti
   return { date: rehearsalDate, time: `${hh}:${mm}` };
 }
 
+export interface CultSlotSuggestion {
+  weekday: number; time: string; date: string; count: number; lastDate: string;
+}
+
+/**
+ * Atalhos de culto SÓ do histórico real da igreja (correção de Daniel,
+ * 01/01/2027): dia da semana + horário que as escalas já criadas usam,
+ * mais frequentes/recentes primeiro, com a próxima ocorrência livre.
+ * Nenhum horário genérico embutido: igreja sem histórico não recebe
+ * atalho nenhum — só a escolha manual de data/hora.
+ */
+export function suggestCultSlots(params: {
+  organizationId: string; scales: readonly Scale[]; now?: Date; limit?: number;
+}): CultSlotSuggestion[] {
+  const now = params.now || new Date();
+  const scoped = scopedScales(params.scales, params.organizationId)
+    .filter((scale) => scale.date && scale.time);
+  const patterns = new Map<string, { weekday: number; time: string; count: number; lastDate: string }>();
+  for (const scale of scoped) {
+    const weekday = new Date(`${scale.date}T12:00:00Z`).getUTCDay();
+    if (Number.isNaN(weekday)) continue;
+    const key = `${weekday}|${scale.time}`;
+    const cur = patterns.get(key) || { weekday, time: scale.time as string, count: 0, lastDate: '' };
+    cur.count += 1;
+    if (scale.date > cur.lastDate) cur.lastDate = scale.date;
+    patterns.set(key, cur);
+  }
+  return [...patterns.values()]
+    .sort((a, b) => b.count - a.count || a.weekday - b.weekday
+      || b.lastDate.localeCompare(a.lastDate))
+    .slice(0, params.limit ?? 4)
+    .map((pattern) => ({
+      ...pattern,
+      date: nextWeekdayDate(pattern.weekday, pattern.time, now),
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date) || b.count - a.count);
+}
+
+/** Padrão real de ensaio da igreja: quantos dias antes do culto e a que
+ * horas os ensaios já criados acontecem. Sem ensaio no histórico, null. */
+export function rehearsalPattern(params: {
+  organizationId: string; scales: readonly Scale[];
+}): { daysBefore: number; time: string; count: number } | null {
+  const patterns = new Map<string, { daysBefore: number; time: string; count: number; lastDate: string }>();
+  for (const scale of scopedScales(params.scales, params.organizationId)) {
+    if (!scale.date || !scale.rehearsalDate || !scale.rehearsalTime) continue;
+    const daysBefore = Math.round((parseDate(scale.date) - parseDate(scale.rehearsalDate)) / dayMs);
+    if (!Number.isFinite(daysBefore) || daysBefore < 0 || daysBefore > 7) continue;
+    const key = `${daysBefore}|${scale.rehearsalTime}`;
+    const cur = patterns.get(key)
+      || { daysBefore, time: scale.rehearsalTime, count: 0, lastDate: '' };
+    cur.count += 1;
+    if (scale.date > cur.lastDate) cur.lastDate = scale.date;
+    patterns.set(key, cur);
+  }
+  const best = [...patterns.values()]
+    .sort((a, b) => b.count - a.count || b.lastDate.localeCompare(a.lastDate))[0];
+  return best ? { daysBefore: best.daysBefore, time: best.time, count: best.count } : null;
+}
+
+/** Ensaio sugerido: padrão real da igreja quando existe; senão, regra
+ * simples e discreta a partir da data/horário escolhidos pela pessoa. */
+export function suggestedRehearsal(params: {
+  organizationId: string; scales: readonly Scale[]; date: string; time: string;
+}): { date: string; time: string } {
+  if (!params.date || !params.time) return { date: '', time: '' };
+  const pattern = rehearsalPattern(params);
+  if (pattern) {
+    return {
+      date: isoDate(parseDate(params.date) - pattern.daysBefore * dayMs),
+      time: pattern.time,
+    };
+  }
+  return rehearsalForCult(params.date, params.time);
+}
+
 /** Próxima ocorrência de um dia da semana (0=domingo … 6=sábado), hoje conta
  * só se ainda não passou do horário; senão, semana que vem. */
-export function nextWeekdayDate(weekday: number, time = '19:30', now = new Date()): string {
+export function nextWeekdayDate(weekday: number, time = '23:59', now = new Date()): string {
   const base = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12));
   let delta = (weekday - base.getUTCDay() + 7) % 7;
-  const [hour = 19, minute = 30] = time.split(':').map(Number);
+  const [hour = 23, minute = 59] = time.split(':').map(Number);
   if (delta === 0 && (now.getHours() > hour
     || (now.getHours() === hour && now.getMinutes() >= minute))) delta = 7;
   return isoDate(base.getTime() + delta * dayMs);
@@ -227,6 +304,8 @@ export function buildEditedSundayDraft(params: {
   responses?: Array<{ userId: string; status: string }>;
   /** Formação fixa de origem, só quando a edição não mudou a formação. */
   sourceFormation?: { id: string; name: string };
+  /** Escalas da igreja p/ ensaio nascer do padrão real, quando houver. */
+  historyScales?: readonly Scale[];
 }): {
   draftPlan: CreateScalePlan | null;
   missing: SundayReadyPlan['missing'];
@@ -238,8 +317,11 @@ export function buildEditedSundayDraft(params: {
   if (!params.songIds.length) missing.push('songs');
   if (!params.eventTypeId) missing.push('event_type');
   if (!params.locationId) missing.push('location');
-  const rehearsal = rehearsalForCult(params.date, params.time);
-  const draftPlan = !params.existingScale && !missing.length
+  const rehearsal = suggestedRehearsal({
+    organizationId: params.organizationId, scales: params.historyScales || [],
+    date: params.date, time: params.time,
+  });
+  const draftPlan = !params.existingScale && !missing.length && params.date && params.time
     ? buildCreateScalePlan({
       organizationId: params.organizationId,
       source: params.sourceFormation
@@ -283,8 +365,16 @@ export function buildSundayReadyPlan(params: {
   formationVariant?: number; songVariant?: number;
   now?: Date;
 }): SundayReadyPlan {
-  const date = params.date || nextSundayDate(params.now);
   const scoped = scopedScales(params.scales, params.organizationId);
+  // Sem data escolhida, a sugestão nasce do padrão real da igreja; sem
+  // histórico, nada é sugerido (data/hora ficam para escolha manual).
+  const suggested = !params.date
+    ? suggestCultSlots({
+      organizationId: params.organizationId, scales: params.scales,
+      now: params.now, limit: 1,
+    })[0]
+    : undefined;
+  const date = params.date || suggested?.date || '';
   const sameDay = scoped.filter((s) => s.date === date);
   const existingScale = params.time
     ? sameDay.find((s) => (s.time || '') === params.time)
@@ -307,11 +397,11 @@ export function buildSundayReadyPlan(params: {
       users: params.users || [], current: baseAssignments, variant: formationVariant,
     })
     : baseAssignments;
-  const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
-  const time = params.time || existingScale?.time
+  const weekday = date ? new Date(`${date}T12:00:00Z`).getUTCDay() : -1;
+  const time = params.time || existingScale?.time || suggested?.time
     || [...scoped].filter((s) => new Date(`${s.date}T12:00:00Z`).getUTCDay() === weekday && s.time)
       .sort((a, b) => b.date.localeCompare(a.date))[0]?.time
-    || (weekday === 0 ? '18:00' : '19:30');
+    || '';
   const byId = new Map(params.songs.map((s) => [s.id, s]));
   const existingSongs = (existingScale?.songIds || [])
     .map((id) => byId.get(id)).filter(Boolean) as Song[];
@@ -319,13 +409,15 @@ export function buildSundayReadyPlan(params: {
     ? existingSongs.map((song) => ({ song, reason: 'known' as const, recentUses: 0 }))
     : pickSundaySongs({ ...params, date, variant: params.songVariant });
   const presence = presenceForAssignments(finalAssignments, params.responses || []);
-  const rehearsal = rehearsalForCult(date, time);
+  const rehearsal = suggestedRehearsal({
+    organizationId: params.organizationId, scales: params.scales, date, time,
+  });
   const missing: SundayReadyPlan['missing'] = [];
   if (!finalAssignments.length) missing.push('formation');
   if (!songs.length) missing.push('songs');
   if (!params.eventTypeId && !existingScale?.eventTypeId) missing.push('event_type');
   if (!params.locationId && !existingScale?.locationId) missing.push('location');
-  const draftPlan = !existingScale && !missing.length
+  const draftPlan = !existingScale && !missing.length && date && time
     ? buildCreateScalePlan({
       organizationId: params.organizationId,
       source: match && finalAssignments === match.formation.assignments
