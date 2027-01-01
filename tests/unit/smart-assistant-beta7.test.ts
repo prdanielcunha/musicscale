@@ -4,6 +4,7 @@ import {
   alternativeFormation, buildEditedSundayDraft, buildMinisterReport,
   buildSundayReadyPlan, buildTeamHealth, nextSundayDate, nextWeekdayDate,
   onboardingState, pickSundaySongs, presenceForAssignments, rehearsalForCult,
+  rehearsalPattern, suggestCultSlots, suggestedRehearsal,
 } from '../../lib/smartAssistant/beta7Studio';
 import { canViewSmartAssistantMetrics } from '../../lib/smartAssistant/access';
 
@@ -76,15 +77,16 @@ describe('assistente beta.7', () => {
         { userId: 'joao', status: 'maybe' },
       ],
     });
-    expect(plan.date).toBe('2027-01-03');
+    // Hoje é domingo 10h e o culto das 18:00 ainda não passou: é ele.
+    expect(plan.date).toBe('2026-12-27');
     expect(plan.formation?.name).toBe('Equipe Domingo');
     expect(plan.assignments).toEqual(formation.assignments);
     expect(plan.presence).toEqual({ accepted: 1, maybe: 1, declined: 0, pending: 0 });
     expect(plan.songs.length).toBeGreaterThanOrEqual(4);
     expect(plan.songs[0].song.id).not.toBe('s1'); // repetida nas últimas semanas
     expect(plan.songs.every((p) => p.song.selectedKey)).toBe(true);
-    expect(plan.rehearsal.date).toBe('2027-01-02');
-    expect(plan.draftPlan?.event?.date).toBe('2027-01-03');
+    expect(plan.rehearsal.date).toBe('2026-12-26');
+    expect(plan.draftPlan?.event?.date).toBe('2026-12-27');
     expect(plan.draftPlan?.source.kind).toBe('existing_fixed');
     // Outra igreja não vaza para a prévia.
     const other = buildSundayReadyPlan({
@@ -272,5 +274,54 @@ describe('domingo pronto editável (pedido de 01/01/2027)', () => {
     });
     expect(empty.missing).toEqual(expect.arrayContaining(['formation', 'songs']));
     expect(empty.draftPlan).toBeNull();
+  });
+  it('atalhos nascem do histórico real, nunca de horário genérico', () => {
+    const church = [
+      scale({ id: 'd1', date: '2026-12-20', time: '18:30' }),
+      scale({ id: 'd2', date: '2026-12-13', time: '18:30' }),
+      scale({ id: 'd3', date: '2026-12-06', time: '18:30' }),
+      scale({ id: 'q1', date: '2026-12-23', time: '20:00' }),
+      scale({ id: 'q2', date: '2026-12-16', time: '20:00' }),
+      scale({ id: 'outra', organizationId: 'org-2', date: '2026-12-20', time: '09:00' }),
+    ];
+    const slots = suggestCultSlots({ organizationId: 'org-1', scales: church, now });
+    expect(slots.map((slot) => `${slot.weekday}|${slot.time}`))
+      .toEqual(expect.arrayContaining(['0|18:30', '3|20:00']));
+    expect(slots.map((slot) => slot.time)).not.toContain('09:00');
+    expect(slots.map((slot) => slot.time)).not.toContain('18:00');
+    expect(slots.map((slot) => slot.time)).not.toContain('19:30');
+    expect(slots.find((slot) => slot.time === '18:30')?.date).toBe('2026-12-27');
+    expect(slots.find((slot) => slot.time === '20:00')?.date).toBe('2026-12-30');
+    // Plano padrão usa o padrão mais usado da igreja.
+    const plan = buildSundayReadyPlan({ ...base, users, scales: church, now });
+    expect(plan.date).toBe('2026-12-27');
+    expect(plan.time).toBe('18:30');
+  });
+
+  it('sem histórico, plano não inventa data nem horário', () => {
+    expect(suggestCultSlots({ organizationId: 'org-1', scales: [], now })).toEqual([]);
+    const plan = buildSundayReadyPlan({ ...base, users, scales: [], now });
+    expect(plan.date).toBe('');
+    expect(plan.time).toBe('');
+    expect(plan.draftPlan).toBeNull();
+    expect(plan.rehearsal).toMatchObject({ date: '', time: '' });
+  });
+
+  it('ensaio nasce do padrão real quando a igreja já ensaia assim', () => {
+    const church = [
+      scale({ id: 'd1', date: '2026-12-20', time: '18:30',
+        rehearsalDate: '2026-12-19', rehearsalTime: '16:00' }),
+      scale({ id: 'd2', date: '2026-12-13', time: '18:30',
+        rehearsalDate: '2026-12-12', rehearsalTime: '16:00' }),
+    ];
+    expect(rehearsalPattern({ organizationId: 'org-1', scales: church }))
+      .toEqual({ daysBefore: 1, time: '16:00', count: 2 });
+    expect(suggestedRehearsal({
+      organizationId: 'org-1', scales: church, date: '2027-01-03', time: '18:30',
+    })).toEqual({ date: '2027-01-02', time: '16:00' });
+    // Sem ensaio no histórico: regra simples a partir da data escolhida.
+    expect(suggestedRehearsal({
+      organizationId: 'org-1', scales: [], date: '2027-01-03', time: '18:30',
+    })).toEqual({ date: '2027-01-02', time: '17:30' });
   });
 });

@@ -1,3 +1,7 @@
+MusicScale 0.14.0-beta.10 — assistente: sugestões de culto só do histórico real
+Correção de Daniel em 01/01/2027: removidos os atalhos genéricos embutidos (domingo manhã/noite, quarta, quinta com horários inventados). Os atalhos do "Domingo pronto em 1 minuto" agora nascem das escalas já criadas pela igreja (dia da semana + horário mais usados, próxima ocorrência); igreja sem histórico não recebe atalho, só escolha manual de data/hora. Ensaio sugerido segue o padrão real de ensaios da igreja quando houver. Só o assistente muda; custo pago novo zero.
+Rollback: reverter esta promoção e redeployar a 0.14.0-beta.9, sem perda de dados.
+
 MusicScale 0.14.0-beta.9 — assistente: Domingo pronto editável
 Promoção aprovada por Daniel em 01/01/2027. No "Domingo pronto em 1 minuto", integrantes e músicas viram editáveis na prévia: remover pelo x, adicionar pessoa (função repetida permitida, ex. dois violões/vários vocais) e música do repertório real, reordenar músicas, nova sugestão por bloco e nova sugestão completa, modo editar/concluir e escolha de data/horário do culto (domingo manhã/noite, quarta, quinta ou qualquer dia) com ensaio sugerido coerente. Escala existente no mesmo dia/horário é avisada e nunca duplicada; presença reflete só quem está na formação atual. Nada grava sem aprovar o rascunho; publicar continua separado. Só o assistente muda; custo pago novo zero. Rollback: reverter esta promoção e redeployar a 0.14.0-beta.8, sem perda de dados.
 

@@ -11,8 +11,8 @@ import type {
 } from '../../types';
 import {
   alternativeFormation, assignmentsSignature, buildEditedSundayDraft,
-  buildMinisterReport, buildSundayReadyPlan, buildTeamHealth, nextSundayDate,
-  nextWeekdayDate, onboardingState, pickSundaySongs, type PersonLoad,
+  buildMinisterReport, buildSundayReadyPlan, buildTeamHealth,
+  onboardingState, pickSundaySongs, suggestCultSlots, type PersonLoad,
   type SundaySongPick,
 } from '../../lib/smartAssistant/beta7Studio';
 import {
@@ -124,6 +124,7 @@ export const Beta7StudioPanel: React.FC<Props> = (props) => {
     eventTypeId: existingAtSlot?.eventTypeId || eventTypeId,
     locationId: existingAtSlot?.locationId || locationId,
     existingScale: existingAtSlot, responses: slotResponses,
+    historyScales: props.scales,
     sourceFormation: formationUnchanged && sunday.formation
       ? { id: sunday.formation.id, name: sunday.formation.name } : undefined,
   });
@@ -137,6 +138,17 @@ export const Beta7StudioPanel: React.FC<Props> = (props) => {
       && song.title.toLocaleLowerCase().includes(songSearch.trim().toLocaleLowerCase()))
     .sort((a, b) => a.title.localeCompare(b.title));
 
+  // Atalhos só dos cultos que a igreja já cria; sem histórico, nenhum.
+  const cultSuggestions = suggestCultSlots({
+    organizationId: props.organizationId, scales: props.scales,
+  });
+  const weekdayLabel = (date: string) => {
+    const parsed = new Date(`${date}T12:00:00`);
+    if (Number.isNaN(parsed.getTime())) return date;
+    const label = parsed.toLocaleDateString(i18n.language || 'pt-BR',
+      { weekday: 'long', day: '2-digit', month: 'short' });
+    return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
+  };
   const setSlot = (date: string, time: string) => {
     markDirty(); setCultDate(date); setCultTime(time); setNotice('');
   };
@@ -221,6 +233,7 @@ export const Beta7StudioPanel: React.FC<Props> = (props) => {
     }
   };
   const cultLabel = (() => {
+    if (!cultDate || !cultTime) return t('smartAssistant.beta7CultChoose');
     const parsed = new Date(`${cultDate}T12:00:00`);
     if (Number.isNaN(parsed.getTime())) return `${cultDate} · ${cultTime}`;
     const label = parsed.toLocaleDateString(i18n.language || 'pt-BR',
@@ -312,14 +325,17 @@ export const Beta7StudioPanel: React.FC<Props> = (props) => {
   });
   const titlesToCreate = [...pickedTitles,
     ...customTitles.split('\n').map((s) => s.trim()).filter(Boolean)].slice(0, 12);
+  const [onboardingDate, setOnboardingDate] = useState(cultSuggestions[0]?.date || '');
+  const [onboardingTime, setOnboardingTime] = useState(cultSuggestions[0]?.time || '');
   const onboardingDraft = savedFormationId && onboardingAssignments.length
     && (savedSongIds.length || props.songs.length) && eventTypeId && locationId
+    && onboardingDate && onboardingTime
     ? buildCreateScalePlan({
       organizationId: props.organizationId,
       source: { kind: 'existing_fixed', formationId: savedFormationId, formationName },
       assignments: onboardingAssignments,
       event: {
-        date: nextSundayDate(), time: '18:00', eventTypeId, locationId,
+        date: onboardingDate, time: onboardingTime, eventTypeId, locationId,
         songIds: (savedSongIds.length ? savedSongIds : props.songs.slice(0, 4).map((s) => s.id)),
       },
       markSpecialtyFor: [],
@@ -355,24 +371,27 @@ export const Beta7StudioPanel: React.FC<Props> = (props) => {
                   aria-label={t('smartAssistant.beta7CultTime')}
                   onChange={(e) => e.target.value && setSlot(cultDate, e.target.value)} />
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                <button type="button" className={pill}
-                  onClick={() => setSlot(nextWeekdayDate(0, '09:00'), '09:00')}>
-                  {t('smartAssistant.beta7ChipSundayMorning')} · 09:00
-                </button>
-                <button type="button" className={pill}
-                  onClick={() => setSlot(nextWeekdayDate(0, '18:00'), '18:00')}>
-                  {t('smartAssistant.beta7ChipSundayNight')} · 18:00
-                </button>
-                <button type="button" className={pill}
-                  onClick={() => setSlot(nextWeekdayDate(3, '19:30'), '19:30')}>
-                  {t('smartAssistant.beta7ChipWednesday')} · 19:30
-                </button>
-                <button type="button" className={pill}
-                  onClick={() => setSlot(nextWeekdayDate(4, '19:30'), '19:30')}>
-                  {t('smartAssistant.beta7ChipThursday')} · 19:30
-                </button>
-              </div>
+              {cultSuggestions.length > 0 ? (
+                <div className="space-y-1.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {t('smartAssistant.beta7CultFromHistory')}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {cultSuggestions.map((slot) => (
+                      <button key={`${slot.weekday}|${slot.time}`} type="button"
+                        className={pill}
+                        aria-pressed={cultDate === slot.date && cultTime === slot.time}
+                        onClick={() => setSlot(slot.date, slot.time)}>
+                        {weekdayLabel(slot.date)} · {slot.time}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {t('smartAssistant.beta7CultManualOnly')}
+                </p>
+              )}
               <p className="text-sm"><b>{t('smartAssistant.completePreview')}</b> · {cultLabel}
                 {formationUnchanged && sunday.formation && <> · {sunday.formation.name}</>}
               </p>
@@ -802,6 +821,27 @@ export const Beta7StudioPanel: React.FC<Props> = (props) => {
               </button>
             )}
           </div>
+          {savedFormationId && (
+            <div className={`${card} space-y-2.5`}>
+              <p className="flex items-center gap-2 text-sm font-black">
+                <CalendarDays className="h-4 w-4 text-cyan-500" aria-hidden />
+                {t('smartAssistant.beta7CultWhen')}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <input type="date" className={input} value={onboardingDate}
+                  aria-label={t('smartAssistant.beta7CultDate')}
+                  onChange={(e) => setOnboardingDate(e.target.value)} />
+                <input type="time" className={input} value={onboardingTime}
+                  aria-label={t('smartAssistant.beta7CultTime')}
+                  onChange={(e) => setOnboardingTime(e.target.value)} />
+              </div>
+              {!cultSuggestions.length && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {t('smartAssistant.beta7CultManualOnly')}
+                </p>
+              )}
+            </div>
+          )}
           {onboardingDraft && (
             <div className={`${card} space-y-3`}>
               <p className="text-sm"><b>{t('smartAssistant.beta7OnboardingFirstScale')}</b> ·{' '}
