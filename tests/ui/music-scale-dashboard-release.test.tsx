@@ -169,7 +169,7 @@ describe('Dashboard & Upcoming Event Logic', () => {
         time: '18:00',
         eventName: { id: 'en-cedo', name: 'Mais Cedo' }
       });
-      const summaries = buildHomeEventSummaries([org1Scale, scaleCedo], [], 'u1', '2026-08-01');
+      const summaries = buildHomeEventSummaries([org1Scale, scaleCedo], [], 'u1', '2026-08-01', Date.parse('2026-08-01T12:00:00Z'));
       expect(summaries[0].id).toBe('sc-future-2'); // 18:00 comes before 19:00
       
       const exp = evaluateHomeExperience({ isFirstValueJourneyActive: false, canManageScales: true, upcomingEvents: summaries, mostRecentDraft: null, currentUserId: "u1" });
@@ -177,7 +177,7 @@ describe('Dashboard & Upcoming Event Logic', () => {
     });
 
     it('ignora passado e cancelado', () => {
-      const summaries = buildHomeEventSummaries([org1ScalePast, org1ScaleCancelled, org1Scale], [], 'u1', '2026-08-01');
+      const summaries = buildHomeEventSummaries([org1ScalePast, org1ScaleCancelled, org1Scale], [], 'u1', '2026-08-01', Date.parse('2026-08-01T12:00:00Z'));
       expect(summaries.length).toBe(1);
       expect(summaries[0].id).toBe('sc-future-1');
     });
@@ -195,7 +195,7 @@ describe('Dashboard & Upcoming Event Logic', () => {
         eventAssignments: [{ eventAssignmentId: 'a2', sourceBandScaleId: null, sourceAssignmentId: null, userId: 'u2', functionId: 'f1', functionName: 'Violão', functionCategory: 'musical_instrument', active: true, assignmentRevision: 1 }]
       });
       
-      const summaries = buildHomeEventSummaries([myScale, otherScale], [], 'u1', '2026-08-01');
+      const summaries = buildHomeEventSummaries([myScale, otherScale], [], 'u1', '2026-08-01', Date.parse('2026-08-01T12:00:00Z'));
       const exp = evaluateHomeExperience({ isFirstValueJourneyActive: false, canManageScales: false, upcomingEvents: summaries, mostRecentDraft: null, currentUserId: "u1" });
       
       // Músico (não admin) - o próximo evento DELE deve ser o destaque (my-scale), mesmo que other-scale seja antes
@@ -210,7 +210,7 @@ describe('Dashboard & Upcoming Event Logic', () => {
         date: '2026-12-30',
         eventAssignments: [{ eventAssignmentId: 'a2', sourceBandScaleId: null, sourceAssignmentId: null, userId: 'u2', functionId: 'f1', functionName: 'Violão', functionCategory: 'musical_instrument', active: true, assignmentRevision: 1 }]
       });
-      const summaries = buildHomeEventSummaries([otherScale], [], 'u1', '2026-08-01');
+      const summaries = buildHomeEventSummaries([otherScale], [], 'u1', '2026-08-01', Date.parse('2026-08-01T12:00:00Z'));
       const exp = evaluateHomeExperience({ isFirstValueJourneyActive: false, canManageScales: true, upcomingEvents: summaries, mostRecentDraft: null, currentUserId: "u1" });
       
       expect(exp.mode).toBe("leader-attention");
