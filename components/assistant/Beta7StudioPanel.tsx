@@ -1,16 +1,19 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  CalendarCheck2, CheckCircle2, Copy, HeartHandshake, Music2, Share2,
-  Sprout, Sun, Users,
+  CalendarCheck2, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronUp,
+  Copy, HeartHandshake, Music2, Pencil, Plus, RefreshCw, Share2, Sprout, Sun,
+  Users, X,
 } from 'lucide-react';
 import type {
   BandMember, BandScale, EventType, FixedBandScale, Instrument, Location,
   Scale, Song, UserProfile,
 } from '../../types';
 import {
+  alternativeFormation, assignmentsSignature, buildEditedSundayDraft,
   buildMinisterReport, buildSundayReadyPlan, buildTeamHealth, nextSundayDate,
-  onboardingState, type PersonLoad,
+  nextWeekdayDate, onboardingState, pickSundaySongs, type PersonLoad,
+  type SundaySongPick,
 } from '../../lib/smartAssistant/beta7Studio';
 import {
   buildCreateScalePlan, executeCreateScalePlan, executePublishCreatedScale,
@@ -38,7 +41,7 @@ const ghost = 'w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm font
 const input = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-950 outline-none focus:border-cyan-400 dark:border-white/10 dark:bg-white/[0.06] dark:text-white';
 
 export const Beta7StudioPanel: React.FC<Props> = (props) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [savedDraft, setSavedDraft] = useState<{ scaleId: string; bandScaleId: string } | null>(null);
@@ -51,12 +54,9 @@ export const Beta7StudioPanel: React.FC<Props> = (props) => {
     scales: props.scales, bandScales: props.bandScales, songs: props.songs,
     eventTypeId, locationId,
   };
-  const sunday = useMemo(() => buildSundayReadyPlan({
-    ...base,
-    responses: Object.values(props.responsesByScaleId || {})
-      .flat() as Array<{ userId: string; status: string }>,
+  const sunday = useMemo(() => buildSundayReadyPlan({ ...base, users: props.users }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [props.organizationId, props.formations, props.scales, props.bandScales, props.songs, eventTypeId, locationId]);
+    [props.organizationId, props.users, props.formations, props.scales, props.bandScales, props.songs, eventTypeId, locationId]);
   const team = useMemo(() => buildTeamHealth({ ...base, users: props.users }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [props.organizationId, props.users, props.formations, props.scales, props.bandScales, props.songs, eventTypeId, locationId]);
@@ -84,6 +84,152 @@ export const Beta7StudioPanel: React.FC<Props> = (props) => {
       ))}
     </ul>
   );
+
+  /* ---- Domingo pronto editável: nada grava até aprovar o rascunho ---- */
+  const [cultDate, setCultDate] = useState(sunday.date);
+  const [cultTime, setCultTime] = useState(sunday.time);
+  const [editedAssignments, setEditedAssignments] = useState<BandMember[]>(sunday.assignments);
+  const [editedSongs, setEditedSongs] = useState<SundaySongPick[]>(sunday.songs);
+  const [formationVariant, setFormationVariant] = useState(0);
+  const [songVariant, setSongVariant] = useState(0);
+  const [editing, setEditing] = useState(true);
+  const [showAddPerson, setShowAddPerson] = useState(false);
+  const [showAddSong, setShowAddSong] = useState(false);
+  const [pickPersonId, setPickPersonId] = useState('');
+  const [pickRoleId, setPickRoleId] = useState('');
+  const [pickSongId, setPickSongId] = useState('');
+  const [songSearch, setSongSearch] = useState('');
+  const sundayDirty = useRef(false);
+  const markDirty = () => { sundayDirty.current = true; };
+  useEffect(() => {
+    if (sundayDirty.current) return;
+    setCultDate(sunday.date); setCultTime(sunday.time);
+    setEditedAssignments(sunday.assignments); setEditedSongs(sunday.songs);
+  }, [sunday]);
+
+  const scopedScales = props.scales.filter((scale) =>
+    (!scale.organizationId || scale.organizationId === props.organizationId)
+    && scale.status !== 'cancelled');
+  const existingAtSlot = scopedScales.find((scale) =>
+    scale.date === cultDate && (scale.time || '') === cultTime);
+  const sameDayOthers = scopedScales.filter((scale) =>
+    scale.date === cultDate && scale.id !== existingAtSlot?.id);
+  const slotResponses = existingAtSlot
+    ? (props.responsesByScaleId?.[existingAtSlot.id] || []) : [];
+  const formationUnchanged = !!sunday.formation
+    && assignmentsSignature(editedAssignments) === assignmentsSignature(sunday.formation.assignments);
+  const edited = buildEditedSundayDraft({
+    organizationId: props.organizationId, date: cultDate, time: cultTime,
+    assignments: editedAssignments, songIds: editedSongs.map((pick) => pick.song.id),
+    eventTypeId: existingAtSlot?.eventTypeId || eventTypeId,
+    locationId: existingAtSlot?.locationId || locationId,
+    existingScale: existingAtSlot, responses: slotResponses,
+    sourceFormation: formationUnchanged && sunday.formation
+      ? { id: sunday.formation.id, name: sunday.formation.name } : undefined,
+  });
+  const orgUsers = props.users
+    .filter((u) => !u.organizationId || u.organizationId === props.organizationId)
+    .sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+  const repertoire = props.songs
+    .filter((song) => song.status !== 'inactive'
+      && (!song.organizationId || song.organizationId === props.organizationId)
+      && !editedSongs.some((pick) => pick.song.id === song.id)
+      && song.title.toLocaleLowerCase().includes(songSearch.trim().toLocaleLowerCase()))
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+  const setSlot = (date: string, time: string) => {
+    markDirty(); setCultDate(date); setCultTime(time); setNotice('');
+  };
+  const newFormationSuggestion = () => {
+    const nextVariant = formationVariant + 1;
+    const next = alternativeFormation({
+      organizationId: props.organizationId, formations: props.formations,
+      scales: props.scales, bandScales: props.bandScales, users: props.users,
+      current: editedAssignments, variant: nextVariant,
+    });
+    if (!next.length
+      || assignmentsSignature(next) === assignmentsSignature(editedAssignments)) {
+      setNotice(t('smartAssistant.beta7NoOtherFormation')); return;
+    }
+    markDirty(); setFormationVariant(nextVariant);
+    setEditedAssignments(next); setNotice('');
+  };
+  const newSongSuggestion = (fromVariant = songVariant): boolean => {
+    for (let step = 1; step <= 3; step += 1) {
+      const nextVariant = fromVariant + step;
+      const next = pickSundaySongs({
+        scales: props.scales, songs: props.songs,
+        organizationId: props.organizationId, date: cultDate, variant: nextVariant,
+      });
+      const same = next.map((pick) => pick.song.id).join(',')
+        === editedSongs.map((pick) => pick.song.id).join(',');
+      if (next.length && !same) {
+        markDirty(); setSongVariant(nextVariant); setEditedSongs(next); setNotice('');
+        return true;
+      }
+    }
+    setNotice(t('smartAssistant.beta7NoOtherSongs'));
+    return false;
+  };
+  const newCompleteSuggestion = () => {
+    newFormationSuggestion();
+    newSongSuggestion();
+  };
+  const addPerson = () => {
+    const personId = pickPersonId || orgUsers[0]?.uid || '';
+    const roleId = pickRoleId
+      || orgUsers.find((u) => u.uid === personId)?.specialtyIds?.[0]
+      || props.instruments[0]?.id || '';
+    if (!personId || !roleId) return;
+    if (editedAssignments.some((a) => a.userId === personId && a.instrumentId === roleId)) {
+      setNotice(t('smartAssistant.beta7AlreadyIn')); return;
+    }
+    markDirty();
+    setEditedAssignments((cur) => [...cur, { userId: personId, instrumentId: roleId }]);
+    setNotice('');
+  };
+  const addSong = () => {
+    const song = repertoire.find((item) => item.id === pickSongId) || repertoire[0];
+    if (!song) return;
+    markDirty();
+    setEditedSongs((cur) => [...cur, { song, reason: 'known', recentUses: 0 }]);
+    setPickSongId(''); setSongSearch(''); setNotice('');
+  };
+  const moveSong = (index: number, delta: number) => {
+    markDirty();
+    setEditedSongs((cur) => {
+      const next = [...cur];
+      const target = index + delta;
+      if (target < 0 || target >= next.length) return cur;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
+  const viewExisting = () => {
+    if (!existingAtSlot) return;
+    const band = props.bandScales.find((b) => b.id === existingAtSlot.bandScaleId);
+    const members = band?.assignments?.length ? band.assignments
+      : (existingAtSlot.eventAssignments || []).filter((a) => a.active !== false)
+        .map((a) => ({ userId: a.userId, instrumentId: a.functionId }));
+    const byId = new Map(props.songs.map((song) => [song.id, song]));
+    markDirty();
+    if (members.length) setEditedAssignments(members);
+    const existingSongs = (existingAtSlot.songIds || [])
+      .map((id) => byId.get(id)).filter(Boolean) as Song[];
+    if (existingSongs.length) {
+      setEditedSongs(existingSongs.map((song) => ({ song, reason: 'known', recentUses: 0 })));
+    }
+  };
+  const cultLabel = (() => {
+    const parsed = new Date(`${cultDate}T12:00:00`);
+    if (Number.isNaN(parsed.getTime())) return `${cultDate} · ${cultTime}`;
+    const label = parsed.toLocaleDateString(i18n.language || 'pt-BR',
+      { weekday: 'long', day: '2-digit', month: 'short' });
+    return `${label.charAt(0).toUpperCase()}${label.slice(1)} · ${cultTime}`;
+  })();
+  const pill = 'inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-cyan-500/30 bg-cyan-500/[0.06] px-2.5 py-1.5 text-[11px] font-bold text-cyan-700 transition hover:bg-cyan-500/10 dark:text-cyan-200';
+  const removeButton = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400';
+  const addButton = 'flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-500/40 px-3 py-2.5 text-sm font-bold text-cyan-700 transition hover:bg-cyan-500/[0.06] dark:text-cyan-200';
 
   const saveDraft = async (plan: CreateScalePlan | null, action: string) => {
     if (!plan || !props.actions || busy) return;
@@ -194,38 +340,267 @@ export const Beta7StudioPanel: React.FC<Props> = (props) => {
       {props.mode === 'sunday' && (
         <>
           {header(<Sun className="h-5 w-5 text-cyan-500" aria-hidden />,
-            t('smartAssistant.beta7SundayTitle'), t('smartAssistant.beta7SundayHint'))}
-          <div className={`${card} space-y-3`}>
-            <p className="text-sm"><b>{t('smartAssistant.completePreview')}</b> · {sunday.date} · {sunday.time}
-              {sunday.formation && <> · {sunday.formation.name}</>}
-              {sunday.existingScale && <> · {t('smartAssistant.beta7SundayExisting')}</>}
-            </p>
-            {sunday.assignments.length ? assignmentsList(sunday.assignments)
-              : <p className="text-sm">{t('smartAssistant.beta7SundayNoFormation')}</p>}
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {t('smartAssistant.beta7Presence', sunday.presence)}
-            </p>
-            <ol className="space-y-2">
-              {sunday.songs.map((pick, index) => (
-                <li key={pick.song.id} className="flex items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-2 text-sm dark:bg-white/[0.04]">
-                  <span><b>{index + 1}. {pick.song.title}</b>
-                    <span className="ml-2 text-[11px] text-slate-500 dark:text-slate-400">
-                      {t(`smartAssistant.beta7SongReason_${pick.reason}`)}
-                    </span>
-                  </span>
-                  <span className="text-xs font-bold text-cyan-600 dark:text-cyan-300">
-                    {pick.song.selectedKey || pick.song.key || '—'}{pick.song.bpm ? ` · ${pick.song.bpm} BPM` : ''}
-                  </span>
-                </li>
+            t('smartAssistant.beta7SundayTitle'), t('smartAssistant.beta7EditedHint'))}
+          <div className={`${card} space-y-4`}>
+            <div className="space-y-2.5">
+              <p className="flex items-center gap-2 text-sm font-black">
+                <CalendarDays className="h-4 w-4 text-cyan-500" aria-hidden />
+                {t('smartAssistant.beta7CultWhen')}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <input type="date" className={input} value={cultDate}
+                  aria-label={t('smartAssistant.beta7CultDate')}
+                  onChange={(e) => e.target.value && setSlot(e.target.value, cultTime)} />
+                <input type="time" className={input} value={cultTime}
+                  aria-label={t('smartAssistant.beta7CultTime')}
+                  onChange={(e) => e.target.value && setSlot(cultDate, e.target.value)} />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" className={pill}
+                  onClick={() => setSlot(nextWeekdayDate(0, '09:00'), '09:00')}>
+                  {t('smartAssistant.beta7ChipSundayMorning')} · 09:00
+                </button>
+                <button type="button" className={pill}
+                  onClick={() => setSlot(nextWeekdayDate(0, '18:00'), '18:00')}>
+                  {t('smartAssistant.beta7ChipSundayNight')} · 18:00
+                </button>
+                <button type="button" className={pill}
+                  onClick={() => setSlot(nextWeekdayDate(3, '19:30'), '19:30')}>
+                  {t('smartAssistant.beta7ChipWednesday')} · 19:30
+                </button>
+                <button type="button" className={pill}
+                  onClick={() => setSlot(nextWeekdayDate(4, '19:30'), '19:30')}>
+                  {t('smartAssistant.beta7ChipThursday')} · 19:30
+                </button>
+              </div>
+              <p className="text-sm"><b>{t('smartAssistant.completePreview')}</b> · {cultLabel}
+                {formationUnchanged && sunday.formation && <> · {sunday.formation.name}</>}
+              </p>
+              {existingAtSlot && (
+                <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.07] p-3">
+                  <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-100">
+                    {t('smartAssistant.beta7ExistingAtSlot', { date: cultDate, time: cultTime })}
+                  </p>
+                  <button type="button" className={pill} onClick={viewExisting}>
+                    {t('smartAssistant.beta7ViewExisting')}
+                  </button>
+                </div>
+              )}
+              {!existingAtSlot && sameDayOthers.length > 0 && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {t('smartAssistant.beta7SameDayOther', { time: sameDayOthers[0].time || '—' })}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-2 text-sm font-black">
+                  <Users className="h-4 w-4 text-cyan-500" aria-hidden />
+                  {t('smartAssistant.beta7Members')}
+                </p>
+                {editing && (
+                  <button type="button" className={pill} onClick={newFormationSuggestion}>
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                    {t('smartAssistant.beta7NewFormation')}
+                  </button>
+                )}
+              </div>
+              {editedAssignments.length ? (
+                <ul className="space-y-1.5">
+                  {editedAssignments.map((a, index) => (
+                    <li key={`${a.userId}:${a.instrumentId}:${index}`}
+                      className="flex items-center gap-2 rounded-xl bg-white/70 py-1 pl-3 pr-1 text-sm dark:bg-white/[0.04]">
+                      <b className="min-w-0 flex-1 truncate">{nameOf(a.userId)}</b>
+                      <span className="shrink-0 text-xs font-bold text-cyan-600 dark:text-cyan-300">
+                        {roleOf(a.instrumentId)}
+                      </span>
+                      {editing && (
+                        <button type="button" className={removeButton}
+                          aria-label={t('smartAssistant.beta7RemovePerson', { name: nameOf(a.userId) })}
+                          onClick={() => {
+                            markDirty();
+                            setEditedAssignments((cur) => cur.filter((_, i) => i !== index));
+                          }}>
+                          <X className="h-4 w-4" aria-hidden />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  {sunday.assignments.length
+                    ? t('smartAssistant.beta7EmptyMembers')
+                    : t('smartAssistant.beta7SundayNoFormation')}
+                </p>
+              )}
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {edited.presence.accepted + edited.presence.maybe + edited.presence.declined > 0
+                  ? t('smartAssistant.beta7Presence', { ...edited.presence })
+                  : t('smartAssistant.beta7PresenceWaiting', { ...edited.presence })}
+              </p>
+              {editing && (showAddPerson ? (
+                <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <select className={input} value={pickPersonId || orgUsers[0]?.uid || ''}
+                      aria-label={t('smartAssistant.beta7ChoosePerson')}
+                      onChange={(e) => {
+                        setPickPersonId(e.target.value);
+                        const person = orgUsers.find((u) => u.uid === e.target.value);
+                        if (person?.specialtyIds?.[0]) setPickRoleId(person.specialtyIds[0]);
+                      }}>
+                      {orgUsers.map((user) => (
+                        <option key={user.uid} value={user.uid}>
+                          {user.displayName || t('smartAssistant.beta7Member')}
+                        </option>
+                      ))}
+                    </select>
+                    <select className={input}
+                      value={pickRoleId
+                        || orgUsers.find((u) => u.uid === (pickPersonId || orgUsers[0]?.uid))
+                          ?.specialtyIds?.[0]
+                        || props.instruments[0]?.id || ''}
+                      aria-label={t('smartAssistant.beta7ChooseRole')}
+                      onChange={(e) => setPickRoleId(e.target.value)}>
+                      {props.instruments.map((instrument) => (
+                        <option key={instrument.id} value={instrument.id}>{instrument.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <button type="button" className={addButton} onClick={addPerson}>
+                    <Plus className="h-4 w-4" aria-hidden />
+                    {t('smartAssistant.beta7ConfirmAdd')}
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className={addButton}
+                  onClick={() => { setShowAddPerson(true); setShowAddSong(false); }}>
+                  <Plus className="h-4 w-4" aria-hidden />
+                  {t('smartAssistant.beta7AddPerson')}
+                </button>
               ))}
-            </ol>
-            <p className="text-sm"><b>{t('smartAssistant.beta7Rehearsal')}</b> · {sunday.rehearsal.date} · {sunday.rehearsal.time}</p>
-            <ul className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
-              {sunday.rehearsal.checklist.map((item) => <li key={item}>• {item}</li>)}
-            </ul>
-            {sunday.existingScale
-              ? <p className="text-xs text-slate-500 dark:text-slate-400">{t('smartAssistant.beta7SundayExistingHint')}</p>
-              : draftActions(sunday.draftPlan, 'sunday_ready_draft')}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-2 text-sm font-black">
+                  <Music2 className="h-4 w-4 text-cyan-500" aria-hidden />
+                  {t('smartAssistant.beta7SongsBlock')}
+                </p>
+                {editing && (
+                  <button type="button" className={pill} onClick={() => newSongSuggestion()}>
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                    {t('smartAssistant.beta7NewSongs')}
+                  </button>
+                )}
+              </div>
+              {editedSongs.length ? (
+                <ol className="space-y-1.5">
+                  {editedSongs.map((pick, index) => (
+                    <li key={`${pick.song.id}:${index}`}
+                      className="flex items-center gap-1.5 rounded-xl bg-white/70 py-1 pl-3 pr-1 text-sm dark:bg-white/[0.04]">
+                      <span className="min-w-0 flex-1">
+                        <b>{index + 1}. {pick.song.title}</b>
+                        <span className="ml-2 text-[11px] text-slate-500 dark:text-slate-400">
+                          {t(`smartAssistant.beta7SongReason_${pick.reason}`)}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-xs font-bold text-cyan-600 dark:text-cyan-300">
+                        {pick.song.selectedKey || pick.song.key || '—'}
+                        {pick.song.bpm ? ` · ${pick.song.bpm} BPM` : ''}
+                      </span>
+                      {editing && (
+                        <>
+                          <span className="flex shrink-0 flex-col">
+                            <button type="button" disabled={index === 0}
+                              className="flex h-5 w-8 items-center justify-center rounded-md text-slate-400 transition hover:text-cyan-500 disabled:opacity-25"
+                              aria-label={t('smartAssistant.beta7MoveUp', { title: pick.song.title })}
+                              onClick={() => moveSong(index, -1)}>
+                              <ChevronUp className="h-4 w-4" aria-hidden />
+                            </button>
+                            <button type="button" disabled={index === editedSongs.length - 1}
+                              className="flex h-5 w-8 items-center justify-center rounded-md text-slate-400 transition hover:text-cyan-500 disabled:opacity-25"
+                              aria-label={t('smartAssistant.beta7MoveDown', { title: pick.song.title })}
+                              onClick={() => moveSong(index, 1)}>
+                              <ChevronDown className="h-4 w-4" aria-hidden />
+                            </button>
+                          </span>
+                          <button type="button" className={removeButton}
+                            aria-label={t('smartAssistant.beta7RemoveSong', { title: pick.song.title })}
+                            onClick={() => {
+                              markDirty();
+                              setEditedSongs((cur) => cur.filter((_, i) => i !== index));
+                            }}>
+                            <X className="h-4 w-4" aria-hidden />
+                          </button>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  {t('smartAssistant.beta7EmptySongs')}
+                </p>
+              )}
+              {editing && (showAddSong ? (
+                <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                  <input className={input} value={songSearch}
+                    placeholder={t('smartAssistant.beta7SearchSong')}
+                    aria-label={t('smartAssistant.beta7SearchSong')}
+                    onChange={(e) => { setSongSearch(e.target.value); setPickSongId(''); }} />
+                  <select className={input} value={pickSongId || repertoire[0]?.id || ''}
+                    aria-label={t('smartAssistant.beta7ChooseSong')}
+                    onChange={(e) => setPickSongId(e.target.value)}>
+                    {repertoire.map((song) => (
+                      <option key={song.id} value={song.id}>
+                        {song.title} · {song.selectedKey || song.key || '—'}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className={addButton} disabled={!repertoire.length}
+                    onClick={addSong}>
+                    <Plus className="h-4 w-4" aria-hidden />
+                    {t('smartAssistant.beta7ConfirmAdd')}
+                  </button>
+                </div>
+              ) : (
+                <button type="button" className={addButton}
+                  onClick={() => { setShowAddSong(true); setShowAddPerson(false); }}>
+                  <Plus className="h-4 w-4" aria-hidden />
+                  {t('smartAssistant.beta7AddSong')}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-sm"><b>{t('smartAssistant.beta7Rehearsal')}</b> ·{' '}
+                {existingAtSlot?.rehearsalDate || edited.rehearsal.date} ·{' '}
+                {existingAtSlot?.rehearsalTime || edited.rehearsal.time}</p>
+              <ul className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
+                {edited.rehearsal.checklist.map((item) => <li key={item}>• {item}</li>)}
+              </ul>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className={ghost} onClick={newCompleteSuggestion}>
+                <RefreshCw className="mr-1.5 inline h-4 w-4 text-cyan-500" aria-hidden />
+                {t('smartAssistant.beta7NewAll')}
+              </button>
+              <button type="button" className={ghost}
+                onClick={() => setEditing((cur) => !cur)}>
+                {editing
+                  ? <Check className="mr-1.5 inline h-4 w-4 text-cyan-500" aria-hidden />
+                  : <Pencil className="mr-1.5 inline h-4 w-4 text-cyan-500" aria-hidden />}
+                {editing ? t('smartAssistant.beta7DoneEditing') : t('smartAssistant.beta7EditAll')}
+              </button>
+            </div>
+            {existingAtSlot
+              ? <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {t('smartAssistant.beta7SundayExistingHint')}
+                </p>
+              : draftActions(edited.draftPlan, 'sunday_ready_draft')}
           </div>
         </>
       )}
