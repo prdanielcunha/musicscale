@@ -54,7 +54,12 @@ describe('assistente completo beta.6', () => {
     expect(alerts.map((a) => a.kind)).toContain('repeated_song');
   });
   it('medley, direção ao vivo e ensaio nascem da escala real com prévia', () => {
-    const params = { scales: [scale({ status: 'published' })], songs, organizationId: 'org-1' };
+    // Data futura relativa: fixture com data fixa vence e o plano some.
+    const future = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+    const params = {
+      scales: [scale({ status: 'published', date: future })],
+      songs, organizationId: 'org-1',
+    };
     expect(buildMedleyPlan(params)?.songs.length).toBeGreaterThanOrEqual(2);
     expect(buildMedleyPlan(params)?.medley.steps.length).toBeGreaterThanOrEqual(2);
     expect(buildLivePlan(params)?.cues[0]).toContain('Santo Santo');

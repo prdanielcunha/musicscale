@@ -31,7 +31,10 @@ export interface SundayReadyPlan {
   date: string; time: string;
   formation?: FixedBandScale; formationUseCount: number;
   assignments: BandMember[];
+  /** Escala já existente nesta data E horário (bloqueia criar outra por cima). */
   existingScale?: Scale;
+  /** Outras escalas no mesmo dia em horário diferente (ex.: manhã × noite). */
+  sameDayScales: Scale[];
   presence: { accepted: number; maybe: number; declined: number; pending: number };
   songs: SundaySongPick[];
   rehearsal: { date: string; time: string; checklist: string[] };
@@ -40,10 +43,13 @@ export interface SundayReadyPlan {
   missing: Array<'formation' | 'songs' | 'event_type' | 'location'>;
 }
 
-/** Músicas do histórico sem repetir demais: conhecidas, descansadas, tom junto. */
+/** Músicas do histórico sem repetir demais: conhecidas, descansadas, tom junto.
+ * variant > 0 = "nova sugestão": gira dentro das melhores descansadas, de
+ * forma determinística (sem IA paga), mantendo qualidade e evitando repetir
+ * exatamente a seleção anterior quando há repertório para isso. */
 export function pickSundaySongs(params: {
   scales: readonly Scale[]; songs: readonly Song[]; organizationId: string;
-  date: string; count?: number;
+  date: string; count?: number; variant?: number; excludeIds?: string[];
 }): SundaySongPick[] {
   const target = parseDate(params.date);
   const recent = new Map<string, number>();
@@ -58,7 +64,9 @@ export function pickSundaySongs(params: {
       if (when > (lastUsed.get(id) || 0)) lastUsed.set(id, when);
     }
   }
+  const excluded = new Set(params.excludeIds || []);
   const pool = params.songs.filter((s) => s.status !== 'inactive'
+    && !excluded.has(s.id)
     && (!s.organizationId || s.organizationId === params.organizationId));
   const scored = pool.map((song) => {
     const recentUses = recent.get(song.id) || 0;
@@ -72,6 +80,14 @@ export function pickSundaySongs(params: {
       reason: (uses === 0 ? 'fresh' : recentUses === 0 ? 'known_rested' : 'known') as SundaySongPick['reason'],
     };
   }).sort((a, b) => b.score - a.score || a.song.title.localeCompare(b.song.title));
+  const variant = Math.max(0, Math.floor(params.variant || 0));
+  if (variant > 0 && scored.length > 1) {
+    // Gira só entre as melhores (janela curta): outra seleção, mesma qualidade.
+    const windowSize = Math.min(scored.length, (params.count ?? 5) + 4);
+    const offset = (variant * 2) % windowSize || 1;
+    const head = scored.slice(0, windowSize);
+    scored.splice(0, windowSize, ...head.slice(offset), ...head.slice(0, offset));
+  }
   const chosen: SundaySongPick[] = [];
   const usedKeys = new Set<string>();
   for (const item of scored) {
@@ -93,16 +109,187 @@ export function pickSundaySongs(params: {
   return chosen;
 }
 
+export interface PresenceSummary {
+  accepted: number; maybe: number; declined: number; pending: number;
+}
+
+/** Presença só de quem está na formação atual: quem saiu não conta, quem
+ * entrou sem resposta conta como aguardando. Nunca mostra contagem velha. */
+export function presenceForAssignments(
+  assignments: readonly BandMember[],
+  responses: ReadonlyArray<{ userId: string; status: string }> = [],
+): PresenceSummary {
+  const people = new Set(assignments.map((a) => a.userId));
+  const answered = new Map<string, string>();
+  for (const response of responses) {
+    if (people.has(response.userId)) answered.set(response.userId, response.status);
+  }
+  const count = (status: string) =>
+    [...answered.values()].filter((s) => s === status).length;
+  return {
+    accepted: count('accepted'), maybe: count('maybe'), declined: count('declined'),
+    pending: Math.max(0, people.size - answered.size),
+  };
+}
+
+/** Ensaio coerente com qualquer dia/horário de culto (não só domingo à noite):
+ * véspera; culto de manhã ensaia na véspera às 17h, culto à noite uma hora
+ * antes do horário do culto na véspera (entre 17h e 19h30). */
+export function rehearsalForCult(date: string, time: string): { date: string; time: string } {
+  const rehearsalDate = isoDate(parseDate(date) - dayMs);
+  const [hour = 18, minute = 0] = time.split(':').map(Number);
+  if (hour < 12) return { date: rehearsalDate, time: '17:00' };
+  const minutes = Math.min(19 * 60 + 30, Math.max(17 * 60, hour * 60 + minute - 60));
+  const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
+  const mm = String(minutes % 60).padStart(2, '0');
+  return { date: rehearsalDate, time: `${hh}:${mm}` };
+}
+
+/** Próxima ocorrência de um dia da semana (0=domingo … 6=sábado), hoje conta
+ * só se ainda não passou do horário; senão, semana que vem. */
+export function nextWeekdayDate(weekday: number, time = '19:30', now = new Date()): string {
+  const base = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12));
+  let delta = (weekday - base.getUTCDay() + 7) % 7;
+  const [hour = 19, minute = 30] = time.split(':').map(Number);
+  if (delta === 0 && (now.getHours() > hour
+    || (now.getHours() === hour && now.getMinutes() >= minute))) delta = 7;
+  return isoDate(base.getTime() + delta * dayMs);
+}
+
+const assignmentKey = (a: BandMember) => `${a.userId}:${a.instrumentId}`;
+export const assignmentsSignature = (assignments: readonly BandMember[]) =>
+  assignments.map(assignmentKey).sort().join('|');
+
+/**
+ * "Nova sugestão" de integrantes: outra formação fixa real da igreja ou, se
+ * só houver uma, rodízio determinístico entre quem tem a especialidade da
+ * função (menos chamado primeiro, girando a cada variant). Só usa gente real
+ * que a pessoa já pode ver; preserva funções repetidas (2 violões, vocais).
+ */
+export function alternativeFormation(params: {
+  organizationId: string; formations: FixedBandScale[]; scales: Scale[];
+  bandScales: BandScale[]; users: UserProfile[];
+  current: readonly BandMember[]; variant: number;
+}): BandMember[] {
+  const variant = Math.max(1, Math.floor(params.variant || 1));
+  const ranked = params.formations.filter((f) => f.assignments.length > 0);
+  if (ranked.length > 1) {
+    const currentSig = assignmentsSignature(params.current);
+    const others = ranked.filter((f) => assignmentsSignature(f.assignments) !== currentSig);
+    if (others.length) return others[(variant - 1) % others.length].assignments;
+  }
+  const base = params.current.length ? params.current
+    : (ranked[0]?.assignments || []);
+  if (!base.length) return [];
+  const bandById = new Map(params.bandScales.map((b) => [b.id, b]));
+  const calls = new Map<string, number>();
+  for (const scale of scopedScales(params.scales, params.organizationId)) {
+    const band = scale.bandScaleId ? bandById.get(scale.bandScaleId) : undefined;
+    const members = band?.assignments?.length ? band.assignments
+      : (scale.eventAssignments || []).filter((a) => a.active !== false)
+        .map((a) => ({ userId: a.userId, instrumentId: a.functionId }));
+    for (const uid of new Set(members.map((m) => m.userId))) {
+      calls.set(uid, (calls.get(uid) || 0) + 1);
+    }
+  }
+  const orgUsers = params.users.filter((u) =>
+    !u.organizationId || u.organizationId === params.organizationId);
+  const taken = new Set<string>();
+  const result: BandMember[] = [];
+  for (const slot of base) {
+    const candidates = orgUsers
+      .filter((u) => (u.specialtyIds || []).includes(slot.instrumentId) && !taken.has(u.uid))
+      .sort((a, b) => (calls.get(a.uid) || 0) - (calls.get(b.uid) || 0)
+        || (a.displayName || '').localeCompare(b.displayName || ''));
+    if (!candidates.length) {
+      if (!taken.has(slot.userId)) {
+        result.push({ ...slot }); taken.add(slot.userId);
+      }
+      continue;
+    }
+    const pick = candidates[variant % candidates.length];
+    result.push({ userId: pick.uid, instrumentId: slot.instrumentId });
+    taken.add(pick.uid);
+  }
+  return result;
+}
+
+/**
+ * Rascunho a partir da prévia EDITADA (integrantes/músicas/data ajustados na
+ * mão). Nada grava aqui; publicar continua ação separada. Se já existe escala
+ * na data+horário, draftPlan é null para não duplicar silenciosamente.
+ */
+export function buildEditedSundayDraft(params: {
+  organizationId: string; date: string; time: string;
+  assignments: BandMember[]; songIds: string[];
+  eventTypeId?: string; locationId?: string;
+  existingScale?: Scale;
+  responses?: Array<{ userId: string; status: string }>;
+  /** Formação fixa de origem, só quando a edição não mudou a formação. */
+  sourceFormation?: { id: string; name: string };
+}): {
+  draftPlan: CreateScalePlan | null;
+  missing: SundayReadyPlan['missing'];
+  presence: PresenceSummary;
+  rehearsal: { date: string; time: string; checklist: string[] };
+} {
+  const missing: SundayReadyPlan['missing'] = [];
+  if (!params.assignments.length) missing.push('formation');
+  if (!params.songIds.length) missing.push('songs');
+  if (!params.eventTypeId) missing.push('event_type');
+  if (!params.locationId) missing.push('location');
+  const rehearsal = rehearsalForCult(params.date, params.time);
+  const draftPlan = !params.existingScale && !missing.length
+    ? buildCreateScalePlan({
+      organizationId: params.organizationId,
+      source: params.sourceFormation
+        ? {
+          kind: 'existing_fixed', formationId: params.sourceFormation.id,
+          formationName: params.sourceFormation.name,
+        }
+        : { kind: 'event_only' },
+      assignments: params.assignments,
+      event: {
+        date: params.date, time: params.time,
+        eventTypeId: params.eventTypeId as string,
+        locationId: params.locationId as string,
+        songIds: params.songIds,
+      },
+      markSpecialtyFor: [],
+    })
+    : null;
+  return {
+    draftPlan, missing,
+    presence: presenceForAssignments(params.assignments, params.responses || []),
+    rehearsal: {
+      ...rehearsal,
+      checklist: [
+        'Passar as transições na ordem do culto',
+        'Conferir tom e andamento de cada música',
+        'Confirmar quem começa e quem encerra',
+        'Testar retorno, pads e metrônomo',
+      ],
+    },
+  };
+}
+
 export function buildSundayReadyPlan(params: {
   organizationId: string; formations: FixedBandScale[]; scales: Scale[];
-  bandScales: BandScale[]; songs: Song[];
+  bandScales: BandScale[]; songs: Song[]; users?: UserProfile[];
   eventTypeId?: string; locationId?: string;
   responses?: Array<{ userId: string; status: string }>;
+  /** Data/horário escolhidos (qualquer dia); padrão: próximo domingo. */
+  date?: string; time?: string;
+  formationVariant?: number; songVariant?: number;
   now?: Date;
 }): SundayReadyPlan {
-  const date = nextSundayDate(params.now);
+  const date = params.date || nextSundayDate(params.now);
   const scoped = scopedScales(params.scales, params.organizationId);
-  const existingScale = scoped.find((s) => s.date === date);
+  const sameDay = scoped.filter((s) => s.date === date);
+  const existingScale = params.time
+    ? sameDay.find((s) => (s.time || '') === params.time)
+    : sameDay[0];
+  const sameDayScales = sameDay.filter((s) => s.id !== existingScale?.id);
   const match = mostUsedSundayFormation(params);
   const bandById = new Map(params.bandScales.map((b) => [b.id, b]));
   const existingBand = existingScale?.bandScaleId
@@ -111,24 +298,28 @@ export function buildSundayReadyPlan(params: {
     ? existingBand.assignments
     : (existingScale?.eventAssignments || []).filter((a) => a.active !== false)
       .map((a) => ({ userId: a.userId, instrumentId: a.functionId }));
-  const finalAssignments = assignments.length ? assignments : (match?.formation.assignments || []);
-  const time = existingScale?.time
-    || [...scoped].filter((s) => new Date(`${s.date}T12:00:00Z`).getUTCDay() === 0 && s.time)
-      .sort((a, b) => b.date.localeCompare(a.date))[0]?.time || '18:00';
+  const baseAssignments = assignments.length ? assignments : (match?.formation.assignments || []);
+  const formationVariant = Math.max(0, Math.floor(params.formationVariant || 0));
+  const finalAssignments = !existingScale && formationVariant > 0
+    ? alternativeFormation({
+      organizationId: params.organizationId, formations: params.formations,
+      scales: params.scales, bandScales: params.bandScales,
+      users: params.users || [], current: baseAssignments, variant: formationVariant,
+    })
+    : baseAssignments;
+  const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+  const time = params.time || existingScale?.time
+    || [...scoped].filter((s) => new Date(`${s.date}T12:00:00Z`).getUTCDay() === weekday && s.time)
+      .sort((a, b) => b.date.localeCompare(a.date))[0]?.time
+    || (weekday === 0 ? '18:00' : '19:30');
   const byId = new Map(params.songs.map((s) => [s.id, s]));
   const existingSongs = (existingScale?.songIds || [])
     .map((id) => byId.get(id)).filter(Boolean) as Song[];
-  const songs = existingSongs.length
+  const songs = existingSongs.length && !params.songVariant
     ? existingSongs.map((song) => ({ song, reason: 'known' as const, recentUses: 0 }))
-    : pickSundaySongs({ ...params, date });
-  const responses = params.responses || [];
-  const presence = {
-    accepted: responses.filter((r) => r.status === 'accepted').length,
-    maybe: responses.filter((r) => r.status === 'maybe').length,
-    declined: responses.filter((r) => r.status === 'declined').length,
-    pending: Math.max(0, finalAssignments.length - responses.length),
-  };
-  const rehearsalDate = isoDate(parseDate(date) - dayMs);
+    : pickSundaySongs({ ...params, date, variant: params.songVariant });
+  const presence = presenceForAssignments(finalAssignments, params.responses || []);
+  const rehearsal = rehearsalForCult(date, time);
   const missing: SundayReadyPlan['missing'] = [];
   if (!finalAssignments.length) missing.push('formation');
   if (!songs.length) missing.push('songs');
@@ -152,12 +343,12 @@ export function buildSundayReadyPlan(params: {
     : null;
   return {
     date, time, formation: match?.formation, formationUseCount: match?.useCount || 0,
-    assignments: finalAssignments, existingScale, presence, songs,
+    assignments: finalAssignments, existingScale, sameDayScales, presence, songs,
     rehearsal: {
-      date: existingScale?.rehearsalDate || rehearsalDate,
-      time: existingScale?.rehearsalTime || '17:00',
+      date: existingScale?.rehearsalDate || rehearsal.date,
+      time: existingScale?.rehearsalTime || rehearsal.time,
       checklist: [
-        'Passar as transições na ordem do domingo',
+        'Passar as transições na ordem do culto',
         'Conferir tom e andamento de cada música',
         'Confirmar quem começa e quem encerra',
         'Testar retorno, pads e metrônomo',
