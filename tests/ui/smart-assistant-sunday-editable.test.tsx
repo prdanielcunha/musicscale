@@ -51,13 +51,20 @@ const formations: FixedBandScale[] = [{
   createdBy: { uid: 'leader', displayName: 'Líder' } as FixedBandScale['createdBy'],
   createdAt: '2026-01-01T00:00:00Z',
 }];
-const scales: Scale[] = [{
-  id: 'scale-1', organizationId: 'org-1', date: '2026-12-20', time: '18:00',
+// Histórico real da igreja: domingo 18:30 e quarta 20:00 (nada genérico).
+const mkScale = (id: string, date: string, time: string): Scale => ({
+  id, organizationId: 'org-1', date, time,
   status: 'published', observations: '', songIds: ['s1', 's2'],
   eventTypeId: 'culto', locationId: 'igreja', bandScaleId: 'band-1',
   createdBy: { uid: 'leader', displayName: 'Líder' } as Scale['createdBy'],
   createdAt: '2026-01-01T00:00:00Z',
-}];
+});
+const scales: Scale[] = [
+  mkScale('scale-1', '2026-12-20', '18:30'),
+  mkScale('scale-2', '2026-12-13', '18:30'),
+  mkScale('scale-3', '2026-12-23', '20:00'),
+  mkScale('scale-4', '2026-12-16', '20:00'),
+];
 const props = {
   organizationId: 'org-1', canManageScales: true, canManageMembers: true,
   canManageSongs: true, users,
@@ -127,7 +134,7 @@ describe('domingo pronto editável (UI)', () => {
     expect(screen.getAllByText(/^2\./)[0].textContent).not.toBe(secondBefore);
   });
 
-  it('nova sugestão por bloco e completa; data de quinta muda ensaio e rascunho', async () => {
+  it('nova sugestão por bloco e completa; atalho do histórico muda ensaio e rascunho', async () => {
     const acts = actions();
     render(<Beta7StudioPanel {...props} mode="sunday" actions={acts} />);
     const songsBefore = screen.getAllByText(/^\d+\./).map((el) => el.textContent).join('|');
@@ -140,9 +147,12 @@ describe('domingo pronto editável (UI)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Nova sugestão completa/ }));
     expect(screen.getByText('Integrantes')).toBeTruthy();
 
-    // Quinta 19:30 pelo atalho; ensaio na véspera.
-    fireEvent.click(screen.getByRole('button', { name: /Quinta · 19:30/ }));
-    expect(screen.getByText(/quinta-feira/i)).toBeTruthy();
+    // Atalhos só do histórico: quarta 20:00 existe; genéricos não.
+    expect(screen.queryByRole('button', { name: /· 09:00/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /· 18:00/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /· 19:30/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /quarta-feira.*· 20:00/i }));
+    expect(screen.getAllByText(/quarta-feira/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Ensaio sugerido/)).toBeTruthy();
 
     // Salvar grava rascunho editado; publicar continua separado.
@@ -151,8 +161,8 @@ describe('domingo pronto editável (UI)', () => {
     const draftInput = (acts.createScaleDraft.mock.calls as unknown[][])[0][0] as {
       date: string; time?: string; songIds: string[];
     };
-    expect(draftInput.time).toBe('19:30');
-    expect(new Date(`${draftInput.date}T12:00:00Z`).getUTCDay()).toBe(4);
+    expect(draftInput.time).toBe('20:00');
+    expect(new Date(`${draftInput.date}T12:00:00Z`).getUTCDay()).toBe(3);
     expect(draftInput.songIds.length).toBeGreaterThan(0);
     expect(acts.publishScale).not.toHaveBeenCalled();
   });
@@ -164,7 +174,7 @@ describe('domingo pronto editável (UI)', () => {
     const delta = (7 - base.getUTCDay()) % 7 || 7;
     const sundayDate = new Date(base.getTime() + delta * 86400000).toISOString().slice(0, 10);
     const existing: Scale = {
-      ...scales[0], id: 'scale-existente', date: sundayDate, time: '18:00',
+      ...scales[0], id: 'scale-existente', date: sundayDate, time: '18:30',
     };
     render(<Beta7StudioPanel {...props} mode="sunday"
       scales={[...scales, existing]} actions={actions()}
@@ -172,5 +182,12 @@ describe('domingo pronto editável (UI)', () => {
     expect(screen.getByText(/Já existe uma escala/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Aprovar e salvar rascunho' })).toBeNull();
     expect(screen.getByText(/1 confirmou/)).toBeTruthy();
+  });
+  it('sem histórico não sugere horário nenhum: só escolha manual', () => {
+    render(<Beta7StudioPanel {...props} mode="sunday" scales={[]} actions={actions()} />);
+    expect(screen.getByText(/Ainda não há cultos criados para sugerir/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /· \d{2}:\d{2}/ })).toBeNull();
+    expect((screen.getByLabelText('Data do culto') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Horário do culto') as HTMLInputElement).value).toBe('');
   });
 });
